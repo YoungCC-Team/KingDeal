@@ -123,21 +123,49 @@ export const routes = [
         ],
       },
       {
-        path: 'customer',
-        element: <RequireRole role={ROLES.CUSTOMER} />,
+        element: <GuestRoute customer />,
         children: [
           {
-            element: <CustomerLayout />,
+            element: <AuthLayout />,
             children: [
-              { index: true, element: <Navigate to="home" replace /> },
-              { path: 'home', element: <Home /> },
-              { path: 'catalog', element: <Catalog /> },
-              { path: 'products/:id', element: <ProductDetail /> },
+              {
+                path: 'customer/login',
+                element: (
+                  <Suspense
+                    fallback={<p role="status">Memuat halaman masuk…</p>}
+                  >
+                    <PortalLogin customer />
+                  </Suspense>
+                ),
+              },
+              {
+                path: 'customer/register',
+                element: (
+                  <Suspense fallback={<p role="status">Memuat pendaftaran…</p>}>
+                    <CustomerRegister customer />
+                  </Suspense>
+                ),
+              },
+            ],
+          },
+        ],
+      },
+      {
+        path: 'customer',
+        element: <CustomerLayout />,
+        children: [
+          { index: true, element: <Navigate to="home" replace /> },
+          { path: 'home', element: <Home /> },
+          { path: 'catalog', element: <Catalog /> },
+          { path: 'products/:id', element: <ProductDetail /> },
+          { path: 'cart', element: <CustomerCart /> },
+          {
+            element: <RequireRole role={ROLES.CUSTOMER} />,
+            children: [
               {
                 path: 'products/:id/offer',
                 element: <ProductDetail showOffer />,
               },
-              { path: 'cart', element: <CustomerCart /> },
               { path: 'checkout', element: <CustomerCheckout /> },
               { path: 'orders', element: <CustomerOrders /> },
               { path: 'orders/:id', element: <CustomerOrderDetail /> },
@@ -147,9 +175,9 @@ export const routes = [
                 path: 'notifications',
                 element: <Notifications role={ROLES.CUSTOMER} />,
               },
-              { path: '*', element: <Navigate to="/404" replace /> },
             ],
           },
+          { path: '*', element: <RouteError status={404} customer /> },
         ],
       },
       {

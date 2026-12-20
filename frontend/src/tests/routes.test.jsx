@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROLES } from '../constants/commerce'
 import { DEMO_USER_IDS } from '../data/seed'
+import { GUEST_CART_KEY, useGuestCart } from '../features/cart/guestCart'
 import { routes } from '../routes/router'
 import {
   DEMO_ADMIN_CREDENTIALS,
@@ -59,7 +60,24 @@ async function submitLogin(user, input) {
   await user.click(screen.getByRole('button', { name: 'Masuk' }))
 }
 
-beforeEach(() => useCommerceStore.getState().resetDemo())
+async function fillRegistration(user) {
+  const fields = {
+    'Nama lengkap': credentials.name,
+    Username: credentials.username,
+    Email: credentials.email,
+    'Nomor WhatsApp': credentials.phone,
+    'Kata sandi': credentials.password,
+    'Konfirmasi kata sandi': credentials.confirmation,
+  }
+  for (const [label, value] of Object.entries(fields))
+    await user.type(await screen.findByLabelText(label, { exact: true }), value)
+}
+
+beforeEach(() => {
+  useCommerceStore.getState().resetDemo()
+  const { items, removeItem } = useGuestCart.getState()
+  items.forEach(({ id }) => removeItem(id))
+})
 
 describe('admin data pages', () => {
   it('opens the mobile admin navigation from the keyboard and returns focus when it closes', async () => {
@@ -243,24 +261,40 @@ describe('admin data pages', () => {
   })
 })
 
-describe('authentication-first routing', () => {
+describe('guest access and protected routes', () => {
   it.each([
-    '/',
-    '/customer/catalog',
-    '/customer/products/gelang-titanium',
-    '/cart',
     '/customer/checkout',
-    '/admin/dashboard',
-    '/admin/login',
-  ])('requires unified login at %s', async (path) => {
-    const router = openPage(path)
+    '/customer/products/gelang-titanium/offer',
+    '/customer/profile',
+    '/customer/orders',
+    '/customer/orders/example',
+    '/customer/negotiations',
+    '/customer/notifications',
+  ])('requires buyer login at %s', async (path) => {
+    const router = openPage(path + '?test=1#details')
     expect(
-      await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
+      await screen.findByRole('heading', { name: 'Masuk sebagai pembeli' }),
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.pathname).toBe('/customer/login')
+    expect(router.state.location.state.returnTo).toEqual({
+      pathname: path,
+      search: '?test=1',
+      hash: '#details',
+    })
   })
 
-  it('logs in with the customer email, opens the storefront, and sends guests back on logout', async () => {
+  it.each(['/admin/dashboard', '/admin/login', '/owner/orders'])(
+    'requires portal login at %s',
+    async (path) => {
+      const router = openPage(path)
+      expect(
+        await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
+      ).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/login')
+    },
+  )
+
+  it('logs in with the customer email and returns to the public catalog on logout', async () => {
     const user = userEvent.setup()
     const router = openPage('/login')
     await submitLogin(user, {
@@ -281,15 +315,16 @@ describe('authentication-first routing', () => {
     await act(() => router.navigate('/register'))
     expect(router.state.location.pathname).toBe('/customer/home')
     await user.click(screen.getByRole('button', { name: 'Keluar' }))
-    expect(
-      await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
-    ).toBeInTheDocument()
+    expect(await screen.findByText('40 produk')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/customer/catalog')
+    expect(screen.getByRole('link', { name: 'Masuk' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Daftar' })).toBeInTheDocument()
     expect(portalSession.getState().userId).toBeNull()
   })
 
   it.each([
     [customer, '/admin/dashboard', 'Kembali ke beranda', '/customer/home'],
-    [admin, '/customer/cart', 'Kembali ke beranda', '/admin/dashboard'],
+    [admin, '/customer/checkout', 'Kembali ke beranda', '/admin/dashboard'],
   ])(
     'rejects direct navigation to another role’s routes',
     async (account, path, link, destination) => {
@@ -308,7 +343,7 @@ describe('authentication-first routing', () => {
 
   it('opens the admin dashboard only after successful admin login', async () => {
     const user = userEvent.setup()
-    const router = openPage('/')
+    const router = openPage('/admin/login')
     await submitLogin(user, { ...admin, password: 'salah' })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Username, email, atau kata sandi salah.',
@@ -322,25 +357,18 @@ describe('authentication-first routing', () => {
     expect(
       screen.queryByRole('link', { name: 'Keranjang' }),
     ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keluar admin' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
   }, 15000)
 
   it('registers a customer, checks consent, and requires a separate sign-in', async () => {
     await import('../features/auth/CustomerRegister')
     const user = userEvent.setup()
     const router = openPage('/register')
-    const fields = {
-      'Nama lengkap': credentials.name,
-      Username: credentials.username,
-      Email: credentials.email,
-      'Nomor WhatsApp': credentials.phone,
-      'Kata sandi': credentials.password,
-      'Konfirmasi kata sandi': credentials.confirmation,
-    }
-    for (const [label, value] of Object.entries(fields))
-      await user.type(
-        await screen.findByLabelText(label, { exact: true }),
-        value,
-      )
+    await fillRegistration(user)
     await user.click(screen.getByRole('button', { name: 'Daftar' }))
     expect(
       await screen.findByText('Setujui syarat dan ketentuan demo.'),
@@ -369,6 +397,154 @@ describe('authentication-first routing', () => {
     ).toBeInTheDocument()
   }, 20000)
 
+  it.each([
+    ['Beli langsung', false],
+    ['Beli langsung', true],
+    ['Ajukan penawaran', false],
+    ['Ajukan penawaran', true],
+  ])(
+    'resumes %s with the selected variant and quantity (register: %s)',
+    async (action, register) => {
+      const router = openPage('/products/gelang-titanium?mode=wholesale')
+      const user = userEvent.setup()
+      const variant = await screen.findByLabelText('Varian')
+      const selected = variant.options[1]
+      await user.selectOptions(variant, selected.value)
+      const quantity = screen.getByLabelText('Jumlah')
+      await user.clear(quantity)
+      await user.type(quantity, '12')
+      await user.click(
+        screen.getByRole(action === 'Beli langsung' ? 'button' : 'link', {
+          name: action,
+        }),
+      )
+      expect(
+        await screen.findByRole('heading', { name: 'Masuk sebagai pembeli' }),
+      ).toBeInTheDocument()
+      if (register) {
+        await user.click(screen.getByRole('link', { name: 'Daftar sekarang' }))
+        await fillRegistration(user)
+        await user.click(
+          screen.getByRole('checkbox', { name: /Saya menyetujui/ }),
+        )
+        await user.click(screen.getByRole('button', { name: 'Daftar' }))
+      } else {
+        await submitLogin(user, admin)
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'Username, email, atau kata sandi salah.',
+        )
+        expect(portalSession.getState().userId).toBeNull()
+        await submitLogin(user, customer)
+      }
+      if (action === 'Beli langsung') {
+        expect(
+          await screen.findByRole('heading', { name: 'Checkout' }),
+        ).toBeInTheDocument()
+        const cart = useCommerceStore
+          .getState()
+          .cartItems.filter(
+            ({ customerId }) => customerId === portalSession.getState().userId,
+          )
+        expect(cart).toMatchObject([
+          {
+            productId: 'gelang-titanium',
+            variantId: selected.value,
+            quantity: 12,
+            mode: 'wholesale',
+          },
+        ])
+        expect(sessionStorage.getItem(GUEST_CART_KEY)).toBeNull()
+        await act(() => router.navigate('/customer/catalog'))
+        await act(() => router.navigate('/customer/checkout'))
+        expect(useCommerceStore.getState().cartItems).toEqual(
+          expect.arrayContaining(cart),
+        )
+      } else {
+        expect(
+          await screen.findByRole('heading', { name: 'Ajukan penawaran' }),
+        ).toBeInTheDocument()
+        expect(screen.getByLabelText('Varian')).toHaveValue(selected.value)
+        expect(screen.getByLabelText('Jumlah')).toHaveValue(12)
+        expect(
+          new URLSearchParams(router.state.location.search).get('mode'),
+        ).toBe('wholesale')
+        expect(screen.getByText(/Harga grosir saat ini/)).toBeInTheDocument()
+      }
+    },
+    20000,
+  )
+
+  it('retains an invalid guest item and moves valid items only once', async () => {
+    const { addItem } = useGuestCart.getState()
+    const input = { quantity: 2, mode: 'retail' }
+    addItem({ ...input, productId: 'gelang-titanium' })
+    addItem({ ...input, productId: 'anting-hoop-kecil' })
+    expect(JSON.parse(sessionStorage.getItem(GUEST_CART_KEY))).toHaveLength(2)
+    const router = openPage('/cart')
+    const user = userEvent.setup()
+    expect(
+      await screen.findByRole('heading', { name: 'Keranjang' }),
+    ).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Lanjut checkout' }))
+    await act(() =>
+      useCommerceStore.setState(({ products }) => ({
+        products: products.map((product) =>
+          product.id === 'anting-hoop-kecil'
+            ? { ...product, stock: 0 }
+            : product,
+        ),
+      })),
+    )
+    await submitLogin(user, customer)
+    expect(await screen.findByText('Keranjang belum siap')).toBeInTheDocument()
+    expect(JSON.parse(sessionStorage.getItem(GUEST_CART_KEY))).toMatchObject([
+      { productId: 'anting-hoop-kecil' },
+    ])
+    const cart = useCommerceStore
+      .getState()
+      .cartItems.filter(
+        ({ customerId }) => customerId === DEMO_USER_IDS.customer,
+      )
+    expect(cart).toMatchObject([{ productId: 'gelang-titanium', quantity: 2 }])
+    await act(() => router.navigate('/customer/cart'))
+    await user.click(
+      await screen.findByRole('button', { name: 'Coba pindahkan kembali' }),
+    )
+    expect(
+      useCommerceStore
+        .getState()
+        .cartItems.filter(
+          ({ customerId }) => customerId === DEMO_USER_IDS.customer,
+        ),
+    ).toEqual(cart)
+    await user.click(
+      screen.getByRole('button', { name: 'Hapus Anting Hoop Kecil' }),
+    )
+    expect(sessionStorage.getItem(GUEST_CART_KEY)).toBeNull()
+    expect(
+      screen.getByRole('link', { name: 'Lanjut checkout' }),
+    ).toBeInTheDocument()
+  })
+
+  it('returns to the exact customer page and logs out from the protected profile', async () => {
+    const router = openPage('/profile?from=legacy#account')
+    const user = userEvent.setup()
+    await submitLogin(user, customer)
+    expect(
+      await screen.findByRole('heading', { name: 'Akun pelanggan' }),
+    ).toBeInTheDocument()
+    expect(router.state.location).toMatchObject({
+      pathname: '/customer/profile',
+      search: '?from=legacy',
+      hash: '#account',
+    })
+    await user.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Keluar' }),
+    )
+    expect(await screen.findByText('40 produk')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/customer/catalog')
+  })
+
   it('reveals and re-hides the password without submitting', async () => {
     const user = userEvent.setup()
     const router = openPage('/login')
@@ -388,10 +564,15 @@ describe('authentication-first routing', () => {
   })
 
   it('filters the catalog, sorts actual prices, and retains the wholesale selection in the product link', async () => {
-    await useCommerceStore.getState().signInPortal(customer)
-    const router = openPage('/customer/catalog')
+    const router = openPage('/')
     const user = userEvent.setup()
-    expect(screen.getByText('40 produk')).toBeInTheDocument()
+    expect(await screen.findByText('40 produk')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/customer/catalog')
+    expect(screen.getByRole('link', { name: 'Masuk' })).toHaveAttribute(
+      'href',
+      '/customer/login',
+    )
+    expect(screen.queryByRole('link', { name: 'Akun' })).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText('Urutkan'), 'price-asc')
     expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(
       'Jepit Rambut Mini',
@@ -418,6 +599,22 @@ describe('authentication-first routing', () => {
       'href',
       '/customer/products/gelang-titanium?mode=wholesale',
     )
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Cari produk' }),
+      'Gelang Titanium',
+    )
+    await user.click(screen.getByRole('button', { name: 'Jalankan pencarian' }))
+    expect(await screen.findByText('1 produk')).toBeInTheDocument()
+    await user.click(screen.getByRole('link', { name: 'Gelang Titanium' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Gelang Titanium' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText('Harga eceran', { selector: 'dt' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(/Harga grosir/, { selector: 'dt' }),
+    ).toBeInTheDocument()
   })
 
   it('keeps old product links and proceeds from purchase to checkout and owned order detail', async () => {

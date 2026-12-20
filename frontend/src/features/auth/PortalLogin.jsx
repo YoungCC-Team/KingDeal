@@ -6,6 +6,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { z } from 'zod'
 import { Brand } from '../../components/common/Brand'
 import { Button, Input } from '../../components/ui/controls'
+import { ROLES } from '../../constants/commerce'
+import { authenticateDemoUser } from '../../services/authService'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 
 const schema = z.object({
@@ -14,7 +16,7 @@ const schema = z.object({
   remember: z.boolean(),
 })
 
-export function PortalLogin() {
+export function PortalLogin({ customer = false }) {
   const [visible, setVisible] = useState(false)
   const location = useLocation()
   const signIn = useCommerceStore((state) => state.signInPortal)
@@ -34,7 +36,15 @@ export function PortalLogin() {
 
   async function enterPortal(credentials) {
     try {
-      if (!(await signIn(credentials)))
+      const allowed =
+        !customer ||
+        (
+          await authenticateDemoUser(
+            useCommerceStore.getState().users,
+            credentials,
+          )
+        )?.role === ROLES.CUSTOMER
+      if (!allowed || !(await signIn(credentials)))
         setError('root', { message: 'Username, email, atau kata sandi salah.' })
     } catch {
       setError('root', {
@@ -48,7 +58,9 @@ export function PortalLogin() {
       <div className="auth-mobile-brand">
         <Brand />
       </div>
-      <h1 id="login-title">Selamat datang kembali</h1>
+      <h1 id="login-title">
+        {customer ? 'Masuk sebagai pembeli' : 'Selamat datang kembali'}
+      </h1>
       <p>Masuk dengan akun demo KingDeal untuk melanjutkan.</p>
       <form
         className="auth-fields"
@@ -104,7 +116,13 @@ export function PortalLogin() {
         </Button>
       </form>
       <p className="auth-switch">
-        Belum punya akun? <Link to="/register">Daftar sekarang</Link>
+        Belum punya akun?{' '}
+        <Link
+          to={customer ? '/customer/register' : '/register'}
+          state={customer ? location.state : undefined}
+        >
+          Daftar sekarang
+        </Link>
       </p>
     </section>
   )

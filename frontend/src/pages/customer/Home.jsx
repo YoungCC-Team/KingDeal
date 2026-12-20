@@ -33,7 +33,7 @@ export function Home() {
     <div className="container inner-page storefront">
       <section className="shop-hero">
         <div>
-          <p className="eyebrow">Selamat datang, {user.name}</p>
+          {user && <p className="eyebrow">Selamat datang, {user.name}</p>}
           <h1>Koleksi aksesori KingDeal</h1>
           <p>
             Temukan aksesori untuk kebutuhan harian atau belanja grosir. Produk

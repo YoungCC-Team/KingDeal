@@ -79,7 +79,6 @@ function initialPriceRules(price, cost) {
 export function defaultNegotiationRules(product) {
   return {
     enabled: false,
-    manualApprovalEnabled: true,
     maxAttempts: 3,
     expirationMinutes: 15,
     cooldownMinutes: 15,

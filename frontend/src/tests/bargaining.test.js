@@ -50,23 +50,21 @@ it('counts rejected submissions across refresh and starts a new session after co
   expect(latest().sessionId).not.toBe(sessionId)
 })
 
-it('validates an admin counter, starts deal expiry at customer acceptance, and records expiry once', async () => {
+it('uses the automatic counter, starts deal expiry at customer acceptance, and records expiry once', () => {
   expect(
     data().submitOffer({ ...draft, offerPrice: 10000 }).error,
   ).toBeUndefined()
   const { id } = latest()
-  expect(data().answerOffer(id, 'review').error).toBeUndefined()
   expect(data().answerOffer(id, 'review').error).toBeTruthy()
-  await data().signInPortal(admin)
-  expect(data().reviewOffer(id, 'counter', 9000).error).toBeTruthy()
-  expect(data().reviewOffer(id, 'counter', 10400).error).toBeUndefined()
-  expect(latest().status).toBe('admin_counter_offered')
-  await data().signInPortal(customer)
+  expect(latest()).toMatchObject({
+    status: 'counter_offered',
+    counterPrice: 10500,
+  })
   expect(data().answerOffer(id, 'cart').error).toBeTruthy()
   vi.setSystemTime(Date.now() + 2 * 60000)
   expect(data().answerOffer(id, 'accept').error).toBeUndefined()
   expect(latest()).toMatchObject({
-    agreedPrice: 10400,
+    agreedPrice: 10500,
     expiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
   })
   expect(data().answerOffer(id, 'cart').error).toBeUndefined()
@@ -86,4 +84,28 @@ it('validates an admin counter, starts deal expiry at customer acceptance, and r
       shippingAddress: '',
     }).error,
   ).toBeTruthy()
+})
+
+it('applies the automatic acceptance threshold saved by the admin', async () => {
+  const product = data().products.find(({ id }) => id === productId)
+  const rules = data().negotiationSettings.find(
+    (rule) => rule.productId === productId,
+  )
+  await data().signInPortal(admin)
+  expect(
+    data().saveProduct(productId, {
+      ...product,
+      variants: product.variants.map(({ name }) => name).join(', '),
+      rules: { ...rules, retail: { ...rules.retail, autoAcceptPrice: 10000 } },
+    }).error,
+  ).toBeUndefined()
+  await data().signInPortal(customer)
+  expect(
+    data().submitOffer({ ...draft, offerPrice: 10000 }).error,
+  ).toBeUndefined()
+  expect(latest()).toMatchObject({
+    status: 'auto_accepted',
+    agreedPrice: 10000,
+  })
+  expect(data().answerOffer(latest().id, 'cart').error).toBeUndefined()
 })

@@ -373,12 +373,6 @@ const ruleColumns = [
     label: 'Masa berlaku',
     render: ({ expirationMinutes }) => expirationMinutes + ' menit',
   },
-  {
-    key: 'manualApprovalEnabled',
-    label: 'Tinjauan admin',
-    render: ({ manualApprovalEnabled }) =>
-      manualApprovalEnabled ? 'Tersedia' : 'Nonaktif',
-  },
 ]
 
 export function AdminBargainingRules() {

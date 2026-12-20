@@ -13,6 +13,7 @@ import {
   Select,
 } from '../../components/ui/controls'
 import {
+  NEGOTIATION_STATUS_LABELS,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
@@ -33,21 +34,6 @@ import {
 } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDate, formatRupiah } from '../../utils/format'
-
-const offerLabels = {
-  submitted: 'Diajukan',
-  auto_accepted: 'Diterima',
-  counter_offered: 'Harga balasan',
-  admin_counter_offered: 'Harga balasan admin',
-  pending_manual_approval: 'Menunggu admin',
-  manually_accepted: 'Disetujui admin',
-  manually_rejected: 'Ditolak admin',
-  rejected: 'Ditolak',
-  accepted: 'Diterima',
-  expired: 'Kedaluwarsa',
-  cancelled: 'Dibatalkan',
-  converted_to_order: 'Sudah dipesan',
-}
 
 function OfferCountdown({ expiresAt }) {
   const [now, setNow] = useState(Date.now)
@@ -507,7 +493,6 @@ export function CustomerNegotiations() {
   const user = usePortalUser(ROLES.CUSTOMER)
   const products = useCommerceStore((state) => state.products)
   const negotiations = useCommerceStore((state) => state.negotiations)
-  const rules = useCommerceStore((state) => state.negotiationSettings)
   const answer = useCommerceStore((state) => state.answerOffer)
   const own = customerRecords(negotiations, user.id).toSorted(newestFirst)
 
@@ -535,12 +520,6 @@ export function CustomerNegotiations() {
               ({ id }) => id === offer.variantId,
             )?.name
             const price = counter ? offer.counterPrice : offer.agreedPrice
-            const canAsk =
-              status === 'counter_offered' &&
-              rules.some(
-                ({ productId, manualApprovalEnabled }) =>
-                  productId === offer.productId && manualApprovalEnabled,
-              )
             const link =
               '/customer/products/' +
               offer.productId +
@@ -553,11 +532,8 @@ export function CustomerNegotiations() {
             return (
               <Card key={offer.id} className="dashboard-card">
                 <div className="section-header">
-                  <h2>
-                    {products.find(({ id }) => id === offer.productId)?.name ??
-                      'Produk'}
-                  </h2>
-                  <Badge>{offerLabels[status]}</Badge>
+                  <h2>{product?.name ?? 'Produk'}</h2>
+                  <Badge>{NEGOTIATION_STATUS_LABELS[status]}</Badge>
                 </div>
                 <p>
                   {offer.quantity} unit · Penawaran{' '}
@@ -585,22 +561,12 @@ export function CustomerNegotiations() {
                 )}
                 <div className="profile-actions">
                   {counter && (
-                    <>
-                      <Button
-                        variant="gold"
-                        onClick={() => onAnswer(offer.id, 'accept')}
-                      >
-                        Terima harga balasan
-                      </Button>
-                      {canAsk && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => onAnswer(offer.id, 'review')}
-                        >
-                          Minta tinjauan admin
-                        </Button>
-                      )}
-                    </>
+                    <Button
+                      variant="gold"
+                      onClick={() => onAnswer(offer.id, 'accept')}
+                    >
+                      Terima harga balasan
+                    </Button>
                   )}
                   {(status === 'counter_offered' ||
                     status === 'rejected' ||
@@ -610,7 +576,7 @@ export function CustomerNegotiations() {
                         Tawar kembali
                       </Button>
                     )}
-                  {(counter || status === 'pending_manual_approval') && (
+                  {counter && (
                     <Button
                       variant="secondary"
                       onClick={() => onAnswer(offer.id, 'cancel')}

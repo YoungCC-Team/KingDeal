@@ -1,7 +1,11 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { ROLES } from '../constants/commerce'
-import { demoDataSchema, wholesaleRulesSchema } from '../data/models'
+import {
+  demoDataSchema,
+  profilePhotoSchema,
+  wholesaleRulesSchema,
+} from '../data/models'
 import { migrateDemoData } from '../data/migrateDemoData'
 import { createDemoData } from '../data/seed'
 import { processOrder } from '../services/adminOrders'
@@ -14,11 +18,12 @@ import {
 import {
   authenticateDemoUser,
   createDemoCustomer,
+  prepareAdminPasswordChange,
+  prepareAdminUsername,
   registrationConflict,
 } from '../services/authService'
 import {
   changeCartQuantity,
-  decideOffer,
   expireOffers,
   prepareCartItem,
   prepareCheckout,
@@ -105,12 +110,24 @@ export const useCommerceStore = create(
                 : ''
             if (name.length < 2 || name.length > 80 || address.length > 200)
               return { error: 'Periksa nama dan alamat yang dimasukkan.' }
-            const updated = {
-              ...user,
-              name,
-              ...(role === ROLES.CUSTOMER
-                ? { shippingAddress: address || undefined }
-                : {}),
+            const updated = { ...user, name }
+            if (role === ROLES.CUSTOMER)
+              updated.shippingAddress = address || undefined
+            if (role === ROLES.ADMIN && input.username !== undefined) {
+              const result = prepareAdminUsername(
+                data.users,
+                user,
+                input.username,
+              )
+              if (result.error) return result
+              updated.username = result.username
+            }
+            if (role === ROLES.ADMIN && input.profilePhoto !== undefined) {
+              const photo = profilePhotoSchema
+                .nullable()
+                .safeParse(input.profilePhoto)
+              if (!photo.success) return { error: 'Foto profil tidak valid.' }
+              updated.profilePhoto = photo.data ?? undefined
             }
             return {
               patch: {
@@ -120,12 +137,42 @@ export const useCommerceStore = create(
               },
             }
           }),
+        async changeAdminPassword(input) {
+          const admin = currentUser(get(), ROLES.ADMIN)
+          if (!admin) return { error: 'Tindakan ini hanya untuk admin.' }
+          const change = await prepareAdminPasswordChange(admin, input)
+          if (change.error) return change
+
+          return adminAction((data, activeAdmin) => {
+            if (
+              activeAdmin.id !== admin.id ||
+              activeAdmin.passwordHash !== admin.passwordHash
+            )
+              return { error: 'Kata sandi atau sesi telah berubah. Coba lagi.' }
+            return {
+              patch: {
+                users: data.users.map((user) =>
+                  user.id === activeAdmin.id
+                    ? { ...user, passwordHash: change.passwordHash }
+                    : user,
+                ),
+              },
+            }
+          })
+        },
         async signInPortal({ identifier, password, remember }) {
           const account = await authenticateDemoUser(get().users, {
             identifier,
             password,
           })
           if (!account) return false
+          const latest = get().users.find(({ id }) => id === account.id)
+          if (
+            !latest ||
+            latest.username !== account.username ||
+            latest.passwordHash !== account.passwordHash
+          )
+            return false
           setPortalSession(account.id, remember)
           return true
         },
@@ -157,19 +204,6 @@ export const useCommerceStore = create(
         answerOffer: (id, action) =>
           customerAction((data, user) =>
             respondToOffer(data, user.id, id, action),
-          ),
-        reviewOffer: (id, decision, counterPrice) =>
-          adminAction((data) =>
-            decideOffer(
-              data,
-              id,
-              decision === true
-                ? 'accept'
-                : decision === false
-                  ? 'reject'
-                  : decision,
-              counterPrice,
-            ),
           ),
         expireMyOffers: () =>
           customerAction((data, user) => expireOffers(data, user.id)),

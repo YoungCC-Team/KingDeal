@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   Archive,
   Bell,
@@ -8,17 +7,18 @@ import {
   ClipboardList,
   Handshake,
   LayoutDashboard,
+  LogOut,
   Package,
   Settings,
   Tags,
   UserRound,
 } from 'lucide-react'
-import { toast } from 'sonner'
+import { Link } from 'react-router-dom'
 import { Button } from '../ui/controls'
-import { ConfirmationDialog } from '../ui/Dialog'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useCommerceStore } from '../../stores/useCommerceStore'
+import { OwnerHeaderActions } from './OwnerHeaderActions'
 import { PortalLayout } from './PortalLayout'
 
 const ownerLinks = [
@@ -37,45 +37,38 @@ const ownerLinks = [
 ]
 
 export function OwnerLayout() {
-  const [confirmReset, setConfirmReset] = useState(false)
   const user = usePortalUser(ROLES.ADMIN)
-  const resetDemo = useCommerceStore((state) => state.resetDemo)
   const signOut = useCommerceStore((state) => state.signOut)
 
-  function reset() {
-    resetDemo()
-    toast.success('Data demo dikembalikan ke kondisi awal.')
-  }
-
   return (
-    <>
-      <PortalLayout
-        home="/admin/dashboard"
-        title="Panel pemilik"
-        menuLabel="Menu pemilik"
-        user={user}
-        accountLabel="Pemilik toko"
-        items={ownerLinks}
-        actions={
-          <>
-            <Button variant="secondary" onClick={() => setConfirmReset(true)}>
-              Reset demo
-            </Button>
-            <Button variant="gold" onClick={signOut}>
-              Keluar admin
-            </Button>
-          </>
-        }
-      />
-      {confirmReset && (
-        <ConfirmationDialog
-          title="Reset data demo?"
-          description="Data demo akan dikembalikan ke kondisi awal dan sesi aktif akan diakhiri."
-          confirmLabel="Reset data"
-          onClose={() => setConfirmReset(false)}
-          onConfirm={reset}
-        />
-      )}
-    </>
+    <PortalLayout
+      sidebarBrand={
+        <Link
+          className="portal-brand"
+          to="/admin/dashboard"
+          aria-label="King Aksesoris, dasbor admin"
+        >
+          <img src="/images/king-aksesoris-logo.png" alt="" />
+        </Link>
+      }
+      title="Panel pemilik"
+      menuLabel="Menu pemilik"
+      user={user}
+      accountLabel="Admin"
+      accountSubtitle="Pemilik toko"
+      items={ownerLinks}
+      headerActions={<OwnerHeaderActions userId={user.id} />}
+      accountAction={
+        <Button
+          variant="gold"
+          className="portal-logout"
+          aria-label="Keluar admin"
+          title="Keluar admin"
+          onClick={signOut}
+        >
+          <LogOut size={19} aria-hidden="true" />
+        </Button>
+      }
+    />
   )
 }

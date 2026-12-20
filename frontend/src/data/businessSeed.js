@@ -2,14 +2,9 @@ import { ORDER_STATUSES, ROLES } from '../constants/commerce'
 
 const offerScenarios = [
   ['auto_accepted', 'converted_to_order'],
-  [
-    'counter_offered',
-    'pending_manual_approval',
-    'manually_accepted',
-    'converted_to_order',
-  ],
-  ['counter_offered', 'pending_manual_approval'],
-  ['counter_offered', 'pending_manual_approval', 'manually_rejected'],
+  ['counter_offered', 'accepted', 'converted_to_order'],
+  ['counter_offered', 'expired'],
+  ['rejected'],
   ['rejected'],
   ['counter_offered', 'expired'],
   ['counter_offered', 'cancelled'],
@@ -18,17 +13,14 @@ const offerScenarios = [
   ['rejected'],
   ['counter_offered'],
   ['auto_accepted'],
-  ['counter_offered', 'pending_manual_approval', 'manually_accepted'],
+  ['counter_offered', 'accepted'],
   ['counter_offered', 'accepted'],
 ]
 
 const actorByStatus = {
   submitted: 'customer',
-  pending_manual_approval: 'customer',
   accepted: 'customer',
   cancelled: 'customer',
-  manually_accepted: 'admin',
-  manually_rejected: 'admin',
 }
 
 function seedNegotiations(products, settings, customers, daysAgo) {
@@ -52,28 +44,34 @@ function seedNegotiations(products, settings, customers, daysAgo) {
     const counterPrice = statuses.includes('counter_offered')
       ? Math.ceil((minimumPrice + autoAcceptPrice) / 2)
       : undefined
-    const isActive = [
-      'counter_offered',
+    const isActive = ['counter_offered', 'auto_accepted', 'accepted'].includes(
+      status,
+    )
+    const agreedPrice = statuses.includes('accepted')
+      ? counterPrice
+      : offerPrice
+    const hasAgreement = [
       'auto_accepted',
-      'manually_accepted',
       'accepted',
+      'converted_to_order',
     ].includes(status)
     const time = (minutes = 0) =>
       isActive ? daysAgo(0, minutes - 6) : daysAgo(index + 1, minutes)
+    const eventPrices = {
+      counter_offered: counterPrice,
+      accepted: agreedPrice,
+      converted_to_order: agreedPrice,
+    }
     for (const [eventIndex, eventStatus] of [
       'submitted',
       ...statuses,
     ].entries()) {
-      const eventPrice =
-        eventStatus === 'counter_offered' || eventStatus === 'accepted'
-          ? counterPrice
-          : offerPrice
       events.push({
         id: id + '-event-' + (eventIndex + 1),
         negotiationId: id,
         actor: actorByStatus[eventStatus] ?? 'system',
         status: eventStatus,
-        price: eventPrice,
+        price: eventPrices[eventStatus] ?? offerPrice,
         createdAt: time(
           eventStatus === 'expired' ? rule.expirationMinutes : eventIndex,
         ),
@@ -92,12 +90,7 @@ function seedNegotiations(products, settings, customers, daysAgo) {
       attempts: 1,
       offerPrice,
       counterPrice,
-      ...(status === 'accepted' ? { agreedPrice: counterPrice } : {}),
-      ...(['auto_accepted', 'manually_accepted', 'converted_to_order'].includes(
-        status,
-      )
-        ? { agreedPrice: offerPrice }
-        : {}),
+      ...(hasAgreement ? { agreedPrice } : {}),
       createdAt: time(),
       expiresAt: time(rule.expirationMinutes),
     }
@@ -278,7 +271,7 @@ export function createDemoHistory(
   }))
   const adminNotifications = [
     ['Ada pesanan yang menunggu konfirmasi.', '/admin/orders'],
-    ['Ada penawaran yang menunggu tinjauan.', '/admin/negotiations'],
+    ['Lihat hasil penawaran di riwayat negosiasi.', '/admin/negotiations'],
     ['Ada produk dengan stok di bawah batas minimum.', '/admin/inventory'],
   ].map(([message, href], index) => ({
     id: 'notice-admin-v5-' + (index + 1),

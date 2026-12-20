@@ -1,4 +1,5 @@
 import { ROLES } from '../constants/commerce'
+import { resolveLegacyNegotiations } from '../services/customerCommerce'
 import { openingMovement } from './businessSeed'
 import { legacyCategoryIds } from './catalogSeed'
 import { demoDataSchema, productImagePath } from './models'
@@ -108,9 +109,9 @@ function migrateCatalog(stored, seed) {
 }
 
 export function migrateDemoData(stored, version) {
-  if (version === 5) {
+  if (version === 5 || version === 6) {
     const restored = demoDataSchema.safeParse(stored)
-    if (restored.success) return restored.data
+    if (restored.success) return resolveLegacyNegotiations(restored.data)
   }
   const seed = createDemoData()
   if (version < 1 || version > 4) return seed
@@ -141,5 +142,5 @@ export function migrateDemoData(stored, version) {
       event.actor === 'owner' ? { ...event, actor: 'admin' } : event,
     ),
   })
-  return migrated.success ? migrated.data : seed
+  return migrated.success ? resolveLegacyNegotiations(migrated.data) : seed
 }

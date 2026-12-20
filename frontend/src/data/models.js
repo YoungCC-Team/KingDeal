@@ -13,11 +13,17 @@ const entity = { id, createdAt: timestamp }
 export const productImagePath =
   /^\/images\/products\/[a-z0-9][a-z0-9_-]*\.(?:jpe?g|png|webp|avif)$/i
 
+export const profilePhotoSchema = z
+  .string()
+  .max(380000)
+  .regex(/^data:image\/(?:jpeg|png|webp);base64,[a-zA-Z0-9+/]+={0,2}$/)
+
 export const User = z.object({
   ...entity,
   name: z.string().min(1),
   email: z.email(),
   username: id,
+  profilePhoto: profilePhotoSchema.optional(),
   passwordHash: z
     .string()
     .regex(/^[a-f0-9]{64}$/)
@@ -82,7 +88,6 @@ export const NegotiationSettings = z.object({
   ...entity,
   productId: id,
   enabled: z.boolean(),
-  manualApprovalEnabled: z.boolean(),
   maxAttempts: positive,
   expirationMinutes: positive,
   cooldownMinutes: positive.optional(),

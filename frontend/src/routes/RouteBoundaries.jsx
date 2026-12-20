@@ -3,6 +3,10 @@ import { Brand } from '../components/common/Brand'
 import { Button } from '../components/ui/controls'
 import { ROLES } from '../constants/commerce'
 import {
+  customerReturnState,
+  customerReturnTarget,
+} from '../features/auth/customerReturn'
+import {
   useAuthenticationReady,
   usePortalUser,
 } from '../features/auth/usePortalUser'
@@ -13,24 +17,44 @@ const roleHome = (role) =>
 export function RequireRole({ role }) {
   const ready = useAuthenticationReady()
   const user = usePortalUser()
+  const location = useLocation()
   if (!ready) return <p role="status">Memuat sesi…</p>
+  if (!user && role === ROLES.CUSTOMER)
+    return (
+      <Navigate
+        to="/customer/login"
+        state={customerReturnState(location)}
+        replace
+      />
+    )
   if (!user) return <Navigate to="/login" replace />
   if (role && user.role !== role) return <Navigate to="/403" replace />
   return <Outlet />
 }
 
-export function GuestRoute() {
+export function GuestRoute({ customer = false }) {
   const ready = useAuthenticationReady()
   const user = usePortalUser()
+  const { state } = useLocation()
   if (!ready) return <p role="status">Memuat sesi…</p>
-  return user ? <Navigate to={roleHome(user.role)} replace /> : <Outlet />
+  if (!user) return <Outlet />
+  const target =
+    customer && user.role === ROLES.CUSTOMER
+      ? customerReturnTarget(state)
+      : roleHome(user.role)
+  return <Navigate to={target} replace />
 }
 
 export function PortalEntry() {
   const ready = useAuthenticationReady()
   const user = usePortalUser()
+  const { search, hash } = useLocation()
   if (!ready) return <p role="status">Memuat sesi…</p>
-  return <Navigate to={user ? roleHome(user.role) : '/login'} replace />
+  if (user?.role === ROLES.ADMIN)
+    return <Navigate to={roleHome(user.role)} replace />
+  return (
+    <Navigate to={{ pathname: '/customer/catalog', search, hash }} replace />
+  )
 }
 
 export function LegacyRedirect({ admin = false, path }) {
@@ -43,9 +67,13 @@ export function LegacyRedirect({ admin = false, path }) {
   return <Navigate to={{ pathname: target, search, hash }} replace />
 }
 
-export function RouteError({ status }) {
+export function RouteError({ status, customer = false }) {
   const user = usePortalUser()
-  const home = user ? roleHome(user.role) : '/login'
+  const home = user
+    ? roleHome(user.role)
+    : customer
+      ? '/customer/catalog'
+      : '/login'
   const messages = {
     403: ['Akses ditolak', 'Halaman ini tidak tersedia untuk peran akunmu.'],
     404: ['Halaman tidak ditemukan', 'Periksa kembali alamat halaman.'],

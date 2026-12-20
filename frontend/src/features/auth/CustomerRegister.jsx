@@ -1,6 +1,6 @@
 ﻿import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Brand } from '../../components/common/Brand'
 import { Button, Input } from '../../components/ui/controls'
@@ -16,8 +16,10 @@ const fields = [
   ['confirmation', 'Konfirmasi kata sandi', 'password', 'new-password'],
 ]
 
-export function CustomerRegister() {
+export function CustomerRegister({ customer = false }) {
   const navigate = useNavigate()
+  const { state } = useLocation()
+  const loginPath = customer ? '/customer/login' : '/login'
   const registerCustomer = useCommerceStore((state) => state.registerCustomer)
   const {
     register,
@@ -48,10 +50,21 @@ export function CustomerRegister() {
         )
         return
       }
+      if (
+        customer &&
+        (await useCommerceStore.getState().signInPortal({
+          identifier: result.user.username,
+          password: payload.password,
+          remember: false,
+        }))
+      ) {
+        toast.success('Akun pelanggan berhasil dibuat.')
+        return
+      }
       toast.success('Akun pelanggan berhasil dibuat. Silakan masuk.')
-      navigate('/login', {
+      navigate(loginPath, {
         replace: true,
-        state: { identifier: result.user.username },
+        state: { ...state, identifier: result.user.username },
       })
     } catch {
       setError('root', {
@@ -116,7 +129,10 @@ export function CustomerRegister() {
         </Button>
       </form>
       <p className="auth-switch">
-        Sudah punya akun? <Link to="/login">Masuk</Link>
+        Sudah punya akun?{' '}
+        <Link to={loginPath} state={state}>
+          Masuk
+        </Link>
       </p>
     </section>
   )

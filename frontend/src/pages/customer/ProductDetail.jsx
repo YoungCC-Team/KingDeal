@@ -6,6 +6,7 @@ import { Badge, Button, Input, Select } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { ProductMedia } from '../../features/catalog/ProductCard'
+import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { offerSession } from '../../services/bargaining'
 import { previewPurchaseMode } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
@@ -36,11 +37,14 @@ function ProductDetailView({ id, params, showOffer }) {
     state.categories.find((entry) => entry.id === product?.categoryId),
   )
   const addToCart = useCommerceStore((state) => state.addToCart)
+  const guestItems = useGuestCart((state) => state.items)
+  const addGuestItem = useGuestCart((state) => state.addItem)
   const submitOffer = useCommerceStore((state) => state.submitOffer)
   const minimum = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
   )
   const remaining = useCommerceStore((state) => {
+    if (!showOffer || !user) return 0
     const settings = state.negotiationSettings.find(
       ({ productId }) => productId === id,
     )
@@ -63,14 +67,19 @@ function ProductDetailView({ id, params, showOffer }) {
   )
   const [chosenVariant, setVariant] = useState(() => params.get('variant'))
   const [offered, setOffered] = useState('')
-  const variantId =
-    product?.variants.find(({ id }) => id === chosenVariant)?.id ??
-    product?.variants[0]?.id
+  const chosenVariantExists = product?.variants.some(
+    ({ id }) => id === chosenVariant,
+  )
+  const missingVariant = Boolean(chosenVariant && !chosenVariantExists)
+  const variantId = missingVariant
+    ? ''
+    : (chosenVariant ?? product?.variants[0]?.id)
   const mode = useCommerceStore((state) =>
-    previewPurchaseMode(state, user.id, {
-      productId: id,
-      quantity: Number(quantity),
-    }),
+    previewPurchaseMode(
+      user ? state : { ...state, cartItems: guestItems },
+      user?.id ?? GUEST_CART_ID,
+      { productId: id, quantity: Number(quantity) },
+    ),
   )
   const basePrice = product?.[mode + 'Price'] ?? 0
   const offerParams = new URLSearchParams({
@@ -81,6 +90,7 @@ function ProductDetailView({ id, params, showOffer }) {
 
   function placeSelection(event) {
     event.preventDefault()
+    if (missingVariant) return
     const fields = new FormData(event.currentTarget)
     const input = {
       productId: id,
@@ -88,9 +98,10 @@ function ProductDetailView({ id, params, showOffer }) {
       variantId,
       mode,
     }
+    const addItem = user ? addToCart : addGuestItem
     const result = showOffer
       ? submitOffer({ ...input, offerPrice: Number(fields.get('offerPrice')) })
-      : addToCart(input)
+      : addItem(input)
     if (result.error) {
       toast.error(result.error)
       return
@@ -155,6 +166,11 @@ function ProductDetailView({ id, params, showOffer }) {
                       value={variantId}
                       onChange={(event) => setVariant(event.target.value)}
                     >
+                      {missingVariant && (
+                        <option value="" disabled>
+                          Pilih varian yang tersedia
+                        </option>
+                      )}
                       {product.variants.map(({ id, name }) => (
                         <option key={id} value={id}>
                           {name}
@@ -174,6 +190,16 @@ function ProductDetailView({ id, params, showOffer }) {
                     required
                   />
                 </div>
+                {missingVariant && (
+                  <p role="alert" className="field-error">
+                    Varian yang dipilih sudah tidak tersedia.
+                    {!product.variants.length && (
+                      <Button variant="quiet" onClick={() => setVariant(null)}>
+                        Lanjut tanpa varian
+                      </Button>
+                    )}
+                  </p>
+                )}
                 <p role="status">
                   Harga {mode === 'wholesale' ? 'grosir' : 'eceran'} saat ini{' '}
                   {formatRupiah(basePrice)} per {product.unit}.
@@ -206,24 +232,33 @@ function ProductDetailView({ id, params, showOffer }) {
                 )}
                 <div className="profile-actions">
                   {showOffer ? (
-                    <Button type="submit" variant="gold">
+                    <Button
+                      type="submit"
+                      variant="gold"
+                      disabled={missingVariant}
+                    >
                       Cek penawaran
                     </Button>
                   ) : (
                     <>
-                      <Button type="submit" variant="gold">
+                      <Button
+                        type="submit"
+                        variant="gold"
+                        disabled={missingVariant}
+                      >
                         Tambah ke keranjang
                       </Button>
                       <Button
                         type="submit"
                         value="checkout"
                         variant="secondary"
+                        disabled={missingVariant}
                       >
                         Beli langsung
                       </Button>
                     </>
                   )}
-                  {!showOffer && canOffer && (
+                  {!showOffer && canOffer && !missingVariant && (
                     <Button
                       to={productPath + '/offer?' + offerParams}
                       variant="secondary"
@@ -238,7 +273,7 @@ function ProductDetailView({ id, params, showOffer }) {
               <p>Produk ini sedang tidak dapat ditawar.</p>
             )}
             {showOffer && (
-              <Button to={productPath} variant="secondary">
+              <Button to={productPath + '?' + offerParams} variant="secondary">
                 Kembali ke detail
               </Button>
             )}

@@ -25,6 +25,21 @@ export const NEGOTIATION_STATUSES = [
   'converted_to_order',
 ]
 
+export const NEGOTIATION_STATUS_LABELS = {
+  submitted: 'Diajukan',
+  auto_accepted: 'Diterima otomatis',
+  counter_offered: 'Harga balasan otomatis',
+  admin_counter_offered: 'Harga balasan admin',
+  pending_manual_approval: 'Menunggu tinjauan lama',
+  manually_accepted: 'Disetujui admin',
+  manually_rejected: 'Ditolak admin',
+  rejected: 'Ditolak',
+  accepted: 'Harga balasan diterima',
+  expired: 'Kedaluwarsa',
+  cancelled: 'Dibatalkan',
+  converted_to_order: 'Sudah dipesan',
+}
+
 export const ORDER_STATUS_LABELS = {
   pending: 'Menunggu',
   confirmed: 'Dikonfirmasi',

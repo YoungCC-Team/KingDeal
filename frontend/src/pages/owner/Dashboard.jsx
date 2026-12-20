@@ -1,63 +1,35 @@
 import {
-  Boxes,
+  ArrowRight,
+  ArrowUpRight,
+  CalendarDays,
   ChartNoAxesCombined,
   CircleDollarSign,
   ClipboardList,
   Handshake,
-  Package,
   ReceiptText,
-  TriangleAlert,
 } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../../components/common/DataTable'
 import { StatCard } from '../../components/common/StatCard'
-import { Badge, Card } from '../../components/ui/controls'
+import { Badge, Button, Card } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
-import { usePortalUser } from '../../features/auth/usePortalUser'
 import { RevenueChart } from '../../features/analytics/RevenueChart'
 import {
   calculateDashboardMetrics,
   recentRevenue,
+  salesTotals,
 } from '../../features/analytics/dashboardMetrics'
+import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDate, formatPercent, formatRupiah } from '../../utils/format'
 
-const transactionColumns = [
-  { key: 'orderId', label: 'Pesanan' },
-  {
-    key: 'createdAt',
-    label: 'Tanggal',
-    render: (entry) => formatDate(entry.createdAt),
-  },
-  {
-    key: 'products',
-    label: 'Produk',
-    render: (entry) => entry.items.map(({ name }) => name).join(', '),
-  },
-  {
-    key: 'total',
-    label: 'Penjualan',
-    render: (entry) =>
-      formatRupiah(
-        entry.items.reduce(
-          (sum, item) => sum + item.unitPrice * item.quantity,
-          0,
-        ),
-      ),
-  },
-  {
-    key: 'status',
-    label: 'Status',
-    render: () => <Badge tone="green">Dikonfirmasi</Badge>,
-  },
-]
 const sellerColumns = [
   { key: 'name', label: 'Produk' },
   {
     key: 'quantity',
     label: 'Terjual',
-    render: (entry) => entry.quantity + ' unit',
+    render: ({ quantity }) => quantity + ' unit',
   },
 ]
 const stockColumns = [
@@ -65,13 +37,69 @@ const stockColumns = [
   {
     key: 'stock',
     label: 'Stok tersedia',
-    render: (entry) => entry.stock + ' unit',
+    render: ({ stock }) => stock + ' unit',
   },
 ]
-const welcomeDate = new Intl.DateTimeFormat('id-ID', {
+const dashboardDate = new Intl.DateTimeFormat('id-ID', {
   dateStyle: 'full',
   timeZone: 'Asia/Jakarta',
 })
+
+function RecentTransactions({ transactions }) {
+  return (
+    <section aria-labelledby="recent-transactions-title">
+      <div className="dashboard-section-heading">
+        <h2 id="recent-transactions-title">Transaksi terbaru</h2>
+        <Link to="/admin/finance">
+          Lihat keuangan <ArrowUpRight size={15} aria-hidden="true" />
+        </Link>
+      </div>
+      {transactions.length ? (
+        <ul className="dashboard-transactions">
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <Link
+                className="dashboard-transaction"
+                to={
+                  '/admin/orders?' +
+                  new URLSearchParams({ order: transaction.orderId })
+                }
+              >
+                <span className="dashboard-transaction-icon">
+                  <ReceiptText size={21} aria-hidden="true" />
+                </span>
+                <span className="dashboard-transaction-name">
+                  <strong>
+                    {transaction.items.map(({ name }) => name).join(', ')}
+                  </strong>
+                  <small>{transaction.orderId}</small>
+                </span>
+                <time dateTime={transaction.createdAt}>
+                  {formatDate(transaction.createdAt)}
+                </time>
+                <span className="dashboard-transaction-amount">
+                  <strong>
+                    {formatRupiah(salesTotals(transaction.items).revenue)}
+                  </strong>
+                  <Badge tone="green">Dikonfirmasi</Badge>
+                </span>
+                <ArrowUpRight
+                  className="dashboard-transaction-arrow"
+                  size={17}
+                  aria-hidden="true"
+                />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Card className="dashboard-card">
+          <p>Belum ada transaksi terkonfirmasi.</p>
+        </Card>
+      )}
+    </section>
+  )
+}
 
 export function Dashboard() {
   const transactions = useCommerceStore((state) => state.transactions)
@@ -103,28 +131,30 @@ export function Dashboard() {
     (sum, record) => sum + record.quantity,
     0,
   )
-
+  const salesTrend = recentRevenue(metrics.dailyRevenue)
+  const weeklyRevenue = salesTrend.reduce((sum, day) => sum + day.revenue, 0)
   const stats = [
     [CircleDollarSign, 'Pendapatan', formatRupiah(metrics.revenue), true],
-    [ReceiptText, 'Transaksi', metrics.transactionCount],
-    [Boxes, 'Total stok tersedia', totalStock, true],
-    [TriangleAlert, 'Unit cacat tercatat', defectiveUnits],
     [ChartNoAxesCombined, 'Laba kotor', formatRupiah(metrics.grossProfit)],
-    [Package, 'Produk', metrics.productCount],
+    [ReceiptText, 'Transaksi', metrics.transactionCount],
     [ClipboardList, 'Pesanan menunggu', metrics.pendingOrderCount],
-    [Handshake, 'Negosiasi perlu ditinjau', metrics.pendingNegotiationCount],
   ]
 
   return (
-    <>
-      <div className="dashboard-heading">
+    <div className="owner-dashboard">
+      <header className="dashboard-heading">
         <div>
-          <p className="eyebrow">Selamat datang</p>
+          <div className="dashboard-date">
+            <CalendarDays size={16} aria-hidden="true" />
+            <span>{dashboardDate.format(new Date())}</span>
+            <Badge tone="gold">Data demo</Badge>
+          </div>
           <h1>Ringkasan bisnis</h1>
-          <p>{welcomeDate.format(new Date())}</p>
         </div>
-        <Badge tone="gold">Data demonstrasi</Badge>
-      </div>
+        <Button to="/admin/orders" variant="gold">
+          Kelola pesanan <ArrowRight size={15} aria-hidden="true" />
+        </Button>
+      </header>
       <div className="stat-grid">
         {stats.map(([icon, label, value, highlighted]) => (
           <StatCard
@@ -136,81 +166,110 @@ export function Dashboard() {
           />
         ))}
       </div>
-      <div className="dashboard-grid">
-        <Card className="dashboard-card">
-          <h2>Produk terlaris</h2>
-          {metrics.bestSellers.length ? (
-            <DataTable
-              caption="Produk terlaris"
-              rows={metrics.bestSellers}
-              columns={sellerColumns}
-            />
-          ) : (
-            <p>Belum ada produk terjual.</p>
-          )}
-        </Card>
-        <Card className="dashboard-card">
-          <h2>Stok terbanyak</h2>
-          <p>{metrics.lowStockCount} produk memiliki stok rendah atau habis.</p>
-          <p>{metrics.outOfStockCount} produk aktif kehabisan stok.</p>
-          {topStock.length ? (
-            <DataTable
-              caption="Produk dengan stok terbanyak"
-              rows={topStock.slice(0, 4)}
-              columns={stockColumns}
-            />
-          ) : (
-            <p>Belum ada stok yang tersedia.</p>
-          )}
-        </Card>
-      </div>
-      <Card className="dashboard-card chart-panel">
-        <h2>Tren penjualan 7 hari</h2>
-        <p>Nilai produk dari transaksi terkonfirmasi.</p>
-        <RevenueChart rows={recentRevenue(metrics.dailyRevenue)} />
-      </Card>
-      <div className="dashboard-grid">
-        <Card className="dashboard-card">
-          <h2>Hasil negosiasi</h2>
-          <p>
-            {metrics.negotiations.agreed} dari {metrics.negotiations.total} sesi
-            mencapai kesepakatan (
-            {formatPercent(metrics.negotiations.agreementRate)}).
-          </p>
-          <p>
-            Rata-rata harga kesepakatan{' '}
-            {formatRupiah(metrics.negotiations.averageDealPrice)} per unit.
-          </p>
-        </Card>
-        <Card className="dashboard-card">
-          <div className="section-header">
-            <h2>Aktivitas terbaru</h2>
-            <Link to="/admin/notifications">Lihat notifikasi</Link>
+      <div className="dashboard-workspace">
+        <div className="dashboard-primary">
+          <RecentTransactions transactions={metrics.recentTransactions} />
+          <div className="dashboard-grid">
+            <Card className="dashboard-card">
+              <h2>Produk terlaris</h2>
+              {metrics.bestSellers.length ? (
+                <DataTable
+                  caption="Produk terlaris"
+                  rows={metrics.bestSellers}
+                  columns={sellerColumns}
+                />
+              ) : (
+                <p>Belum ada produk terjual.</p>
+              )}
+            </Card>
+            <Card className="dashboard-card">
+              <h2>Stok terbanyak</h2>
+              <p>
+                {metrics.lowStockCount} produk stok rendah atau habis.{' '}
+                {metrics.outOfStockCount} produk aktif kehabisan stok.
+              </p>
+              {topStock.length ? (
+                <DataTable
+                  caption="Produk dengan stok terbanyak"
+                  rows={topStock.slice(0, 4)}
+                  columns={stockColumns}
+                />
+              ) : (
+                <p>Belum ada stok yang tersedia.</p>
+              )}
+            </Card>
           </div>
-          {latestActivity.length ? (
-            <ul className="activity-list">
-              {latestActivity.map((notice) => (
-                <li key={notice.id}>{notice.message}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>Belum ada aktivitas.</p>
-          )}
-        </Card>
+        </div>
+        <div className="dashboard-secondary">
+          <section
+            className="dashboard-trend"
+            aria-labelledby="dashboard-trend-title"
+          >
+            <div className="dashboard-trend-heading">
+              <h2 id="dashboard-trend-title">Tren penjualan</h2>
+              <ChartNoAxesCombined size={21} aria-hidden="true" />
+            </div>
+            <p>7 hari terakhir</p>
+            <strong>{formatRupiah(weeklyRevenue)}</strong>
+            <RevenueChart rows={salesTrend} variant="dark" />
+            <Link to="/admin/reports">
+              Lihat laporan <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </section>
+          <Card className="dashboard-card dashboard-summary">
+            <h2>Inventaris</h2>
+            <dl>
+              <div>
+                <dt>Produk</dt>
+                <dd>{metrics.productCount}</dd>
+              </div>
+              <div>
+                <dt>Total stok tersedia</dt>
+                <dd>{totalStock}</dd>
+              </div>
+              <div>
+                <dt>Unit cacat tercatat</dt>
+                <dd>{defectiveUnits}</dd>
+              </div>
+            </dl>
+          </Card>
+          <Card className="dashboard-card dashboard-summary">
+            <div className="dashboard-section-heading">
+              <h2>Hasil negosiasi</h2>
+              <Handshake size={18} aria-hidden="true" />
+            </div>
+            <dl>
+              <div>
+                <dt>Kesepakatan</dt>
+                <dd>
+                  {metrics.negotiations.agreed} dari{' '}
+                  {metrics.negotiations.total} (
+                  {formatPercent(metrics.negotiations.agreementRate)})
+                </dd>
+              </div>
+              <div>
+                <dt>Rata-rata harga per unit</dt>
+                <dd>{formatRupiah(metrics.negotiations.averageDealPrice)}</dd>
+              </div>
+            </dl>
+          </Card>
+          <Card className="dashboard-card">
+            <div className="section-header">
+              <h2>Aktivitas terbaru</h2>
+              <Link to="/admin/notifications">Lihat notifikasi</Link>
+            </div>
+            {latestActivity.length ? (
+              <ul className="activity-list">
+                {latestActivity.map((notice) => (
+                  <li key={notice.id}>{notice.message}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>Belum ada aktivitas.</p>
+            )}
+          </Card>
+        </div>
       </div>
-
-      <Card className="dashboard-card recent-transactions">
-        <h2>Transaksi terbaru</h2>
-        {metrics.recentTransactions.length ? (
-          <DataTable
-            caption="Transaksi terbaru"
-            rows={metrics.recentTransactions}
-            columns={transactionColumns}
-          />
-        ) : (
-          <p>Belum ada transaksi terkonfirmasi.</p>
-        )}
-      </Card>
-    </>
+    </div>
   )
 }

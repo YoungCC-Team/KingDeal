@@ -197,6 +197,67 @@ it('finishes hydration even when LocalStorage contains unreadable JSON', async (
   )
 })
 
+it('resolves old pending negotiations with saved rules while keeping completed history', async () => {
+  const now = Date.now()
+  const state = createDemoData(new Date(now))
+  const rule = state.negotiationSettings.find(
+    ({ productId }) => productId === 'jepit-mutiara',
+  )
+  rule.manualApprovalEnabled = true
+  const pending = {
+    productId: rule.productId,
+    customerId: DEMO_USER_IDS.customer,
+    mode: 'retail',
+    quantity: 5,
+    attempts: 1,
+    status: 'pending_manual_approval',
+    createdAt: new Date(now - 60000).toISOString(),
+    expiresAt: new Date(now + 60000).toISOString(),
+    offerPrice: 11000,
+  }
+  const cases = [
+    { id: 'old-accept' },
+    { id: 'old-counter', offerPrice: 10000, counterPrice: 10750 },
+    { id: 'old-reject', offerPrice: 9000 },
+    { id: 'old-expired', expiresAt: new Date(now - 1).toISOString() },
+    { id: 'old-agreement', status: 'manually_accepted', agreedPrice: 9800 },
+  ]
+  state.negotiations.push(...cases.map((offer) => ({ ...pending, ...offer })))
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 6, state }))
+  await useCommerceStore.persist.rehydrate()
+  const restored = useCommerceStore.getState()
+  const updated = restored.negotiations.slice(-cases.length)
+  expect(updated).toMatchObject([
+    { status: 'auto_accepted', agreedPrice: 11000 },
+    {
+      status: 'counter_offered',
+      counterPrice: 10500,
+      expiresAt: pending.expiresAt,
+    },
+    { status: 'rejected' },
+    { status: 'expired' },
+    { status: 'manually_accepted', agreedPrice: 9800 },
+  ])
+  expect(restored.orders).toEqual(state.orders)
+  expect(
+    restored.negotiationEvents.slice(0, state.negotiationEvents.length),
+  ).toEqual(state.negotiationEvents)
+  expect(
+    restored.negotiationEvents.slice(-4).map(({ actor }) => actor),
+  ).toEqual(Array(4).fill('system'))
+  expect(restored.notifications).toHaveLength(state.notifications.length + 4)
+  expect(
+    restored.negotiationSettings.find(({ id }) => id === rule.id),
+  ).not.toHaveProperty('manualApprovalEnabled')
+  await useCommerceStore.persist.rehydrate()
+  expect(useCommerceStore.getState().negotiationEvents).toEqual(
+    restored.negotiationEvents,
+  )
+  expect(useCommerceStore.getState().notifications).toEqual(
+    restored.notifications,
+  )
+})
+
 it('forces the customer role, prevents duplicate identifiers, and stores a verifier instead of the password', async () => {
   const data = {
     name: 'Akun Contoh',

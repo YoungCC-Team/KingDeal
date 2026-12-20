@@ -17,6 +17,23 @@ const usernameSchema = z
     /^[a-z0-9][a-z0-9-]{2,27}[a-z0-9]$/,
     'Gunakan 4–29 huruf, angka, atau tanda hubung.',
   )
+const passwordSchema = z
+  .string()
+  .min(8, 'Kata sandi minimal 8 karakter.')
+  .max(128, 'Kata sandi maksimal 128 karakter.')
+
+const passwordChangeSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, 'Masukkan kata sandi saat ini.')
+      .max(128),
+    newPassword: passwordSchema,
+    confirmation: z.string(),
+  })
+  .refine(({ newPassword, confirmation }) => newPassword === confirmation, {
+    message: 'Konfirmasi kata sandi harus sama.',
+  })
 const whatsappSchema = z
   .string()
   .trim()
@@ -40,10 +57,7 @@ export const registrationSchema = z
       .toLowerCase()
       .pipe(z.email({ error: 'Masukkan email demo yang valid.' })),
     phone: whatsappSchema,
-    password: z
-      .string()
-      .min(8, 'Kata sandi minimal 8 karakter.')
-      .max(128, 'Kata sandi maksimal 128 karakter.'),
+    password: passwordSchema,
     confirmation: z.string().min(1, 'Konfirmasi kata sandi.'),
     agreement: z
       .boolean()
@@ -94,12 +108,8 @@ export async function authenticateDemoUser(users, { identifier, password }) {
       : undefined)
   if (!account) return undefined
 
-  if (account.role === ROLES.ADMIN) {
-    return account.id === DEMO_USER_IDS.admin &&
-      [DEMO_ADMIN_CREDENTIALS.password, 'kingdeal-demo'].includes(password)
-      ? account
-      : undefined
-  }
+  if (account.role === ROLES.ADMIN)
+    return (await matchesAdminPassword(account, password)) ? account : undefined
   if (
     account.id === DEMO_USER_IDS.customer &&
     password === DEMO_CUSTOMER_PASSWORD
@@ -126,11 +136,43 @@ export async function authenticateDemoUser(users, { identifier, password }) {
     : undefined
 }
 
+async function matchesAdminPassword(account, password) {
+  if (account.role !== ROLES.ADMIN || account.id !== DEMO_USER_IDS.admin)
+    return false
+  if (account.passwordHash)
+    return (await passwordHash(account.id, password)) === account.passwordHash
+  return [DEMO_ADMIN_CREDENTIALS.password, 'kingdeal-demo'].includes(password)
+}
+
+export async function prepareAdminPasswordChange(account, input) {
+  const change = passwordChangeSchema.safeParse(input)
+  if (!change.success) return { error: change.error.issues[0].message }
+  const { currentPassword, newPassword } = change.data
+  if (!(await matchesAdminPassword(account, currentPassword)))
+    return { error: 'Kata sandi saat ini salah.' }
+  return { passwordHash: await passwordHash(account.id, newPassword) }
+}
+
+function usernameTaken(users, username, excludeId) {
+  return (
+    ['customer', 'pelanggan'].includes(username) ||
+    users.some(
+      (user) =>
+        user.id !== excludeId && user.username.toLowerCase() === username,
+    )
+  )
+}
+
+export function prepareAdminUsername(users, account, value) {
+  const username = usernameSchema.safeParse(value)
+  if (!username.success) return { error: username.error.issues[0].message }
+  if (usernameTaken(users, username.data, account.id))
+    return { error: 'Username sudah digunakan.' }
+  return { username: username.data }
+}
+
 export function registrationConflict(users, { username, email }) {
-  if (
-    ['customer', 'pelanggan'].includes(username.toLowerCase()) ||
-    users.some((user) => user.username.toLowerCase() === username.toLowerCase())
-  ) {
+  if (usernameTaken(users, username.toLowerCase())) {
     return { field: 'username', error: 'Username sudah digunakan.' }
   }
   if (users.some((user) => user.email.toLowerCase() === email.toLowerCase())) {

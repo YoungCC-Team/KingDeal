@@ -486,7 +486,6 @@ export function createDemoCatalog(createdAt) {
       productId: product.id,
       enabled: product.negotiationEnabled,
       createdAt,
-      manualApprovalEnabled: product.negotiationEnabled,
       maxAttempts: 3,
       expirationMinutes: 15,
       retail: retail[product.id] ?? priceRules(product.retailPrice),

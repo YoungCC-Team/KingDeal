@@ -1,7 +1,6 @@
 ﻿import { useState } from 'react'
 import { Menu } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
-import { Brand } from '../common/Brand'
 import { Button } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 
@@ -19,18 +18,37 @@ function PortalNavigation({ items, label, onNavigate }) {
 }
 
 export function PortalLayout({
-  home,
+  sidebarBrand,
   title,
   menuLabel,
   user,
   accountLabel,
+  accountSubtitle,
   items,
   search,
-  actions,
-  sidebarAction,
+  headerActions,
+  accountAction,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = () => setMenuOpen(false)
+  const account = (
+    <div className="portal-account">
+      <div className="portal-profile">
+        <span className="portal-avatar" aria-hidden="true">
+          {user.profilePhoto ? (
+            <img src={user.profilePhoto} alt="" />
+          ) : (
+            user.name.slice(0, 1)
+          )}
+        </span>
+        <div className="portal-profile-label">
+          <strong>{accountLabel}</strong>
+          <small>{accountSubtitle}</small>
+        </div>
+      </div>
+      {accountAction}
+    </div>
+  )
 
   return (
     <div className="portal-shell">
@@ -38,19 +56,9 @@ export function PortalLayout({
         Lewati ke konten
       </a>
       <aside className="portal-sidebar">
-        <Brand to={home} />
-        <p className="eyebrow">{title}</p>
+        {sidebarBrand}
         <PortalNavigation items={items} label={menuLabel} />
-        <div className="sidebar-bottom">
-          <span className="portal-avatar" aria-hidden="true">
-            {user.name.slice(0, 1)}
-          </span>
-          <div className="portal-identity">
-            <strong>{user.name}</strong>
-            <small>{accountLabel}</small>
-          </div>
-          {sidebarAction}
-        </div>
+        {account}
       </aside>
       <div className="portal-content">
         <header className="portal-header">
@@ -65,20 +73,20 @@ export function PortalLayout({
           </Button>
           <span className="portal-title">{title}</span>
           {search}
-          <div className="portal-header-actions">{actions}</div>
+          <div className="portal-header-actions">{headerActions}</div>
         </header>
         <main className="portal-main" id="main-content" tabIndex="-1">
           <Outlet />
         </main>
       </div>
       {menuOpen && (
-        <Dialog title={menuLabel} onClose={closeMenu}>
+        <Dialog title={menuLabel} onClose={closeMenu} className="portal-menu">
           <PortalNavigation
             items={items}
             label={menuLabel}
             onNavigate={closeMenu}
           />
-          {sidebarAction}
+          {account}
         </Dialog>
       )}
     </div>

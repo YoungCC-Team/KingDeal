@@ -91,9 +91,6 @@ export function calculateDashboardMetrics({
     ).length,
     pendingOrderCount: orders.filter(({ status }) => status === 'pending')
       .length,
-    pendingNegotiationCount: negotiations.filter(
-      ({ status }) => status === 'pending_manual_approval',
-    ).length,
     negotiations: negotiationSummary(negotiations),
     dailyRevenue: Array.from(dailyRevenue, ([day, value]) => ({
       day,

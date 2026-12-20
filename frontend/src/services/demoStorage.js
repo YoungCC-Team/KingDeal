@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'kingdeal-demo'
-export const STORAGE_VERSION = 6
+export const STORAGE_VERSION = 7
 
 export const demoStorage = {
   getItem(name) {

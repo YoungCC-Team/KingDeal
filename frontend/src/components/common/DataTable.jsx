@@ -6,22 +6,29 @@
       role="region"
       aria-label={caption}
     >
-      <table>
+      <table role="table">
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
+        <thead role="rowgroup">
+          <tr role="row">
             {columns.map(({ key, label }) => (
-              <th key={key} scope="col">
+              <th key={key} scope="col" role="columnheader">
                 {label}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map((row) => (
-            <tr key={row.id}>
-              {columns.map(({ key, render }) => (
-                <td key={key}>{render ? render(row) : row[key]}</td>
+            <tr key={row.id} role="row">
+              {columns.map(({ key, label, render }) => (
+                <td key={key} role="cell">
+                  <span className="table-card-label" aria-hidden="true">
+                    {label}
+                  </span>
+                  <div className="table-cell-value">
+                    {render ? render(row) : row[key]}
+                  </div>
+                </td>
               ))}
             </tr>
           ))}

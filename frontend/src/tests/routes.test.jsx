@@ -73,9 +73,46 @@ describe('admin data pages', () => {
     expect(
       within(dialog).getByRole('link', { name: 'Produk' }),
     ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Keluar admin' }),
+    ).toBeInTheDocument()
     fireEvent(dialog, new Event('cancel', { cancelable: true }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
+  })
+
+  it('opens admin notifications from the header and only marks the admins notices as read', async () => {
+    await useCommerceStore.getState().signInPortal(admin)
+    openPage('/admin/products')
+    const user = userEvent.setup()
+    const bell = screen.getByRole('button', { name: /Notifikasi admin/ })
+    await user.click(bell)
+    const dialog = screen.getByRole('dialog', { name: 'Notifikasi' })
+    expect(
+      within(dialog).getByText('Ada pesanan yang menunggu konfirmasi.'),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).queryByText(/tercatat di riwayat pesanan/),
+    ).not.toBeInTheDocument()
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Tandai semua dibaca' }),
+    )
+    expect(bell).toHaveAccessibleName('Notifikasi admin')
+    expect(
+      within(dialog).getByRole('link', { name: 'Lihat semua' }),
+    ).toHaveAttribute('href', '/admin/notifications')
+    expect(
+      useCommerceStore
+        .getState()
+        .notifications.filter(
+          ({ userId, readAt }) => userId !== DEMO_USER_IDS.admin && readAt,
+        ),
+    ).toHaveLength(0)
+    fireEvent(dialog, new Event('cancel', { cancelable: true }))
+    expect(
+      screen.queryByRole('dialog', { name: 'Notifikasi' }),
+    ).not.toBeInTheDocument()
+    expect(bell).toHaveFocus()
   })
 
   it('creates a product in the admin dialog and opens it from the customer catalog', async () => {

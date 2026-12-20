@@ -70,14 +70,11 @@ function ProductRules({ rules }) {
         />{' '}
         Aktifkan negosiasi
       </label>
-      <label>
-        <input
-          type="checkbox"
-          name="manualApprovalEnabled"
-          defaultChecked={rules.manualApprovalEnabled}
-        />{' '}
-        Izinkan peninjauan admin
-      </label>
+      <p>
+        Sistem menolak tawaran di bawah batas minimum, memberi harga balasan
+        sebelum ambang terima otomatis, dan menerima tawaran yang mencapai
+        ambang tersebut.
+      </p>
       <div className="auth-register-grid">
         <Input
           id="edit-maxAttempts"
@@ -178,7 +175,6 @@ export function ProductEditor({ product, onClose }) {
       lowStockThreshold: number('lowStockThreshold'),
       rules: {
         enabled: fields.has('negotiationEnabled'),
-        manualApprovalEnabled: fields.has('manualApprovalEnabled'),
         maxAttempts: number('maxAttempts'),
         expirationMinutes: number('expirationMinutes'),
         cooldownMinutes: number('cooldownMinutes'),

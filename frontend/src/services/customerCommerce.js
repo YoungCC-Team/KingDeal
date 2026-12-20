@@ -273,13 +273,6 @@ export function prepareOffer(data, customerId, input) {
     product.id,
     settings,
   )
-  if (
-    session.offers.some(({ status }) => status === 'pending_manual_approval')
-  ) {
-    return {
-      error: 'Tunggu hasil tinjauan admin atau batalkan pengajuan tersebut.',
-    }
-  }
   if (session.remaining === 0)
     return {
       error: 'Batas penawaran tercapai. Coba lagi setelah masa jeda berakhir.',
@@ -350,10 +343,7 @@ function customerOfferNotice(offer, status, createdAt) {
   const message = {
     auto_accepted: 'Penawaranmu diterima otomatis.',
     counter_offered: 'Ada harga balasan otomatis untuk penawaranmu.',
-    admin_counter_offered: 'Admin mengirim harga balasan.',
     rejected: 'Penawaranmu belum dapat diterima.',
-    manually_accepted: 'Admin menyetujui penawaranmu.',
-    manually_rejected: 'Admin menolak penawaranmu.',
     expired: 'Masa berlaku penawaranmu berakhir.',
   }[status]
   return {
@@ -364,7 +354,7 @@ function customerOfferNotice(offer, status, createdAt) {
   }
 }
 
-function updateOffer(data, offer, changes, actor, notice) {
+function updateCustomerOffer(data, offer, changes) {
   return {
     negotiations: data.negotiations.map((entry) =>
       entry.id === offer.id ? { ...entry, ...changes } : entry,
@@ -374,12 +364,11 @@ function updateOffer(data, offer, changes, actor, notice) {
       {
         ...record('event'),
         negotiationId: offer.id,
-        actor,
+        actor: 'customer',
         status: changes.status,
         price: changes.agreedPrice ?? changes.counterPrice,
       },
     ],
-    ...(notice ? { notifications: [...data.notifications, notice] } : {}),
   }
 }
 
@@ -404,7 +393,7 @@ function offerContext(data, offer) {
     rules.autoAcceptPrice <= base
   ))
     return {}
-  return { settings, base, minimum: rules.minimumPrice }
+  return { settings, base, cost: product.costPrice }
 }
 
 export function respondToOffer(data, customerId, id, action) {
@@ -416,117 +405,90 @@ export function respondToOffer(data, customerId, id, action) {
     return prepareCartItem(data, customerId, { ...offer, negotiationId: id })
   const status = displayedOfferStatus(offer)
   const counter = counterStatuses.includes(status)
-  if (
-    action === 'cancel' &&
-    (counter || status === 'pending_manual_approval')
-  ) {
+  if (action === 'cancel' && counter) {
     return {
-      patch: updateOffer(data, offer, { status: 'cancelled' }, 'customer'),
+      patch: updateCustomerOffer(data, offer, { status: 'cancelled' }),
     }
   }
-  const { settings, minimum, base } = offerContext(data, offer)
+  const { settings, base } = offerContext(data, offer)
   if (!counter || !settings)
     return {
       error: 'Penawaran ini tidak tersedia atau syaratnya telah berubah.',
     }
   if (
     action === 'accept' &&
-    offer.counterPrice >= minimum &&
+    offer.counterPrice >= settings[offer.mode].minimumPrice &&
     offer.counterPrice < base
   ) {
     return {
-      patch: updateOffer(
-        data,
-        offer,
-        {
-          status: 'accepted',
-          agreedPrice: offer.counterPrice,
-          expiresAt: withDuration(settings.expirationMinutes),
-        },
-        'customer',
-      ),
-    }
-  }
-  if (
-    action === 'review' &&
-    status === 'counter_offered' &&
-    settings.manualApprovalEnabled &&
-    offer.offerPrice >= minimum &&
-    !data.negotiations.some(
-      (entry) =>
-        entry.customerId === customerId &&
-        entry.productId === offer.productId &&
-        entry.status === 'pending_manual_approval',
-    )
-  ) {
-    const admin = data.users.find(({ role }) => role === 'admin')
-    const notice = admin && {
-      ...record('notice'),
-      userId: admin.id,
-      message: 'Ada penawaran yang membutuhkan tinjauan.',
-      href: '/admin/negotiations',
-    }
-    return {
-      patch: updateOffer(
-        data,
-        offer,
-        { status: 'pending_manual_approval' },
-        'customer',
-        notice,
-      ),
+      patch: updateCustomerOffer(data, offer, {
+        status: 'accepted',
+        agreedPrice: offer.counterPrice,
+        expiresAt: withDuration(settings.expirationMinutes),
+      }),
     }
   }
   return { error: 'Tindakan ini tidak tersedia untuk penawaran tersebut.' }
 }
 
-export function decideOffer(data, id, decision, counterPrice) {
-  const offer = data.negotiations.find(
-    (entry) => entry.id === id && entry.status === 'pending_manual_approval',
+function resolveLegacyOffer(data, offer, now) {
+  if (Date.parse(offer.expiresAt) <= now) return { status: 'expired' }
+  const { settings, base, cost } = offerContext(data, offer)
+  if (!settings) return { status: 'rejected' }
+  const result = evaluateOffer(
+    offer.offerPrice,
+    base,
+    cost,
+    settings[offer.mode],
   )
-  if (!offer) return { error: 'Penawaran ini tidak tersedia.' }
-  if (decision === 'reject') {
-    const status = 'manually_rejected'
-    return {
-      patch: updateOffer(
-        data,
-        offer,
-        { status },
-        'admin',
-        customerOfferNotice(offer, status),
-      ),
-    }
-  }
-  const { settings, base, minimum } = offerContext(data, offer)
-  const price = decision === 'accept' ? offer.offerPrice : counterPrice
-  if (
-    !['accept', 'counter'].includes(decision) ||
-    !settings?.manualApprovalEnabled ||
-    !Number.isSafeInteger(price) ||
-    price < minimum ||
-    price >= base
-  ) {
-    return {
-      error:
-        'Harga harus memenuhi batas minimum dan lebih rendah dari harga jual aktif. Periksa juga stok serta syarat grosir.',
-    }
-  }
-  const status =
-    decision === 'accept' ? 'manually_accepted' : 'admin_counter_offered'
-  const changes = {
-    status,
-    expiresAt: withDuration(settings.expirationMinutes),
-    ...(decision === 'accept'
-      ? { agreedPrice: price }
-      : { counterPrice: price }),
-  }
+  if (!result) return { status: 'rejected' }
   return {
-    patch: updateOffer(
-      data,
-      offer,
-      changes,
-      'admin',
-      customerOfferNotice(offer, status),
-    ),
+    ...result,
+    basePrice: base,
+    expiresAt: offer.expiresAt ?? withDuration(settings.expirationMinutes, now),
+  }
+}
+
+export function resolveLegacyNegotiations(data, now = Date.now()) {
+  const createdAt = new Date(now).toISOString()
+  const events = []
+  const notices = []
+  const negotiations = data.negotiations.map((offer) => {
+    if (offer.status !== 'pending_manual_approval') return offer
+    const result = resolveLegacyOffer(data, offer, now)
+    events.push({
+      id: offer.id + '-automatic-resolution',
+      createdAt,
+      negotiationId: offer.id,
+      actor: 'system',
+      status: result.status,
+      price: result.agreedPrice ?? result.counterPrice,
+    })
+    notices.push({
+      ...customerOfferNotice(offer, result.status, createdAt),
+      id: offer.id + '-automatic-notice',
+    })
+    return {
+      ...offer,
+      agreedPrice: undefined,
+      counterPrice: undefined,
+      ...result,
+    }
+  })
+  const existingNotices = data.notifications.map((notice) =>
+    notice.href === '/admin/negotiations' &&
+    [
+      'Ada penawaran yang membutuhkan tinjauan.',
+      'Ada penawaran yang menunggu tinjauan.',
+    ].includes(notice.message)
+      ? { ...notice, message: 'Lihat hasil penawaran di riwayat negosiasi.' }
+      : notice,
+  )
+  return {
+    ...data,
+    negotiations,
+    negotiationEvents: [...data.negotiationEvents, ...events],
+    notifications: [...existingNotices, ...notices],
   }
 }
 

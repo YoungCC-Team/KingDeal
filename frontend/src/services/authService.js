@@ -1,0 +1,165 @@
+import { z } from 'zod'
+import { ROLES } from '../constants/commerce'
+import { DEMO_USER_IDS } from '../data/seed'
+
+export const DEMO_ADMIN_CREDENTIALS = {
+  username: 'admin',
+  password: 'Admin123!',
+}
+export const DEMO_CUSTOMER_PASSWORD = 'Customer123!'
+export const LEGACY_CUSTOMER_DEMO_CODE = 'pelanggan-demo'
+
+const usernameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[a-z0-9][a-z0-9-]{2,27}[a-z0-9]$/,
+    'Gunakan 4–29 huruf, angka, atau tanda hubung.',
+  )
+const whatsappSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/[\s-]/g, ''))
+  .refine(
+    (value) => /^(?:\+?62|0)8\d{8,11}$/.test(value),
+    'Masukkan nomor WhatsApp demo yang valid.',
+  )
+
+export const registrationSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, 'Masukkan nama lengkap demo.')
+      .max(80, 'Nama maksimal 80 karakter.'),
+    username: usernameSchema,
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .pipe(z.email({ error: 'Masukkan email demo yang valid.' })),
+    phone: whatsappSchema,
+    password: z
+      .string()
+      .min(8, 'Kata sandi minimal 8 karakter.')
+      .max(128, 'Kata sandi maksimal 128 karakter.'),
+    confirmation: z.string().min(1, 'Konfirmasi kata sandi.'),
+    agreement: z
+      .boolean()
+      .refine(Boolean, 'Setujui syarat dan ketentuan demo.'),
+  })
+  .refine((data) => data.password === data.confirmation, {
+    path: ['confirmation'],
+    message: 'Konfirmasi kata sandi harus sama.',
+  })
+
+const encoder = new TextEncoder()
+const hex = (buffer) =>
+  Array.from(new Uint8Array(buffer), (value) =>
+    value.toString(16).padStart(2, '0'),
+  ).join('')
+
+async function passwordHash(userId, password) {
+  const key = await globalThis.crypto.subtle.importKey(
+    'raw',
+    encoder.encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits'],
+  )
+  return hex(
+    await globalThis.crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: encoder.encode(userId),
+        iterations: 210000,
+        hash: 'SHA-256',
+      },
+      key,
+      256,
+    ),
+  )
+}
+
+export async function authenticateDemoUser(users, { identifier, password }) {
+  const key = identifier.trim().toLowerCase()
+  const account =
+    users.find(
+      (user) =>
+        user.username.toLowerCase() === key || user.email.toLowerCase() === key,
+    ) ??
+    (key === 'pelanggan' || key === 'customer'
+      ? users.find((user) => user.id === DEMO_USER_IDS.customer)
+      : undefined)
+  if (!account) return undefined
+
+  if (account.role === ROLES.ADMIN) {
+    return account.id === DEMO_USER_IDS.admin &&
+      [DEMO_ADMIN_CREDENTIALS.password, 'kingdeal-demo'].includes(password)
+      ? account
+      : undefined
+  }
+  if (
+    account.id === DEMO_USER_IDS.customer &&
+    password === DEMO_CUSTOMER_PASSWORD
+  )
+    return account
+  if (account.passwordHash) {
+    return (await passwordHash(account.id, password)) === account.passwordHash
+      ? account
+      : undefined
+  }
+  if (account.demoAccessHash) {
+    const legacyHash = hex(
+      await globalThis.crypto.subtle.digest(
+        'SHA-256',
+        encoder.encode(account.id + ':' + password.trim().toLowerCase()),
+      ),
+    )
+    return legacyHash === account.demoAccessHash ? account : undefined
+  }
+  const extraDemoUser = /^user-demo-(0[2-9]|10)$/.test(account.id)
+  return password === LEGACY_CUSTOMER_DEMO_CODE ||
+    (extraDemoUser && password === DEMO_CUSTOMER_PASSWORD)
+    ? account
+    : undefined
+}
+
+export function registrationConflict(users, { username, email }) {
+  if (
+    ['customer', 'pelanggan'].includes(username.toLowerCase()) ||
+    users.some((user) => user.username.toLowerCase() === username.toLowerCase())
+  ) {
+    return { field: 'username', error: 'Username sudah digunakan.' }
+  }
+  if (users.some((user) => user.email.toLowerCase() === email.toLowerCase())) {
+    return { field: 'email', error: 'Email sudah digunakan.' }
+  }
+  return null
+}
+
+export async function createDemoCustomer(users, input) {
+  const validated = registrationSchema.safeParse(input)
+  if (!validated.success) {
+    const [first] = validated.error.issues
+    return { field: first.path[0], error: first.message }
+  }
+  const { name, username, email, phone, password } = validated.data
+  const conflict = registrationConflict(users, { username, email })
+  if (conflict) return conflict
+
+  const id = globalThis.crypto.randomUUID()
+  return {
+    user: {
+      id,
+      name,
+      username,
+      email,
+      phone,
+      role: ROLES.CUSTOMER,
+      createdAt: new Date().toISOString(),
+      passwordHash: await passwordHash(id, password),
+    },
+  }
+}

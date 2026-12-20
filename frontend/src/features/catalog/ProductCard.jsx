@@ -1,0 +1,70 @@
+import { ArrowUpRight, Package } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useCommerceStore } from '../../stores/useCommerceStore'
+import { Badge } from '../../components/ui/controls'
+import { formatRupiah } from '../../utils/format'
+import { categoryIcons } from './categoryIcons'
+import { catalogPrice } from './catalogQuery'
+
+export function ProductMedia({ product, category }) {
+  const [failedImage, setFailedImage] = useState(null)
+  const Icon = categoryIcons[category?.icon] ?? Package
+  return (
+    <div className="product-media" data-category={category?.slug}>
+      {product.image && product.image !== failedImage ? (
+        <img
+          src={product.image}
+          alt={product.name}
+          loading="lazy"
+          onError={() => setFailedImage(product.image)}
+        />
+      ) : (
+        <>
+          <Icon size={48} strokeWidth={1.2} aria-hidden="true" />
+          <span>Foto belum tersedia</span>
+        </>
+      )}
+    </div>
+  )
+}
+
+export function ProductCard({ product, category, mode = 'retail' }) {
+  const wholesaleMinimum = useCommerceStore(
+    (state) => state.wholesaleRules.minimumQuantity,
+  )
+  return (
+    <article className="product-card">
+      <ProductMedia product={product} category={category} />
+      <div className="product-content">
+        <p className="eyebrow">{category?.name}</p>
+        <h3>
+          <Link
+            to={
+              '/customer/products/' +
+              encodeURIComponent(product.id) +
+              '?mode=' +
+              mode
+            }
+          >
+            {product.name}
+            <ArrowUpRight size={17} aria-hidden="true" />
+          </Link>
+        </h3>
+        <div className="product-meta">
+          <strong>{formatRupiah(catalogPrice(product, mode))}</strong>
+          {product.stock === 0 ? (
+            <Badge>Habis</Badge>
+          ) : (
+            product.negotiationEnabled && (
+              <Badge tone="gold">Bisa ditawar</Badge>
+            )
+          )}
+        </div>
+        {mode === 'wholesale' && product.unit === 'pcs' && (
+          <small>Grosir campuran · min. {wholesaleMinimum} pcs</small>
+        )}
+      </div>
+    </article>
+  )
+}

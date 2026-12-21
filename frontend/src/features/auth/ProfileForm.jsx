@@ -31,7 +31,7 @@ async function resizeProfilePhoto(file) {
   }
 }
 
-export function ProfileForm({ user }) {
+export function ProfileForm({ user, embedded = false }) {
   const save = useCommerceStore((state) => state.saveAccountProfile)
   const [error, setError] = useState('')
   const [pendingPhoto, setPendingPhoto] = useState()
@@ -72,78 +72,86 @@ export function ProfileForm({ user }) {
       toast.success('Profil akun diperbarui.')
     }
   }
+  const form = (
+    <form
+      className={embedded ? 'admin-editor-form' : 'auth-fields'}
+      onSubmit={submit}
+    >
+      {isAdmin && (
+        <div className="profile-photo-control">
+          <span className="portal-avatar profile-avatar" aria-hidden="true">
+            {photo ? <img src={photo} alt="" /> : user.name.slice(0, 1)}
+          </span>
+          <div className="profile-photo-fields">
+            <Input
+              id="profile-photo"
+              label="Foto profil"
+              type="file"
+              accept={photoTypes.join(',')}
+              disabled={readingPhoto}
+              onChange={selectPhoto}
+            />
+            {photo && (
+              <Button
+                variant="quiet"
+                disabled={readingPhoto}
+                onClick={() => setPendingPhoto(null)}
+              >
+                Hapus foto
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+      <Input
+        id="profile-name"
+        label="Nama tampilan"
+        name="name"
+        defaultValue={user.name}
+        minLength="2"
+        maxLength="80"
+        required
+      />
+      {isAdmin && (
+        <Input
+          id="profile-username"
+          label="Nama pengguna"
+          name="username"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          defaultValue={user.username}
+          minLength="4"
+          maxLength="29"
+          required
+        />
+      )}
+      {user.role === ROLES.CUSTOMER && (
+        <Input
+          id="profile-address"
+          label="Alamat pengiriman demo"
+          name="shippingAddress"
+          defaultValue={user.shippingAddress ?? ''}
+          maxLength="200"
+        />
+      )}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <Button type="submit" variant="gold" disabled={readingPhoto}>
+        Simpan perubahan
+      </Button>
+    </form>
+  )
+  if (embedded) return form
+
   return (
     <Card className="dashboard-card profile-card">
       <h2>Profil akun demo</h2>
       <p>{isAdmin ? user.email : user.username + ' · ' + user.email}</p>
-      <form className="auth-fields" onSubmit={submit}>
-        {isAdmin && (
-          <div className="profile-photo-control">
-            <span className="portal-avatar profile-avatar" aria-hidden="true">
-              {photo ? <img src={photo} alt="" /> : user.name.slice(0, 1)}
-            </span>
-            <div className="profile-photo-fields">
-              <Input
-                id="profile-photo"
-                label="Foto profil"
-                type="file"
-                accept={photoTypes.join(',')}
-                disabled={readingPhoto}
-                onChange={selectPhoto}
-              />
-              {photo && (
-                <Button
-                  variant="quiet"
-                  disabled={readingPhoto}
-                  onClick={() => setPendingPhoto(null)}
-                >
-                  Hapus foto
-                </Button>
-              )}
-            </div>
-          </div>
-        )}
-        <Input
-          id="profile-name"
-          label="Nama tampilan"
-          name="name"
-          defaultValue={user.name}
-          minLength="2"
-          maxLength="80"
-          required
-        />
-        {isAdmin && (
-          <Input
-            id="profile-username"
-            label="Nama pengguna"
-            name="username"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            defaultValue={user.username}
-            minLength="4"
-            maxLength="29"
-            required
-          />
-        )}
-        {user.role === ROLES.CUSTOMER && (
-          <Input
-            id="profile-address"
-            label="Alamat pengiriman demo"
-            name="shippingAddress"
-            defaultValue={user.shippingAddress ?? ''}
-            maxLength="200"
-          />
-        )}
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <Button type="submit" variant="gold" disabled={readingPhoto}>
-          Simpan perubahan
-        </Button>
-      </form>
+      {form}
     </Card>
   )
 }

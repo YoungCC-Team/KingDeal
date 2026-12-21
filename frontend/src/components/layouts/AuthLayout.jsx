@@ -1,11 +1,11 @@
 ﻿import { Outlet } from 'react-router-dom'
-import { Brand } from '../common/Brand'
+import { BrandLogo } from '../common/Brand'
 
 export function AuthLayout() {
   return (
     <main className="auth-layout">
       <aside className="auth-branding" aria-label="Tentang KingDeal">
-        <Brand to="/" />
+        <BrandLogo />
         <div className="auth-branding-copy">
           <p className="eyebrow">King Aksesoris</p>
           <p className="auth-tagline">

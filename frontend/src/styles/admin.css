@@ -1,0 +1,1042 @@
+﻿.owner-portal.portal-shell {
+  --admin-gutter: clamp(1rem, 2.25vw, 2rem);
+  --admin-gap: clamp(1rem, 2vw, 1.5rem);
+  --admin-content-width: 100rem;
+  --admin-sidebar-width: clamp(12.25rem, calc(15.5vw + 0.5rem), 14.5rem);
+  --admin-sidebar-radius: 30px;
+  --admin-sidebar-space: 12px;
+  --admin-sidebar-wallpaper: url('/images/admin-sidebar-satin.webp');
+  --admin-sidebar-filter: blur(10px) saturate(115%);
+  --admin-sidebar-edge: inset 0 0 0 1px
+    color-mix(in srgb, var(--color-gold) 38%, transparent);
+  --admin-sidebar-glass: color-mix(
+    in srgb,
+    var(--color-burgundy-deep) 58%,
+    transparent
+  );
+  --admin-drawer-width: min(19rem, calc(100vw - 2.75rem));
+  grid-template-columns: var(--admin-sidebar-width) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+}
+.owner-portal.portal-shell::before {
+  content: '';
+  position: fixed;
+  inset: var(--admin-sidebar-space) auto var(--admin-sidebar-space)
+    var(--admin-sidebar-space);
+  inline-size: calc(var(--admin-sidebar-width) - var(--admin-sidebar-space));
+  border-radius: var(--admin-sidebar-radius);
+  background: var(--color-burgundy-deep) var(--admin-sidebar-wallpaper) center /
+    cover no-repeat;
+  pointer-events: none;
+}
+.owner-portal :is(.portal-sidebar, .portal-menu[open]) {
+  border-radius: var(--admin-sidebar-radius);
+  background: var(--admin-sidebar-glass);
+  backdrop-filter: var(--admin-sidebar-filter);
+  box-shadow:
+    var(--admin-sidebar-edge),
+    0 12px 30px color-mix(in srgb, var(--color-burgundy-deep) 16%, transparent);
+}
+.owner-portal .portal-sidebar {
+  top: var(--admin-sidebar-space);
+  height: calc(100dvh - 2 * var(--admin-sidebar-space));
+  margin-block: var(--admin-sidebar-space);
+  margin-inline-start: var(--admin-sidebar-space);
+  gap: 0.85rem;
+  padding: 1rem 0.85rem;
+}
+.owner-portal .portal-sidebar-brand {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.45rem 0.6rem;
+  text-align: center;
+}
+.owner-portal .portal-sidebar-brand .brand-logo {
+  --brand-logo-size: 3.7rem;
+}
+.owner-portal .portal-sidebar-brand .brand-wordmark {
+  font-size: 1.25rem;
+}
+.owner-portal .portal-sidebar-brand .brand-wordmark :is(span, small) {
+  color: var(--color-gold);
+}
+.owner-portal .portal-sidebar .portal-nav {
+  margin: 0;
+  padding: 0.12rem;
+  gap: 0.85rem;
+}
+.owner-portal .portal-nav-group {
+  display: grid;
+  gap: 0.15rem;
+}
+.owner-portal .portal-nav-label {
+  padding: 0 0.65rem 0.25rem;
+  color: var(--color-gold);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.owner-portal .portal-nav a {
+  min-height: 40px;
+  border-radius: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+.owner-portal .portal-nav a:focus-visible {
+  outline-offset: -2px;
+}
+.owner-portal .portal-sidebar .portal-account {
+  padding: 0.85rem 0.25rem 0.1rem;
+}
+.owner-portal .portal-profile .portal-avatar {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  flex-basis: 2.25rem;
+}
+.owner-portal .portal-sidebar .portal-logout {
+  background: transparent;
+  color: var(--color-gold);
+  border: 1px solid var(--color-rose);
+}
+.owner-portal .portal-sidebar .portal-logout:hover {
+  background: var(--color-gold);
+  color: var(--color-burgundy-deep);
+}
+.owner-portal .portal-content {
+  padding: 0;
+}
+.owner-portal .portal-header {
+  --admin-navbar-line: color-mix(in srgb, var(--color-gold) 38%, transparent);
+  width: calc(min(100%, var(--admin-content-width)) - 2 * var(--admin-gutter));
+  min-height: 4.2rem;
+  margin: var(--admin-sidebar-space) auto 0;
+  padding: 0.6rem clamp(0.85rem, 1.7vw, 1.4rem);
+  border: 1px solid var(--admin-navbar-line);
+  border-radius: 20px;
+  gap: 0.75rem;
+  background:
+    radial-gradient(
+      ellipse at top right,
+      color-mix(in srgb, var(--color-rose) 26%, transparent),
+      transparent 58%
+    ),
+    color-mix(in srgb, var(--color-burgundy) 94%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow:
+    inset 0 1px 0 var(--admin-navbar-line),
+    var(--shadow-panel);
+}
+.owner-portal .portal-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+  min-width: 0;
+}
+.owner-portal .portal-title > span {
+  color: var(--color-gold);
+  font-size: 0.76rem;
+  font-weight: 500;
+}
+.owner-portal .portal-title > strong {
+  border-inline-start: 1px solid var(--admin-navbar-line);
+  padding-inline-start: 0.65rem;
+  color: var(--color-ivory);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+.owner-portal .portal-clock {
+  border: 0;
+  border-inline-end: 1px solid var(--admin-navbar-line);
+  border-radius: 0;
+  padding-inline: 0.25rem 0.85rem;
+  color: var(--color-gold);
+}
+.owner-portal .portal-clock :is(time, strong),
+.owner-portal .portal-header .mobile-menu {
+  color: var(--color-ivory);
+}
+.owner-portal .portal-header .portal-bell {
+  border-color: var(--admin-navbar-line);
+  background: color-mix(in srgb, var(--color-ivory) 13%, transparent);
+  color: var(--color-ivory);
+}
+.owner-portal .portal-header .portal-bell:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-gold) 27%, transparent);
+}
+.owner-portal .portal-header :focus-visible {
+  outline-color: var(--color-gold);
+}
+.owner-portal .portal-header .portal-notice-count {
+  background: var(--color-gold);
+  color: var(--color-burgundy-deep);
+}
+.owner-portal .portal-main {
+  width: 100%;
+  max-width: var(--admin-content-width);
+  padding: var(--admin-gap) var(--admin-gutter) calc(var(--admin-gap) * 1.5);
+}
+.owner-portal .admin-data-page,
+.owner-portal .owner-dashboard {
+  display: grid;
+  min-width: 0;
+  gap: var(--admin-gap);
+}
+.owner-portal :is(.admin-page-heading, .dashboard-heading) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.8rem 1.25rem;
+  margin: 0;
+}
+.owner-portal :is(.admin-page-heading, .dashboard-heading) h1,
+.owner-portal .admin-data-page > .section-header h1 {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: clamp(1.5rem, 2.4vw, 1.85rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+.owner-portal .admin-page-heading p {
+  margin-top: 0.4rem;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+.owner-portal .admin-page-actions,
+.owner-portal .admin-row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.owner-portal :is(.admin-panel, .dashboard-card) {
+  min-width: 0;
+  padding: clamp(0.9rem, 1.65vw, 1.4rem);
+  border: 1px solid var(--color-line);
+  border-radius: 0.9rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-panel);
+}
+.owner-portal :is(.admin-panel, .dashboard-card, .dashboard-trend) h2 {
+  margin-block: 0 0.35rem;
+  font-size: clamp(1rem, 1.5vw, 1.18rem);
+  letter-spacing: -0.025em;
+  line-height: 1.3;
+}
+.owner-portal .admin-panel-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin-block-end: 0.65rem;
+}
+.owner-portal .admin-panel-heading p {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+.owner-portal .admin-table-toolbar {
+  padding: 0.8rem 0;
+  margin-block-end: 0.35rem;
+  border-top: 1px solid var(--color-line);
+}
+.owner-portal .admin-data-filters {
+  align-items: end;
+  margin: 0;
+}
+.owner-portal .admin-data-filters .field {
+  flex-basis: 11rem;
+}
+.owner-portal .admin-data-filters .admin-search {
+  flex: 2 1 15rem;
+}
+.owner-portal
+  :is(
+    .field input,
+    .field select,
+    .button:not(.field-input-with-control .button)
+  ) {
+  min-height: 42px;
+}
+.owner-portal .button {
+  border-radius: 0.58rem;
+  font-size: 0.78rem;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+.owner-portal .field {
+  min-width: 0;
+  gap: 0.3rem;
+}
+.owner-portal .field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.owner-portal .field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+}
+.owner-portal .field :is(input, select):focus-visible {
+  outline-offset: 2px;
+}
+.owner-portal .table-scroll table {
+  min-width: 0;
+}
+.owner-portal .table-scroll :is(th, td) {
+  padding: 0.7rem 0.65rem;
+  font-size: 0.77rem;
+  overflow-wrap: anywhere;
+}
+.owner-portal .table-scroll th {
+  background: var(--color-paper);
+  font-weight: 600;
+}
+.owner-portal .table-scroll tr:first-child th:first-child {
+  border-start-start-radius: 0.45rem;
+}
+.owner-portal .table-scroll tr:first-child th:last-child {
+  border-start-end-radius: 0.45rem;
+}
+.owner-portal .table-scroll tbody tr {
+  transition: background-color 150ms ease;
+}
+.owner-portal .table-scroll tbody tr:hover {
+  background: var(--color-paper);
+}
+.owner-portal .table-scroll tr:last-child td {
+  border-block-end: 0;
+}
+.owner-portal .table-scroll [data-align='end'] {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.owner-portal .table-scroll td[data-align='end'] {
+  white-space: nowrap;
+}
+.owner-portal .table-pagination {
+  gap: 0.55rem;
+  padding-block: 0.35rem 0.75rem;
+}
+.owner-portal .table-page-buttons {
+  gap: 0.38rem;
+}
+.owner-portal .table-page-buttons .button {
+  padding-inline: 0.6rem;
+}
+.owner-portal .admin-row-actions .button,
+.owner-portal .table-cell-value > .button {
+  padding-inline: 0.65rem;
+}
+.owner-portal .admin-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.65rem;
+  padding: 2rem 0.8rem;
+  background: var(--color-paper);
+  border-radius: 0.55rem;
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+.owner-portal :is(.admin-thumbnail, .admin-category-icon, .admin-notice-icon) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background: var(--color-tint);
+  color: var(--color-burgundy);
+  border-radius: 0.55rem;
+  inline-size: 2.45rem;
+  block-size: 2.45rem;
+  overflow: hidden;
+}
+.owner-portal .admin-thumbnail img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+.owner-portal .admin-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.owner-portal .admin-stock-caption {
+  display: block;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+.owner-portal .admin-wholesale-settings {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.2rem;
+}
+.owner-portal .admin-wholesale-settings form {
+  flex: 1 1 20rem;
+  max-width: 31rem;
+}
+.owner-portal .admin-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: clamp(0.75rem, 1.25vw, 1.1rem);
+}
+.owner-portal .admin-category-card {
+  display: grid;
+  grid-template-rows: auto minmax(2.35rem, auto) 1fr 0.3rem;
+  gap: 0.65rem;
+  min-width: 0;
+  padding: clamp(0.9rem, 1.45vw, 1.2rem);
+  border: 1px solid var(--color-gold);
+  border-radius: 1.6rem;
+  background:
+    radial-gradient(ellipse at top left, var(--color-surface), transparent 69%),
+    radial-gradient(
+      ellipse at bottom right,
+      color-mix(in srgb, var(--color-gold) 50%, transparent),
+      transparent 78%
+    ),
+    var(--color-ivory);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-panel);
+  overflow-wrap: anywhere;
+  transition:
+    transform 180ms ease-out,
+    box-shadow 180ms ease-out,
+    border-color 180ms ease-out;
+}
+@keyframes admin-category-enter {
+  from {
+    opacity: 0;
+    translate: 0 0.45rem;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owner-portal .admin-category-card {
+    animation: admin-category-enter 280ms ease-out;
+  }
+}
+@media (hover: hover) {
+  .owner-portal .admin-category-card:is(:hover, :focus-within) {
+    border-color: var(--color-outline);
+    box-shadow: 0 10px 24px
+      color-mix(in srgb, var(--color-burgundy-deep) 15%, transparent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .owner-portal .admin-category-card:is(:hover, :focus-within) {
+    transform: translateY(-4px);
+  }
+}
+.owner-portal .admin-category-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.owner-portal .admin-category-card .admin-category-icon {
+  border: 1px solid var(--color-gold);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-ivory) 75%, var(--color-gold));
+  color: var(--color-burgundy);
+}
+.owner-portal .admin-category-card .admin-category-edit {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+  border: 1px solid var(--color-gold);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-burgundy-deep);
+}
+.owner-portal .admin-category-card .admin-category-edit:hover {
+  background: var(--color-gold);
+}
+.owner-portal .admin-category-card .admin-category-edit:focus-visible {
+  outline-color: var(--color-burgundy);
+}
+.owner-portal .admin-category-card h3 {
+  align-self: start;
+  font-weight: 600;
+  font-size: clamp(0.9rem, 1.4vw, 1.1rem);
+  line-height: 1.25;
+}
+.owner-portal .admin-category-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(max-content, 1fr));
+  align-items: end;
+  gap: 0.4rem;
+  font-size: 0.68rem;
+}
+.owner-portal .admin-category-card dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.2rem;
+}
+.owner-portal .admin-category-card dl > div:last-child {
+  text-align: end;
+}
+.owner-portal .admin-category-card dd {
+  color: var(--color-burgundy-deep);
+  font-size: 1.35rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.owner-portal .admin-category-card dl > div:first-child dd {
+  font-size: 1.9rem;
+}
+.owner-portal .admin-category-meter {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  border: 0;
+  border-radius: 999px;
+  appearance: none;
+  background: color-mix(in srgb, var(--color-burgundy) 20%, transparent);
+}
+.owner-portal .admin-category-meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.owner-portal .admin-category-meter::-webkit-meter-optimum-value {
+  border-radius: inherit;
+  background: var(--color-rose);
+}
+.owner-portal .admin-category-meter::-moz-meter-bar {
+  border-radius: inherit;
+  background: var(--color-rose);
+}
+.owner-portal .admin-totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.owner-portal .admin-totals dt {
+  color: var(--color-muted);
+}
+.owner-portal .admin-totals dd {
+  font-weight: 600;
+  text-align: end;
+}
+.owner-portal :is(.admin-metrics, .admin-report-summary) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+.owner-portal :is(.admin-metrics, .admin-report-summary) > div {
+  min-width: 0;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.7rem;
+  background: var(--color-surface);
+}
+.owner-portal :is(.admin-metrics, .admin-report-summary) dt {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+.owner-portal :is(.admin-metrics, .admin-report-summary) dd {
+  margin-top: 0.25rem;
+  font-size: clamp(1.05rem, 1.6vw, 1.4rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.owner-portal .admin-report-summary > div:first-child {
+  background: var(--color-tint);
+}
+.owner-portal .admin-stock-empty {
+  background: var(--color-burgundy);
+  color: var(--color-ivory);
+}
+.owner-portal .admin-chart-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: start;
+  gap: var(--admin-gap);
+}
+.owner-portal .admin-two-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--admin-gap);
+}
+.owner-portal .admin-form-note {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.owner-portal .admin-section-note {
+  margin: 0.3rem 0 0.95rem;
+  font-size: 0.81rem;
+  color: var(--color-muted);
+}
+.owner-portal .dialog {
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border-color: var(--color-line);
+  border-radius: 0.95rem;
+}
+.owner-portal .dialog.admin-editor {
+  width: min(54rem, calc(100% - 2rem));
+  max-width: none;
+}
+.owner-portal .portal-main .dialog::backdrop {
+  background: color-mix(in srgb, var(--color-burgundy-deep) 40%, transparent);
+  backdrop-filter: blur(5px);
+}
+.owner-portal .dialog > .dialog-heading {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0;
+  padding: 0.75rem clamp(0.85rem, 2.5vw, 1.5rem);
+  border-block-end: 1px solid var(--color-line);
+  background: var(--color-surface);
+}
+.owner-portal .dialog-heading h2 {
+  font-size: 1.1rem;
+}
+.owner-portal .dialog > :not(.dialog-heading) {
+  margin-inline: clamp(0.85rem, 2.5vw, 1.5rem);
+}
+.owner-portal .dialog > :nth-child(2) {
+  margin-top: 1rem;
+}
+.owner-portal .dialog > :last-child {
+  margin-bottom: 1.25rem;
+}
+.owner-portal .admin-editor-form {
+  display: grid;
+  gap: 1rem;
+}
+.owner-portal .admin-form-section {
+  display: grid;
+  min-width: 0;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+}
+.owner-portal .admin-form-section > legend {
+  padding-inline: 0.4rem;
+  color: var(--color-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.owner-portal .admin-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.75rem;
+}
+.owner-portal .admin-form-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+.owner-portal .admin-form-check input {
+  accent-color: var(--color-burgundy);
+}
+.owner-portal .admin-image-control {
+  display: flex;
+  align-items: start;
+  gap: 0.85rem;
+}
+.owner-portal .admin-image-control .admin-thumbnail {
+  inline-size: 4rem;
+  block-size: 4rem;
+}
+.owner-portal .admin-image-control > div {
+  flex: 1;
+  min-width: 0;
+}
+.owner-portal .admin-detail {
+  display: grid;
+  gap: 1rem;
+  font-size: 0.82rem;
+}
+.owner-portal .admin-detail-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  border-radius: 0.6rem;
+  background: var(--color-tint);
+}
+.owner-portal .admin-detail-banner strong {
+  display: block;
+  font-size: 1.05rem;
+}
+.owner-portal .admin-detail-block {
+  display: grid;
+  align-content: start;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.owner-portal .admin-detail h3 {
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.owner-portal .admin-totals {
+  display: grid;
+  gap: 0.45rem;
+}
+.owner-portal .admin-total {
+  color: var(--color-burgundy-deep);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.owner-portal .admin-totals .admin-total {
+  padding-block-start: 0.55rem;
+  border-block-start: 1px solid var(--color-line);
+}
+.owner-portal .admin-detail > .profile-actions,
+.owner-portal .dialog-actions {
+  padding-block-start: 0.7rem;
+  border-block-start: 1px solid var(--color-line);
+}
+.owner-portal .admin-timeline {
+  display: grid;
+  gap: 0.65rem;
+}
+.owner-portal .admin-timeline li {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  padding: 0.35rem 0 0.35rem 0.75rem;
+  border-inline-start: 2px solid var(--color-gold);
+}
+.owner-portal .portal-menu[open] {
+  position: fixed;
+  inset: var(--admin-sidebar-space) auto var(--admin-sidebar-space)
+    var(--admin-sidebar-space);
+  width: var(--admin-drawer-width);
+  max-width: none;
+  max-height: 100dvh;
+  height: calc(100dvh - 2 * var(--admin-sidebar-space));
+  margin: 0;
+  isolation: isolate;
+  background: var(--color-burgundy-deep);
+  backdrop-filter: none;
+  color: var(--color-ivory);
+  overflow: auto;
+}
+.owner-portal .portal-menu[open]::before,
+.owner-portal .portal-menu[open]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.owner-portal .portal-menu[open]::before {
+  z-index: -2;
+  background: var(--admin-sidebar-wallpaper) center / cover no-repeat;
+  filter: var(--admin-sidebar-filter);
+}
+.owner-portal .portal-menu[open]::after {
+  z-index: -1;
+  background: var(--admin-sidebar-glass);
+  box-shadow: var(--admin-sidebar-edge);
+}
+.owner-portal .portal-menu > .dialog-heading {
+  flex: none;
+  background: transparent;
+  border-color: color-mix(in srgb, var(--color-gold) 35%, transparent);
+}
+.owner-portal .portal-menu .portal-nav {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+  gap: 0.8rem;
+}
+.owner-portal .portal-menu :is(.portal-nav-group, .portal-account) {
+  flex: none;
+}
+.owner-portal
+  .portal-menu
+  .portal-nav
+  a:not(.active):is(:hover, :focus-visible) {
+  color: var(--color-burgundy-deep);
+}
+.owner-portal .portal-menu :focus-visible {
+  outline-color: var(--color-gold);
+}
+.owner-portal .portal-menu .portal-profile-label small {
+  color: var(--color-gold);
+}
+.owner-portal .portal-notices {
+  margin: 0;
+  width: min(25rem, 100% - 1.5rem);
+}
+.owner-portal .portal-notice-list {
+  display: grid;
+  gap: 0.4rem;
+}
+.owner-portal :is(.portal-notice-list > li, .admin-notice-row) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.owner-portal .portal-notice-list > li[data-unread='true'],
+.owner-portal .notification-list > li[data-unread='true'] > .admin-notice-row {
+  border-inline-start: 3px solid var(--color-burgundy);
+  background: var(--color-paper);
+}
+.owner-portal .admin-notice-row .section-header {
+  align-items: start;
+}
+.owner-portal .admin-notice-row p {
+  font-weight: 600;
+}
+.owner-portal .admin-notice-row time {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.73rem;
+}
+.owner-portal .admin-account-dialog .profile-photo-control {
+  background: var(--color-paper);
+  padding: 0.75rem;
+  border-radius: 0.65rem;
+}
+.owner-portal .admin-account-dialog .field-error {
+  padding: 0.55rem;
+  border-radius: 0.5rem;
+  background: var(--color-paper);
+}
+.owner-portal .stat-grid {
+  gap: 0.75rem;
+}
+.owner-portal .stat-card {
+  min-height: 102px;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.8rem;
+  transition:
+    transform 160ms ease-out,
+    border-color 160ms ease-out,
+    box-shadow 160ms ease-out;
+}
+.owner-portal .stat-card:is(:focus-visible, :active) {
+  border-color: var(--color-rose);
+  box-shadow: var(--shadow-panel);
+}
+@media (hover: hover) {
+  .owner-portal .stat-card:hover {
+    border-color: var(--color-rose);
+    box-shadow: 0 8px 16px
+      color-mix(in srgb, var(--color-burgundy-deep) 12%, transparent);
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .owner-portal .stat-card:hover:not(:active) {
+    transform: translateY(-3px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owner-portal .stat-card:active {
+    transform: scale(0.98);
+  }
+}
+.owner-portal .stat-card p {
+  color: var(--color-muted);
+}
+.owner-portal .stat-card strong {
+  font-size: clamp(1.1rem, 2vw, 1.65rem);
+  font-variant-numeric: tabular-nums;
+}
+.owner-portal :is(#penjualan, #laba-kotor, #transaksi-terkonfirmasi) {
+  scroll-margin-block: 1rem;
+}
+.owner-portal
+  :is(#penjualan, #laba-kotor, #transaksi-terkonfirmasi):is(:focus, :target) {
+  outline: 2px solid var(--color-rose);
+  outline-offset: 3px;
+  border-radius: 0.85rem;
+}
+.owner-portal .dashboard-workspace {
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  gap: var(--admin-gap);
+  margin: 0;
+}
+.owner-portal :is(.dashboard-primary, .dashboard-secondary) {
+  gap: var(--admin-gap);
+}
+.owner-portal .dashboard-date {
+  margin-bottom: 0.45rem;
+}
+.owner-portal .dashboard-trend {
+  padding: clamp(0.9rem, 1.65vw, 1.4rem);
+  border-radius: 0.9rem;
+}
+.owner-portal .dashboard-trend > strong {
+  font-variant-numeric: tabular-nums;
+}
+.owner-portal .dashboard-trend > a {
+  margin-block-start: 0.65rem;
+}
+.owner-portal .revenue-chart {
+  width: 100%;
+  margin: 0.6rem 0 0;
+}
+.owner-portal .dashboard-transactions {
+  gap: 0;
+}
+.owner-portal .dashboard-transaction {
+  border: 0;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 0;
+  padding-inline: 0.3rem;
+}
+.owner-portal .dashboard-transactions li:last-child .dashboard-transaction {
+  border-bottom: 0;
+}
+.owner-portal .dashboard-trend .admin-chart-loading {
+  min-height: 245px;
+}
+.owner-portal .activity-list time {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--color-muted);
+}
+.owner-portal .activity-list li + li {
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.45rem;
+}
+.owner-portal .admin-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+}
+.owner-portal .admin-chart-legend::before {
+  content: '';
+  width: 0.85rem;
+  height: 0.2rem;
+  border-radius: 1rem;
+  background: var(--color-burgundy);
+}
+.owner-portal .dashboard-trend .admin-chart-legend::before {
+  background: var(--color-gold);
+}
+@media (max-width: 1024px) {
+  .owner-portal.portal-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-portal.portal-shell::before {
+    content: none;
+  }
+  .owner-portal .portal-header {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .owner-portal .portal-header-actions {
+    grid-area: 1 / 3;
+  }
+}
+@media (max-width: 800px) {
+  .owner-portal .dashboard-workspace,
+  .owner-portal .admin-chart-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-portal .dashboard-secondary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-portal .stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .owner-portal .portal-header {
+    gap: 0.4rem;
+    padding-inline: 0.6rem;
+  }
+  .owner-portal .portal-title {
+    display: grid;
+  }
+  .owner-portal .portal-title > strong {
+    padding: 0;
+    border: 0;
+    font-size: 0.75rem;
+  }
+  .owner-portal .portal-clock {
+    padding-inline: 0 0.35rem;
+  }
+  .owner-portal .portal-clock svg {
+    display: none;
+  }
+  .owner-portal .portal-header-actions {
+    gap: 0.35rem;
+  }
+  .owner-portal .portal-title > span,
+  .owner-portal .portal-clock {
+    font-size: 0.64rem;
+  }
+  .owner-portal :is(.dashboard-secondary, .dashboard-grid, .admin-two-columns) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-portal .admin-data-filters .field {
+    max-width: none;
+  }
+  .owner-portal .admin-page-actions .button {
+    justify-content: flex-start;
+  }
+  .owner-portal .table-scroll td,
+  .owner-portal .table-scroll td[data-align='end'] {
+    align-items: center;
+    padding: 0.48rem 0.6rem;
+    text-align: start;
+    white-space: normal;
+  }
+  .owner-portal .table-scroll tr:last-child td:not(:last-child) {
+    border-block-end: 1px solid var(--color-line);
+  }
+  .owner-portal .table-page-buttons .button {
+    padding-inline: 0.45rem;
+  }
+  .owner-portal .stat-card {
+    min-height: 92px;
+    padding: 0.65rem;
+  }
+  .owner-portal .admin-metrics,
+  .owner-portal .admin-report-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .owner-portal .dialog-actions {
+    flex-wrap: wrap;
+  }
+}

@@ -8,13 +8,12 @@ import {
   Handshake,
   ReceiptText,
 } from 'lucide-react'
-import { useMemo } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../../components/common/DataTable'
 import { StatCard } from '../../components/common/StatCard'
 import { Badge, Button, Card } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
-import { RevenueChart } from '../../features/analytics/RevenueChart'
 import {
   calculateDashboardMetrics,
   recentRevenue,
@@ -24,11 +23,18 @@ import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDate, formatPercent, formatRupiah } from '../../utils/format'
 
+const RevenueChart = lazy(() =>
+  import('../../features/analytics/RevenueChart').then(({ RevenueChart }) => ({
+    default: RevenueChart,
+  })),
+)
+
 const sellerColumns = [
   { key: 'name', label: 'Produk' },
   {
     key: 'quantity',
     label: 'Terjual',
+    align: 'end',
     render: ({ quantity }) => quantity + ' unit',
   },
 ]
@@ -37,6 +43,7 @@ const stockColumns = [
   {
     key: 'stock',
     label: 'Stok tersedia',
+    align: 'end',
     render: ({ stock }) => stock + ' unit',
   },
 ]
@@ -47,7 +54,10 @@ const dashboardDate = new Intl.DateTimeFormat('id-ID', {
 
 function RecentTransactions({ transactions }) {
   return (
-    <section aria-labelledby="recent-transactions-title">
+    <section
+      className="admin-panel"
+      aria-labelledby="recent-transactions-title"
+    >
       <div className="dashboard-section-heading">
         <h2 id="recent-transactions-title">Transaksi terbaru</h2>
         <Link to="/admin/finance">
@@ -93,9 +103,7 @@ function RecentTransactions({ transactions }) {
           ))}
         </ul>
       ) : (
-        <Card className="dashboard-card">
-          <p>Belum ada transaksi terkonfirmasi.</p>
-        </Card>
+        <p className="admin-empty">Belum ada transaksi terkonfirmasi.</p>
       )}
     </section>
   )
@@ -134,10 +142,31 @@ export function Dashboard() {
   const salesTrend = recentRevenue(metrics.dailyRevenue)
   const weeklyRevenue = salesTrend.reduce((sum, day) => sum + day.revenue, 0)
   const stats = [
-    [CircleDollarSign, 'Pendapatan', formatRupiah(metrics.revenue), true],
-    [ChartNoAxesCombined, 'Laba kotor', formatRupiah(metrics.grossProfit)],
-    [ReceiptText, 'Transaksi', metrics.transactionCount],
-    [ClipboardList, 'Pesanan menunggu', metrics.pendingOrderCount],
+    [
+      CircleDollarSign,
+      'Pendapatan',
+      formatRupiah(metrics.revenue),
+      '/admin/finance#penjualan',
+      true,
+    ],
+    [
+      ChartNoAxesCombined,
+      'Laba kotor',
+      formatRupiah(metrics.grossProfit),
+      '/admin/finance#laba-kotor',
+    ],
+    [
+      ReceiptText,
+      'Transaksi',
+      metrics.transactionCount,
+      '/admin/finance#transaksi-terkonfirmasi',
+    ],
+    [
+      ClipboardList,
+      'Pesanan menunggu',
+      metrics.pendingOrderCount,
+      '/admin/orders?status=pending',
+    ],
   ]
 
   return (
@@ -156,18 +185,42 @@ export function Dashboard() {
         </Button>
       </header>
       <div className="stat-grid">
-        {stats.map(([icon, label, value, highlighted]) => (
+        {stats.map(([icon, label, value, to, highlighted]) => (
           <StatCard
             key={label}
             icon={icon}
             label={label}
             value={value}
+            to={to}
             highlighted={highlighted}
           />
         ))}
       </div>
       <div className="dashboard-workspace">
         <div className="dashboard-primary">
+          <section
+            className="dashboard-trend"
+            aria-labelledby="dashboard-trend-title"
+          >
+            <div className="dashboard-trend-heading">
+              <h2 id="dashboard-trend-title">Tren penjualan</h2>
+              <ChartNoAxesCombined size={21} aria-hidden="true" />
+            </div>
+            <p>7 hari terakhir</p>
+            <strong>{formatRupiah(weeklyRevenue)}</strong>
+            <Suspense
+              fallback={
+                <p className="admin-chart-loading" role="status">
+                  Memuat grafik?
+                </p>
+              }
+            >
+              <RevenueChart rows={salesTrend} variant="dark" />
+            </Suspense>
+            <Link to="/admin/reports">
+              Lihat laporan <ArrowUpRight size={15} aria-hidden="true" />
+            </Link>
+          </section>
           <RecentTransactions transactions={metrics.recentTransactions} />
           <div className="dashboard-grid">
             <Card className="dashboard-card">
@@ -201,23 +254,13 @@ export function Dashboard() {
           </div>
         </div>
         <div className="dashboard-secondary">
-          <section
-            className="dashboard-trend"
-            aria-labelledby="dashboard-trend-title"
-          >
-            <div className="dashboard-trend-heading">
-              <h2 id="dashboard-trend-title">Tren penjualan</h2>
-              <ChartNoAxesCombined size={21} aria-hidden="true" />
-            </div>
-            <p>7 hari terakhir</p>
-            <strong>{formatRupiah(weeklyRevenue)}</strong>
-            <RevenueChart rows={salesTrend} variant="dark" />
-            <Link to="/admin/reports">
-              Lihat laporan <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </section>
           <Card className="dashboard-card dashboard-summary">
-            <h2>Inventaris</h2>
+            <div className="dashboard-section-heading">
+              <h2>Inventaris</h2>
+              <Link to="/admin/inventory">
+                Lihat stok <ArrowUpRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
             <dl>
               <div>
                 <dt>Produk</dt>
@@ -261,7 +304,12 @@ export function Dashboard() {
             {latestActivity.length ? (
               <ul className="activity-list">
                 {latestActivity.map((notice) => (
-                  <li key={notice.id}>{notice.message}</li>
+                  <li key={notice.id}>
+                    <p>{notice.message}</p>
+                    <time dateTime={notice.createdAt}>
+                      {formatDate(notice.createdAt)}
+                    </time>
+                  </li>
                 ))}
               </ul>
             ) : (

@@ -1,6 +1,6 @@
 ﻿import { useSyncExternalStore } from 'react'
 import { useStore } from 'zustand'
-import { portalSession } from '../../stores/portalSessions'
+import { portalSession, resolvePortalUser } from '../../stores/portalSessions'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 
 function subscribeToHydration(onChange) {
@@ -20,10 +20,8 @@ export function useAuthenticationReady() {
 }
 
 export function usePortalUser(role) {
-  const userId = useStore(portalSession, (state) => state.userId)
+  const session = useStore(portalSession)
   return useCommerceStore((state) =>
-    state.users.find(
-      (user) => user.id === userId && (!role || user.role === role),
-    ),
+    resolvePortalUser(state.users, session, role),
   )
 }

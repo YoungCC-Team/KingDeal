@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
 import { z } from 'zod'
-import { BrandLogo } from '../../components/common/Brand'
 import { Button, Input } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { authenticateDemoUser } from '../../services/authService'
 import { useCommerceStore } from '../../stores/useCommerceStore'
+import { BackToCatalog } from './BackToCatalog'
 
 const schema = z.object({
   identifier: z.string().trim().min(1, 'Masukkan username atau email.'),
@@ -55,9 +55,7 @@ export function PortalLogin({ customer = false }) {
 
   return (
     <section className="auth-form" aria-labelledby="login-title">
-      <div className="auth-mobile-brand">
-        <BrandLogo />
-      </div>
+      {customer && <BackToCatalog />}
       <h1 id="login-title">
         {customer ? 'Masuk sebagai pembeli' : 'Selamat datang kembali'}
       </h1>
@@ -111,7 +109,12 @@ export function PortalLogin({ customer = false }) {
             {errors.root.message}
           </p>
         )}
-        <Button type="submit" variant="gold" disabled={isSubmitting}>
+        <Button
+          type="submit"
+          variant="gold"
+          disabled={isSubmitting}
+          aria-busy={isSubmitting}
+        >
           Masuk <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>

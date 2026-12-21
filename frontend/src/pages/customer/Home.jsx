@@ -88,6 +88,7 @@ export function Home() {
           {featured.map((product) => (
             <ProductCard
               key={product.id}
+              fromHome
               product={product}
               category={categories.find(({ id }) => id === product.categoryId)}
             />
@@ -103,6 +104,7 @@ export function Home() {
             {bestSellers.map((product) => (
               <ProductCard
                 key={product.id}
+                fromHome
                 product={product}
                 category={categories.find(
                   ({ id }) => id === product.categoryId,

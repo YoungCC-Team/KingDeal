@@ -1,11 +1,18 @@
+import { Layers } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/common/EmptyState'
-import { Badge, Button, Input, Select } from '../../components/ui/controls'
+import { Badge, Button, Input } from '../../components/ui/controls'
+import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { ProductMedia } from '../../features/catalog/ProductCard'
+import {
+  CATALOG_PATH,
+  CUSTOMER_HOME_PATH,
+  productListingPath,
+} from '../../features/catalog/catalogQuery'
 import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { offerSession } from '../../services/bargaining'
 import { previewPurchaseMode } from '../../services/customerCommerce'
@@ -54,6 +61,8 @@ function ProductDetailView({ id, params, showOffer }) {
   })
   const canOffer = product?.negotiationEnabled && product.stock > 0
   const productPath = '/customer/products/' + encodeURIComponent(id)
+  const listingPath = productListingPath(params)
+  const fromHome = listingPath === CUSTOMER_HOME_PATH
   const initialMode =
     params.get('mode') === 'wholesale' ? 'wholesale' : 'retail'
   const [quantity, setQuantity] = useState(
@@ -85,6 +94,7 @@ function ProductDetailView({ id, params, showOffer }) {
   const offerParams = new URLSearchParams({
     mode,
     quantity,
+    ...(fromHome ? { from: 'home' } : {}),
     ...(variantId ? { variant: variantId } : {}),
   })
 
@@ -115,9 +125,13 @@ function ProductDetailView({ id, params, showOffer }) {
   return (
     <div className="container inner-page">
       <nav className="breadcrumb" aria-label="Jejak navigasi">
-        <Link to="/customer/home">Beranda</Link>
-        <span aria-hidden="true">/</span>
-        <Link to="/customer/catalog">Katalog</Link>
+        <Link to={CUSTOMER_HOME_PATH}>Beranda</Link>
+        {!fromHome && (
+          <>
+            <span aria-hidden="true">/</span>
+            <Link to={CATALOG_PATH}>Katalog</Link>
+          </>
+        )}
         {product && (
           <>
             <span aria-hidden="true">/</span>
@@ -160,23 +174,17 @@ function ProductDetailView({ id, params, showOffer }) {
               >
                 <div className="auth-register-grid">
                   {product.variants.length > 0 && (
-                    <Select
+                    <CustomerDropdown
                       id="product-variant"
                       label="Varian"
+                      icon={Layers}
+                      options={product.variants.map(({ id, name }) => [
+                        id,
+                        name,
+                      ])}
                       value={variantId}
-                      onChange={(event) => setVariant(event.target.value)}
-                    >
-                      {missingVariant && (
-                        <option value="" disabled>
-                          Pilih varian yang tersedia
-                        </option>
-                      )}
-                      {product.variants.map(({ id, name }) => (
-                        <option key={id} value={id}>
-                          {name}
-                        </option>
-                      ))}
-                    </Select>
+                      onChange={setVariant}
+                    />
                   )}
                   <Input
                     id="product-quantity"
@@ -282,9 +290,9 @@ function ProductDetailView({ id, params, showOffer }) {
       ) : (
         <EmptyState
           title="Produk tidak ditemukan"
-          description="Produk mungkin sudah tidak tersedia dalam katalog."
-          to="/customer/catalog"
-          action="Kembali ke katalog"
+          description="Produk mungkin sudah tidak tersedia."
+          to={listingPath}
+          action={fromHome ? 'Kembali ke beranda' : 'Kembali ke katalog'}
         />
       )}
     </div>

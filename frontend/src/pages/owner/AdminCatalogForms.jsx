@@ -1,9 +1,33 @@
+import { Image, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Input, Select } from '../../components/ui/controls'
 import { Dialog } from '../../components/ui/Dialog'
+import { categoryIcons } from '../../features/catalog/categoryIcons'
 import { defaultNegotiationRules } from '../../services/adminInventory'
 import { useCommerceStore } from '../../stores/useCommerceStore'
+
+export function ProductThumbnail({ src, preview = false }) {
+  const [failedSrc, setFailedSrc] = useState('')
+  return (
+    <span className="admin-thumbnail">
+      {src && src !== failedSrc ? (
+        <img
+          src={src}
+          alt={preview ? 'Pratinjau foto produk' : ''}
+          loading={preview ? 'eager' : 'lazy'}
+          onError={() => setFailedSrc(src)}
+        />
+      ) : (
+        <Image
+          size={preview ? 24 : 17}
+          aria-hidden={!preview}
+          aria-label={preview ? 'Pratinjau foto belum tersedia' : undefined}
+        />
+      )}
+    </span>
+  )
+}
 
 const iconOptions = [
   ['bag', 'Tas'],
@@ -60,9 +84,9 @@ const ruleModes = [
 
 function ProductRules({ rules }) {
   return (
-    <fieldset className="auth-fields">
+    <fieldset className="admin-form-section">
       <legend>Aturan penawaran</legend>
-      <label>
+      <label className="admin-form-check">
         <input
           type="checkbox"
           name="negotiationEnabled"
@@ -70,12 +94,12 @@ function ProductRules({ rules }) {
         />{' '}
         Aktifkan negosiasi
       </label>
-      <p>
+      <p className="admin-form-note">
         Sistem menolak tawaran di bawah batas minimum, memberi harga balasan
         sebelum ambang terima otomatis, dan menerima tawaran yang mencapai
         ambang tersebut.
       </p>
-      <div className="auth-register-grid">
+      <div className="admin-form-grid">
         <Input
           id="edit-maxAttempts"
           name="maxAttempts"
@@ -106,28 +130,31 @@ function ProductRules({ rules }) {
           defaultValue={rules.cooldownMinutes ?? rules.expirationMinutes}
           required
         />
-        {ruleModes.flatMap(([mode, label]) => [
-          <Input
-            key={mode + '-minimum'}
-            id={'edit-' + mode + '-minimum'}
-            name={mode + '-minimum'}
-            label={'Batas minimum ' + label.toLowerCase() + ' (Rp)'}
-            type="number"
-            min="1"
-            defaultValue={rules[mode].minimumPrice}
-            required
-          />,
-          <Input
-            key={mode + '-auto'}
-            id={'edit-' + mode + '-auto'}
-            name={mode + '-auto'}
-            label={'Ambang terima otomatis ' + label.toLowerCase() + ' (Rp)'}
-            type="number"
-            min="1"
-            defaultValue={rules[mode].autoAcceptPrice}
-            required
-          />,
-        ])}
+      </div>
+      <div className="admin-two-columns">
+        {ruleModes.map(([mode, label]) => (
+          <fieldset key={mode} className="admin-form-section">
+            <legend>{label}</legend>
+            <Input
+              id={'edit-' + mode + '-minimum'}
+              name={mode + '-minimum'}
+              label={'Batas minimum ' + label.toLowerCase() + ' (Rp)'}
+              type="number"
+              min="1"
+              defaultValue={rules[mode].minimumPrice}
+              required
+            />
+            <Input
+              id={'edit-' + mode + '-auto'}
+              name={mode + '-auto'}
+              label={'Ambang terima otomatis ' + label.toLowerCase() + ' (Rp)'}
+              type="number"
+              min="1"
+              defaultValue={rules[mode].autoAcceptPrice}
+              required
+            />
+          </fieldset>
+        ))}
       </div>
     </fieldset>
   )
@@ -135,6 +162,7 @@ function ProductRules({ rules }) {
 
 export function ProductEditor({ product, onClose }) {
   const categories = useCommerceStore((state) => state.categories)
+  const [image, setImage] = useState(product?.image ?? '')
   const save = useCommerceStore((state) => state.saveProduct)
   const currentRules = useCommerceStore((state) =>
     state.negotiationSettings.find(
@@ -190,122 +218,154 @@ export function ProductEditor({ product, onClose }) {
       className="admin-editor"
     >
       <form
-        className="auth-fields"
+        className="admin-editor-form"
         onSubmit={(event) => submit(event, readProduct)}
       >
-        <div className="auth-register-grid">
-          <Input
-            id="edit-name"
-            name="name"
-            label="Nama produk"
-            defaultValue={product?.name}
-            maxLength="120"
-            required
-          />
-          <Input
-            id="edit-sku"
-            name="sku"
-            label="SKU"
-            defaultValue={product?.sku}
-            maxLength="40"
-            required
-          />
-          <Select
-            id="edit-category"
-            name="categoryId"
-            label="Kategori"
-            defaultValue={product?.categoryId ?? ''}
-            required
-          >
-            <option value="" disabled>
-              Pilih kategori
-            </option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            id="edit-unit"
-            name="unit"
-            label="Satuan"
-            defaultValue={product?.unit ?? 'pcs'}
-          >
-            <option value="pcs">Pcs</option>
-            <option value="pack">Pack</option>
-          </Select>
-          <Select
-            id="edit-status"
-            name="status"
-            label="Status produk"
-            defaultValue={product?.status ?? 'active'}
-          >
-            <option value="active">Aktif</option>
-            <option value="inactive">Nonaktif</option>
-          </Select>
-          <Input
-            id="edit-variants"
-            name="variants"
-            label="Varian (pisahkan dengan koma)"
-            defaultValue={product?.variants.map(({ name }) => name).join(', ')}
-            maxLength="600"
-          />
-          {moneyFields.map(([key, label, min]) => (
+        <fieldset className="admin-form-section">
+          <legend>Informasi produk</legend>
+          <div className="admin-form-grid">
             <Input
-              key={key}
-              id={'edit-' + key}
-              name={key}
-              label={label}
-              type="number"
-              min={min}
-              defaultValue={product?.[key]}
+              id="edit-name"
+              name="name"
+              label="Nama produk"
+              defaultValue={product?.name}
+              maxLength="120"
               required
             />
-          ))}
-          {!product && (
             <Input
-              id="edit-stock"
-              name="stock"
-              label="Stok awal"
+              id="edit-sku"
+              name="sku"
+              label="SKU"
+              defaultValue={product?.sku}
+              maxLength="40"
+              required
+            />
+            <Select
+              id="edit-category"
+              name="categoryId"
+              label="Kategori"
+              defaultValue={product?.categoryId ?? ''}
+              required
+            >
+              <option value="" disabled>
+                Pilih kategori
+              </option>
+              {categories.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              id="edit-unit"
+              name="unit"
+              label="Satuan"
+              defaultValue={product?.unit ?? 'pcs'}
+            >
+              <option value="pcs">Pcs</option>
+              <option value="pack">Pack</option>
+            </Select>
+            <Select
+              id="edit-status"
+              name="status"
+              label="Status produk"
+              defaultValue={product?.status ?? 'active'}
+            >
+              <option value="active">Aktif</option>
+              <option value="inactive">Nonaktif</option>
+            </Select>
+            <Input
+              id="edit-variants"
+              name="variants"
+              label="Varian (pisahkan dengan koma)"
+              defaultValue={product?.variants
+                .map(({ name }) => name)
+                .join(', ')}
+              maxLength="600"
+            />
+          </div>
+          <Input
+            id="edit-description"
+            name="description"
+            label="Deskripsi"
+            defaultValue={product?.description}
+            maxLength="1000"
+          />
+          <label className="admin-form-check">
+            <input
+              type="checkbox"
+              name="isFeatured"
+              defaultChecked={product?.isFeatured}
+            />
+            Produk unggulan
+          </label>
+        </fieldset>
+        <fieldset className="admin-form-section">
+          <legend>Harga</legend>
+          <div className="admin-form-grid">
+            {moneyFields.map(([key, label, min]) => (
+              <Input
+                key={key}
+                id={'edit-' + key}
+                name={key}
+                label={label}
+                type="number"
+                min={min}
+                defaultValue={product?.[key]}
+                required
+              />
+            ))}
+          </div>
+        </fieldset>
+        <fieldset className="admin-form-section">
+          <legend>Persediaan</legend>
+          <div className="admin-form-grid">
+            {!product && (
+              <Input
+                id="edit-stock"
+                name="stock"
+                label="Stok awal"
+                type="number"
+                min="0"
+                defaultValue="0"
+                required
+              />
+            )}
+            <Input
+              id="edit-lowStockThreshold"
+              name="lowStockThreshold"
+              label="Batas stok rendah"
               type="number"
               min="0"
-              defaultValue="0"
+              defaultValue={product?.lowStockThreshold ?? 5}
               required
             />
-          )}
-          <Input
-            id="edit-lowStockThreshold"
-            name="lowStockThreshold"
-            label="Batas stok rendah"
-            type="number"
-            min="0"
-            defaultValue={product?.lowStockThreshold ?? 5}
-            required
-          />
-        </div>
-        <Input
-          id="edit-description"
-          name="description"
-          label="Deskripsi"
-          defaultValue={product?.description}
-          maxLength="1000"
-        />
-        <Input
-          id="edit-image"
-          name="image"
-          label="Path foto lokal"
-          placeholder="/images/products/KA-0041.jpg"
-          defaultValue={product?.image ?? ''}
-        />
-        <label>
-          <input
-            type="checkbox"
-            name="isFeatured"
-            defaultChecked={product?.isFeatured}
-          />{' '}
-          Produk unggulan
-        </label>
+          </div>
+        </fieldset>
+        <fieldset className="admin-form-section">
+          <legend>Foto produk</legend>
+          <div className="admin-image-control">
+            <ProductThumbnail
+              src={image.trim().startsWith('/images/') ? image.trim() : ''}
+              preview
+            />
+            <div>
+              <Input
+                id="edit-image"
+                name="image"
+                label="Path foto lokal"
+                placeholder="/images/products/KA-0041.jpg"
+                value={image}
+                onChange={(event) => setImage(event.target.value)}
+                aria-describedby="edit-image-help"
+              />
+              <p className="admin-form-note" id="edit-image-help">
+                Masukkan path aset yang sudah tersedia di folder gambar
+                aplikasi.
+              </p>
+            </div>
+          </div>
+        </fieldset>
         <ProductRules rules={rules} />
         <FormActions error={error} onClose={onClose} />
       </form>
@@ -315,6 +375,8 @@ export function ProductEditor({ product, onClose }) {
 
 export function CategoryEditor({ category, onClose }) {
   const save = useCommerceStore((state) => state.saveCategory)
+  const [icon, setIcon] = useState(category?.icon ?? 'bag')
+  const CategoryIcon = categoryIcons[icon] ?? Tags
   const { error, submit } = useAdminForm(
     (input) => save(category?.id, input),
     onClose,
@@ -326,7 +388,7 @@ export function CategoryEditor({ category, onClose }) {
       onClose={onClose}
     >
       <form
-        className="auth-fields"
+        className="admin-editor-form"
         onSubmit={(event) => submit(event, Object.fromEntries)}
       >
         <Input
@@ -337,18 +399,26 @@ export function CategoryEditor({ category, onClose }) {
           maxLength="80"
           required
         />
-        <Select
-          id="edit-category-icon"
-          name="icon"
-          label="Ikon kategori"
-          defaultValue={category?.icon ?? 'bag'}
-        >
-          {iconOptions.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        <div className="admin-image-control">
+          <span className="admin-category-icon">
+            <CategoryIcon size={20} aria-hidden="true" />
+          </span>
+          <div>
+            <Select
+              id="edit-category-icon"
+              name="icon"
+              label="Ikon kategori"
+              value={icon}
+              onChange={(event) => setIcon(event.target.value)}
+            >
+              {iconOptions.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
         <FormActions error={error} onClose={onClose} />
       </form>
     </Dialog>
@@ -370,7 +440,7 @@ export function StockEditor({ defect = false, onClose }) {
       onClose={onClose}
     >
       <form
-        className="auth-fields"
+        className="admin-editor-form"
         onSubmit={(event) =>
           submit(event, (fields) => ({
             type,
@@ -380,50 +450,60 @@ export function StockEditor({ defect = false, onClose }) {
           }))
         }
       >
-        <Select
-          id="stock-product"
-          name="productId"
-          label="Produk"
-          defaultValue=""
-          required
-        >
-          <option value="" disabled>
-            Pilih produk
-          </option>
-          {products.map(({ id, name, stock, unit }) => (
-            <option key={id} value={id}>
-              {name} ({stock} {unit})
-            </option>
-          ))}
-        </Select>
-        {!defect && (
+        <p className="admin-form-note">
+          {defect
+            ? 'Jumlah barang cacat akan dikurangi dari stok produk.'
+            : 'Daftar produk menampilkan jumlah stok saat ini.'}
+        </p>
+        <fieldset className="admin-form-section">
+          <legend>
+            {defect ? 'Informasi barang cacat' : 'Penyesuaian stok'}
+          </legend>
           <Select
-            id="stock-type"
-            label="Jenis pergerakan"
-            value={type}
-            onChange={(event) => setType(event.target.value)}
+            id="stock-product"
+            name="productId"
+            label="Produk"
+            defaultValue=""
+            required
           >
-            <option value="in">Stok masuk</option>
-            <option value="out">Stok keluar</option>
-            <option value="adjustment">Penyesuaian stok akhir</option>
+            <option value="" disabled>
+              Pilih produk
+            </option>
+            {products.map(({ id, name, stock, unit }) => (
+              <option key={id} value={id}>
+                {name} ({stock} {unit})
+              </option>
+            ))}
           </Select>
-        )}
-        <Input
-          id="stock-quantity"
-          name="quantity"
-          label={type === 'adjustment' ? 'Stok akhir' : 'Jumlah'}
-          type="number"
-          min={type === 'adjustment' ? 0 : 1}
-          required
-        />
-        <Input
-          id="stock-reason"
-          name="reason"
-          label="Alasan"
-          minLength="3"
-          maxLength="200"
-          required
-        />
+          {!defect && (
+            <Select
+              id="stock-type"
+              label="Jenis pergerakan"
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+            >
+              <option value="in">Stok masuk</option>
+              <option value="out">Stok keluar</option>
+              <option value="adjustment">Penyesuaian stok akhir</option>
+            </Select>
+          )}
+          <Input
+            id="stock-quantity"
+            name="quantity"
+            label={type === 'adjustment' ? 'Stok akhir' : 'Jumlah'}
+            type="number"
+            min={type === 'adjustment' ? 0 : 1}
+            required
+          />
+          <Input
+            id="stock-reason"
+            name="reason"
+            label="Alasan"
+            minLength="3"
+            maxLength="200"
+            required
+          />
+        </fieldset>
         <FormActions error={error} onClose={onClose} />
       </form>
     </Dialog>

@@ -1,4 +1,6 @@
-﻿import { Link } from 'react-router-dom'
+﻿import { Bell } from 'lucide-react'
+import { Fragment } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge, Button, Card } from '../components/ui/controls'
 import { ROLES } from '../constants/commerce'
 import { usePortalUser } from '../features/auth/usePortalUser'
@@ -13,7 +15,9 @@ export function Notifications({ role }) {
   const entries = notices
     .filter(({ userId }) => userId === id)
     .toSorted(newestFirst)
-  const ownedPath = role === ROLES.ADMIN ? '/admin/' : '/customer/'
+  const isAdmin = role === ROLES.ADMIN
+  const ownedPath = isAdmin ? '/admin/' : '/customer/'
+  const NoticeContent = isAdmin ? 'div' : Fragment
   return (
     <div
       className={
@@ -22,8 +26,18 @@ export function Notifications({ role }) {
           : 'container inner-page'
       }
     >
-      <div className="section-header">
-        <h1>Notifikasi</h1>
+      <div className={isAdmin ? 'admin-page-heading' : 'section-header'}>
+        {isAdmin ? (
+          <div>
+            <h1>Notifikasi</h1>
+            <p>
+              {entries.filter(({ readAt }) => !readAt).length} notifikasi belum
+              dibaca
+            </p>
+          </div>
+        ) : (
+          <h1>Notifikasi</h1>
+        )}
         {entries.some(({ readAt }) => !readAt) && (
           <Button variant="secondary" onClick={() => markRead(role)}>
             Tandai semua dibaca
@@ -33,33 +47,47 @@ export function Notifications({ role }) {
       {entries.length ? (
         <ul className="offer-list notification-list">
           {entries.map((entry) => (
-            <li key={entry.id}>
-              <Card className="dashboard-card">
-                <div className="section-header">
-                  <p>{entry.message}</p>
-                  {!entry.readAt && <Badge tone="gold">Baru</Badge>}
-                </div>
-                <time dateTime={entry.createdAt}>
-                  {formatDate(entry.createdAt)}
-                </time>
-                <div className="profile-actions">
-                  {entry.href?.startsWith(ownedPath) && (
-                    <Link
-                      to={entry.href}
-                      onClick={() => markRead(role, entry.id)}
-                    >
-                      Buka terkait
-                    </Link>
-                  )}
-                  {!entry.readAt && (
-                    <Button
-                      variant="quiet"
-                      onClick={() => markRead(role, entry.id)}
-                    >
-                      Tandai dibaca
-                    </Button>
-                  )}
-                </div>
+            <li
+              key={entry.id}
+              data-unread={role === ROLES.ADMIN ? !entry.readAt : undefined}
+            >
+              <Card
+                className={
+                  role === ROLES.ADMIN ? 'admin-notice-row' : 'dashboard-card'
+                }
+              >
+                {role === ROLES.ADMIN && (
+                  <span className="admin-notice-icon">
+                    <Bell size={18} aria-hidden="true" />
+                  </span>
+                )}
+                <NoticeContent>
+                  <div className="section-header">
+                    <p>{entry.message}</p>
+                    {!entry.readAt && <Badge tone="gold">Baru</Badge>}
+                  </div>
+                  <time dateTime={entry.createdAt}>
+                    {formatDate(entry.createdAt)}
+                  </time>
+                  <div className="profile-actions">
+                    {entry.href?.startsWith(ownedPath) && (
+                      <Link
+                        to={entry.href}
+                        onClick={() => markRead(role, entry.id)}
+                      >
+                        Buka terkait
+                      </Link>
+                    )}
+                    {!entry.readAt && (
+                      <Button
+                        variant="quiet"
+                        onClick={() => markRead(role, entry.id)}
+                      >
+                        Tandai dibaca
+                      </Button>
+                    )}
+                  </div>
+                </NoticeContent>
               </Card>
             </li>
           ))}

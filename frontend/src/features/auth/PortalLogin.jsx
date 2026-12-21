@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
 import { z } from 'zod'
-import { Brand } from '../../components/common/Brand'
+import { BrandLogo } from '../../components/common/Brand'
 import { Button, Input } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { authenticateDemoUser } from '../../services/authService'
@@ -56,7 +56,7 @@ export function PortalLogin({ customer = false }) {
   return (
     <section className="auth-form" aria-labelledby="login-title">
       <div className="auth-mobile-brand">
-        <Brand />
+        <BrandLogo />
       </div>
       <h1 id="login-title">
         {customer ? 'Masuk sebagai pembeli' : 'Selamat datang kembali'}

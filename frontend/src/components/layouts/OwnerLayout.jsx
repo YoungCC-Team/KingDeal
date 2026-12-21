@@ -1,6 +1,5 @@
 import {
   Archive,
-  Bell,
   Boxes,
   ChartColumn,
   CircleDollarSign,
@@ -13,50 +12,76 @@ import {
   Tags,
   UserRound,
 } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { Button } from '../ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useCommerceStore } from '../../stores/useCommerceStore'
+import { BrandLogo, BrandWordmark } from '../common/Brand'
 import { OwnerHeaderActions } from './OwnerHeaderActions'
 import { PortalLayout } from './PortalLayout'
+import '../../styles/admin.css'
 
-const ownerLinks = [
-  ['/admin/dashboard', 'Dasbor', LayoutDashboard],
-  ['/admin/products', 'Produk', Package],
-  ['/admin/categories', 'Kategori', Tags],
-  ['/admin/inventory', 'Inventaris', Boxes],
-  ['/admin/defective-products', 'Barang cacat', Archive],
-  ['/admin/orders', 'Pesanan', ClipboardList],
-  ['/admin/negotiations', 'Negosiasi', Handshake, true],
-  ['/admin/negotiations/settings', 'Aturan tawar', Settings],
-  ['/admin/finance', 'Keuangan', CircleDollarSign],
-  ['/admin/reports', 'Laporan', ChartColumn],
-  ['/admin/notifications', 'Notifikasi', Bell],
-  ['/admin/account', 'Pengaturan akun', UserRound],
+const ownerNavigation = [
+  ['Ringkasan', [['/admin/dashboard', 'Dasbor', LayoutDashboard]]],
+  [
+    'Katalog & stok',
+    [
+      ['/admin/products', 'Produk', Package],
+      ['/admin/categories', 'Kategori', Tags],
+      ['/admin/inventory', 'Inventaris', Boxes],
+      ['/admin/defective-products', 'Barang cacat', Archive],
+    ],
+  ],
+  [
+    'Penjualan',
+    [
+      ['/admin/orders', 'Pesanan', ClipboardList],
+      ['/admin/negotiations', 'Negosiasi', Handshake, true],
+      ['/admin/negotiations/settings', 'Aturan tawar', Settings],
+      ['/admin/finance', 'Keuangan', CircleDollarSign],
+      ['/admin/reports', 'Laporan', ChartColumn],
+    ],
+  ],
+  ['Akun', [['/admin/account', 'Pengaturan akun', UserRound]]],
 ]
+const pageLabels = new Map(
+  ownerNavigation.flatMap(([, links]) =>
+    links.map(([path, label]) => [path, label]),
+  ),
+)
+pageLabels.set('/admin/notifications', 'Notifikasi')
 
 export function OwnerLayout() {
   const user = usePortalUser(ROLES.ADMIN)
   const signOut = useCommerceStore((state) => state.signOut)
+  const { pathname } = useLocation()
 
   return (
     <PortalLayout
-      sidebarBrand={
-        <Link
-          className="portal-brand"
-          to="/admin/dashboard"
-          aria-label="King Aksesoris, dasbor admin"
-        >
-          <img src="/images/king-aksesoris-logo.png" alt="" />
-        </Link>
+      className="owner-portal"
+      renderSidebarBrand={(onNavigate) => (
+        <div className="portal-sidebar-brand">
+          <BrandLogo
+            to="/admin/dashboard"
+            label="King Aksesoris, dasbor admin"
+            onClick={onNavigate}
+          />
+          <BrandWordmark />
+        </div>
+      )}
+      title={
+        <>
+          <span>Panel pemilik</span>
+          {pageLabels.has(pathname) && (
+            <strong>{pageLabels.get(pathname)}</strong>
+          )}
+        </>
       }
-      title="Panel pemilik"
       menuLabel="Menu pemilik"
       user={user}
-      accountLabel="Admin"
       accountSubtitle="Pemilik toko"
-      items={ownerLinks}
+      groups={ownerNavigation}
       headerActions={<OwnerHeaderActions userId={user.id} />}
       accountAction={
         <Button

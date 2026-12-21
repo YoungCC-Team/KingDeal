@@ -2,7 +2,7 @@
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Brand } from '../../components/common/Brand'
+import { BrandLogo } from '../../components/common/Brand'
 import { Button, Input } from '../../components/ui/controls'
 import { registrationSchema } from '../../services/authService'
 import { useCommerceStore } from '../../stores/useCommerceStore'
@@ -76,7 +76,7 @@ export function CustomerRegister({ customer = false }) {
   return (
     <section className="auth-form" aria-labelledby="register-title">
       <div className="auth-mobile-brand">
-        <Brand />
+        <BrandLogo />
       </div>
       <h1 id="register-title">Daftar akun pelanggan</h1>
       <p>Isi data fiktif dan buat kata sandi khusus untuk demo ini.</p>

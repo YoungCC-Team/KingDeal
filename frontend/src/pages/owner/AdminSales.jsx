@@ -1,5 +1,6 @@
-import { lazy, Suspense, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Eye, SlidersHorizontal } from 'lucide-react'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   ORDER_STATUSES,
@@ -35,10 +36,11 @@ const dated = {
 const money = (key, label) => ({
   key,
   label,
+  align: 'end',
   render: (row) => formatRupiah(row[key]),
 })
 const orderColumns = [
-  { key: 'id', label: 'Pesanan' },
+  { key: 'id', label: 'Pesanan', render: ({ id }) => <strong>{id}</strong> },
   dated,
   { key: 'customerName', label: 'Pelanggan' },
   {
@@ -64,16 +66,26 @@ const orderColumns = [
   {
     key: 'total',
     label: 'Total',
-    render: (order) => formatRupiah(orderTotal(order)),
+    align: 'end',
+    render: (order) => <strong>{formatRupiah(orderTotal(order))}</strong>,
   },
 ]
 
 export function AdminOrders() {
   const orders = useCommerceStore((state) => state.orders)
-  const [status, setStatus] = useState('')
   const [params, setParams] = useSearchParams()
+  const requestedStatus = params.get('status')
+  const status = ORDER_STATUSES.includes(requestedStatus) ? requestedStatus : ''
   const selectedId = params.get('order')
   const selected = orders.find(({ id }) => id === selectedId)
+
+  function updateOrderParam(name, value, replace = false) {
+    const next = new URLSearchParams(params)
+    if (value) next.set(name, value)
+    else next.delete(name)
+    setParams(next, { replace })
+  }
+
   const columns = [
     ...orderColumns,
     {
@@ -83,9 +95,9 @@ export function AdminOrders() {
         <Button
           variant="secondary"
           aria-label={'Lihat pesanan ' + id}
-          onClick={() => setParams({ order: id })}
+          onClick={() => updateOrderParam('order', id)}
         >
-          Lihat
+          <Eye size={16} aria-hidden="true" /> Lihat
         </Button>
       ),
     },
@@ -94,19 +106,26 @@ export function AdminOrders() {
     .filter((order) => !status || order.status === status)
     .toSorted(newestFirst)
   return (
-    <AdminDataPage title="Kelola pesanan">
+    <AdminDataPage
+      title="Kelola pesanan"
+      description="Tinjau pembayaran, pengiriman, dan status setiap pesanan."
+    >
       <AdminTable
         title="Daftar pesanan"
         rows={rows}
         columns={columns}
         empty="Tidak ada pesanan untuk status ini."
+        paginationKey={status}
+        resultLabel="pesanan"
       >
         <div className="admin-data-filters">
           <Select
             id="admin-order-status"
             label="Status pesanan"
             value={status}
-            onChange={(event) => setStatus(event.target.value)}
+            onChange={(event) =>
+              updateOrderParam('status', event.target.value, true)
+            }
           >
             <option value="">Semua status</option>
             {ORDER_STATUSES.map((key) => (
@@ -116,13 +135,12 @@ export function AdminOrders() {
             ))}
           </Select>
         </div>
-        <p role="status">{rows.length} pesanan</p>
       </AdminTable>
       {selected && (
         <AdminOrderDetail
           key={selected.id}
           order={selected}
-          onClose={() => setParams({}, { replace: true })}
+          onClose={() => updateOrderParam('order', '', true)}
         />
       )}
     </AdminDataPage>
@@ -153,6 +171,7 @@ const orderLineColumns = [
   {
     key: 'discount',
     label: 'Potongan negosiasi',
+    align: 'end',
     render: (item) =>
       formatRupiah(
         item.negotiationId
@@ -188,38 +207,62 @@ function AdminOrderDetail({ order, onClose }) {
       onClose={onClose}
       className="admin-editor"
     >
-      <div className="auth-fields">
-        <p>
-          <strong>{order.invoiceNumber ?? order.id}</strong> ·{' '}
-          {formatDate(order.createdAt)}
-        </p>
-        <p>
-          {order.customerName} · {order.customerEmail}
-          {order.customerPhone && ' · ' + order.customerPhone}
-        </p>
-        <p>
-          {order.method === 'pickup'
-            ? 'Ambil di toko'
-            : 'Pengiriman kurir · ' +
-              (order.shippingAddress ?? 'Alamat belum tercatat')}
-        </p>
-        <p>
-          {PAYMENT_METHOD_LABELS[order.paymentMethod]} ·{' '}
-          {PAYMENT_STATUS_LABELS[order.paymentStatus]}
-        </p>
-        <p>
-          <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>
-        </p>
-        <DataTable
-          caption="Barang dalam pesanan admin"
-          columns={orderLineColumns}
-          rows={order.items}
-        />
-        <p>
-          <strong>Total {formatRupiah(orderTotal(order))}</strong>
-          {order.shippingCost > 0 &&
-            ' · Termasuk ongkir ' + formatRupiah(order.shippingCost)}
-        </p>
+      <div className="admin-detail">
+        <div className="admin-detail-banner">
+          <div>
+            <strong>{order.invoiceNumber ?? order.id}</strong>
+            <time dateTime={order.createdAt}>
+              {formatDate(order.createdAt)}
+            </time>
+          </div>
+          <Badge tone={order.status === 'pending' ? 'gold' : 'neutral'}>
+            {ORDER_STATUS_LABELS[order.status]}
+          </Badge>
+        </div>
+        <div className="admin-two-columns">
+          <section className="admin-detail-block">
+            <h3>Pelanggan dan pengiriman</h3>
+            <strong>{order.customerName}</strong>
+            <p>{order.customerEmail}</p>
+            {order.customerPhone && <p>{order.customerPhone}</p>}
+            <p>
+              {order.method === 'pickup'
+                ? 'Ambil di toko'
+                : 'Pengiriman kurir ? ' +
+                  (order.shippingAddress ?? 'Alamat belum tercatat')}
+            </p>
+          </section>
+          <section className="admin-detail-block">
+            <h3>Pembayaran</h3>
+            <p>{PAYMENT_METHOD_LABELS[order.paymentMethod]}</p>
+            <p>
+              <Badge>{PAYMENT_STATUS_LABELS[order.paymentStatus]}</Badge>
+            </p>
+          </section>
+        </div>
+        <section className="admin-detail-block">
+          <h3>Produk dalam pesanan</h3>
+          <DataTable
+            caption="Barang dalam pesanan admin"
+            columns={orderLineColumns}
+            rows={order.items}
+          />
+        </section>
+        <section className="admin-detail-block">
+          <h3>Ringkasan pesanan</h3>
+          <dl className="admin-totals">
+            {order.shippingCost > 0 && (
+              <div>
+                <dt>Ongkos kirim</dt>
+                <dd>{formatRupiah(order.shippingCost)}</dd>
+              </div>
+            )}
+            <div className="admin-total">
+              <dt>Total</dt>
+              <dd>{formatRupiah(orderTotal(order))}</dd>
+            </div>
+          </dl>
+        </section>
         {error && (
           <p role="alert" className="field-error">
             {error}
@@ -272,14 +315,15 @@ const financeColumns = [
   {
     key: 'margin',
     label: 'Margin kotor',
+    align: 'end',
     render: ({ margin }) => formatPercent(margin),
   },
 ]
 
 function FinancialSummary({ totals, count }) {
   return (
-    <dl className="admin-report-summary">
-      <div>
+    <dl className="admin-report-summary" aria-label="Ringkasan keuangan">
+      <div id="penjualan" tabIndex={-1}>
         <dt>Penjualan</dt>
         <dd>{formatRupiah(totals.revenue)}</dd>
       </div>
@@ -287,7 +331,7 @@ function FinancialSummary({ totals, count }) {
         <dt>Harga pokok</dt>
         <dd>{formatRupiah(totals.costOfGoods)}</dd>
       </div>
-      <div>
+      <div id="laba-kotor" tabIndex={-1}>
         <dt>Laba kotor</dt>
         <dd>{formatRupiah(totals.grossProfit)}</dd>
       </div>
@@ -305,32 +349,68 @@ function FinancialSummary({ totals, count }) {
 
 export function AdminFinance() {
   const transactions = useCommerceStore((state) => state.transactions)
-  const rows = transactions
-    .filter(({ status }) => status === 'confirmed')
-    .toSorted(newestFirst)
-    .map((transaction) => ({
-      ...transaction,
-      ...salesTotals(transaction.items),
-    }))
+  const [period, setPeriod] = useState('all')
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    if (
+      !['#penjualan', '#laba-kotor', '#transaksi-terkonfirmasi'].includes(hash)
+    )
+      return
+    const target = document.getElementById(hash.slice(1))
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView?.({ block: 'nearest' })
+  }, [hash])
+
+  const confirmed =
+    period === 'all'
+      ? transactions.filter(({ status }) => status === 'confirmed')
+      : selectSales(transactions, [], { period })
+  const rows = confirmed.toSorted(newestFirst).map((transaction) => ({
+    ...transaction,
+    ...salesTotals(transaction.items),
+  }))
   return (
-    <AdminDataPage title="Keuangan">
-      <AdminTable
-        title="Transaksi terkonfirmasi"
-        rows={rows}
-        columns={financeColumns}
-        empty="Belum ada transaksi terkonfirmasi."
-      >
-        <FinancialSummary
-          totals={salesTotals(rows.flatMap(({ items }) => items))}
-          count={rows.length}
+    <AdminDataPage
+      title="Keuangan"
+      description="Bandingkan penjualan, harga pokok, dan laba dari transaksi terkonfirmasi."
+      actions={
+        <Select
+          id="admin-finance-period"
+          label="Periode transaksi"
+          value={period}
+          onChange={(event) => setPeriod(event.target.value)}
+        >
+          {periodOptions
+            .filter(([value]) => value !== 'custom')
+            .map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+        </Select>
+      }
+    >
+      <FinancialSummary
+        totals={salesTotals(rows.flatMap(({ items }) => items))}
+        count={rows.length}
+      />
+      <div id="transaksi-terkonfirmasi" tabIndex={-1}>
+        <AdminTable
+          title="Transaksi terkonfirmasi"
+          rows={rows}
+          columns={financeColumns}
+          empty="Belum ada transaksi terkonfirmasi."
+          paginationKey={period}
+          resultLabel="transaksi"
         />
-        {transactions.some(({ status }) => status === 'refunded') && (
-          <p>
-            {transactions.filter(({ status }) => status === 'refunded').length}{' '}
-            transaksi dikembalikan dan dikeluarkan dari penjualan.
-          </p>
-        )}
-      </AdminTable>
+      </div>
+      {transactions.some(({ status }) => status === 'refunded') && (
+        <p className="admin-form-note">
+          {transactions.filter(({ status }) => status === 'refunded').length}{' '}
+          transaksi dikembalikan dan dikeluarkan dari penjualan.
+        </p>
+      )}
     </AdminDataPage>
   )
 }
@@ -395,10 +475,17 @@ export function AdminReports() {
   const rows = metrics.dailyRevenue
     .toReversed()
     .map((day) => ({ ...day, id: day.day }))
+  const paginationKey = JSON.stringify(filters)
   return (
-    <AdminDataPage title="Laporan penjualan">
-      <Card className="dashboard-card">
-        <h2>Filter laporan</h2>
+    <AdminDataPage
+      title="Laporan penjualan"
+      description="Analisis penjualan harian dan produk terlaris berdasarkan periode, jenis penjualan, atau kategori."
+    >
+      <Card className="admin-panel">
+        <div className="admin-panel-heading">
+          <h2>Filter laporan</h2>
+          <SlidersHorizontal size={18} aria-hidden="true" />
+        </div>
         <div className="admin-data-filters">
           <Select
             id="admin-report-period"
@@ -467,28 +554,35 @@ export function AdminReports() {
             Isi tanggal awal dan akhir dengan urutan yang benar.
           </p>
         )}
-        <FinancialSummary totals={metrics} count={metrics.transactionCount} />
       </Card>
+      <FinancialSummary totals={metrics} count={metrics.transactionCount} />
       {rows.length > 0 && (
         <Card className="dashboard-card">
           <h2>Tren penjualan</h2>
+          <p className="admin-form-note">
+            Pendapatan harian berdasarkan filter laporan.
+          </p>
           <Suspense fallback={<p role="status">Memuat grafik…</p>}>
             <RevenueChart rows={metrics.dailyRevenue} />
           </Suspense>
         </Card>
       )}
-      <AdminTable
-        title="Penjualan harian"
-        rows={rows}
-        columns={reportColumns}
-        empty="Belum ada penjualan pada periode ini."
-      />
-      <AdminTable
-        title="Produk terlaris"
-        rows={metrics.bestSellers}
-        columns={sellerColumns}
-        empty="Belum ada produk terjual pada periode ini."
-      />
+      <div className="admin-chart-layout">
+        <AdminTable
+          title="Penjualan harian"
+          rows={rows}
+          columns={reportColumns}
+          empty="Belum ada penjualan pada periode ini."
+          paginationKey={paginationKey}
+        />
+        <AdminTable
+          title="Produk terlaris"
+          rows={metrics.bestSellers}
+          columns={sellerColumns}
+          empty="Belum ada produk terjual pada periode ini."
+          paginationKey={paginationKey}
+        />
+      </div>
     </AdminDataPage>
   )
 }

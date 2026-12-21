@@ -22,18 +22,26 @@ const passwordSchema = z
   .min(8, 'Kata sandi minimal 8 karakter.')
   .max(128, 'Kata sandi maksimal 128 karakter.')
 
+const replacementPasswordFields = {
+  newPassword: passwordSchema,
+  confirmation: z.string(),
+}
+const passwordsMatch = ({ newPassword, confirmation }) =>
+  newPassword === confirmation
+const confirmationError = { message: 'Konfirmasi kata sandi harus sama.' }
+
 const passwordChangeSchema = z
   .object({
     currentPassword: z
       .string()
       .min(1, 'Masukkan kata sandi saat ini.')
       .max(128),
-    newPassword: passwordSchema,
-    confirmation: z.string(),
+    ...replacementPasswordFields,
   })
-  .refine(({ newPassword, confirmation }) => newPassword === confirmation, {
-    message: 'Konfirmasi kata sandi harus sama.',
-  })
+  .refine(passwordsMatch, confirmationError)
+const passwordResetSchema = z
+  .object(replacementPasswordFields)
+  .refine(passwordsMatch, confirmationError)
 const whatsappSchema = z
   .string()
   .trim()
@@ -103,23 +111,27 @@ export async function authenticateDemoUser(users, { identifier, password }) {
       (user) =>
         user.username.toLowerCase() === key || user.email.toLowerCase() === key,
     ) ??
-    (key === 'pelanggan' || key === 'customer'
-      ? users.find((user) => user.id === DEMO_USER_IDS.customer)
+    (key === 'pelanggan'
+      ? users.find(
+          (user) =>
+            user.id === DEMO_USER_IDS.customer &&
+            user.username.toLowerCase() === 'customer',
+        )
       : undefined)
-  if (!account) return undefined
+  if (!account || account.disabledAt) return undefined
 
   if (account.role === ROLES.ADMIN)
     return (await matchesAdminPassword(account, password)) ? account : undefined
-  if (
-    account.id === DEMO_USER_IDS.customer &&
-    password === DEMO_CUSTOMER_PASSWORD
-  )
-    return account
   if (account.passwordHash) {
     return (await passwordHash(account.id, password)) === account.passwordHash
       ? account
       : undefined
   }
+  if (
+    account.id === DEMO_USER_IDS.customer &&
+    password === DEMO_CUSTOMER_PASSWORD
+  )
+    return account
   if (account.demoAccessHash) {
     const legacyHash = hex(
       await globalThis.crypto.subtle.digest(
@@ -155,7 +167,8 @@ export async function prepareAdminPasswordChange(account, input) {
 
 function usernameTaken(users, username, excludeId) {
   return (
-    ['customer', 'pelanggan'].includes(username) ||
+    username === 'pelanggan' ||
+    (username === 'customer' && excludeId !== DEMO_USER_IDS.customer) ||
     users.some(
       (user) =>
         user.id !== excludeId && user.username.toLowerCase() === username,
@@ -163,12 +176,28 @@ function usernameTaken(users, username, excludeId) {
   )
 }
 
-export function prepareAdminUsername(users, account, value) {
+export function prepareUsername(users, account, value) {
+  if (value === account.username) return { username: account.username }
   const username = usernameSchema.safeParse(value)
   if (!username.success) return { error: username.error.issues[0].message }
-  if (usernameTaken(users, username.data, account.id))
+  if (
+    username.data !== account.username.toLowerCase() &&
+    usernameTaken(users, username.data, account.id)
+  )
     return { error: 'Username sudah digunakan.' }
   return { username: username.data }
+}
+
+export async function prepareCustomerPasswordReset(
+  account,
+  { newPassword = '', confirmation = '' },
+) {
+  if (!newPassword && !confirmation) return {}
+  const password = passwordResetSchema.safeParse({ newPassword, confirmation })
+  if (!password.success) return { error: password.error.issues[0].message }
+  return {
+    passwordHash: await passwordHash(account.id, password.data.newPassword),
+  }
 }
 
 export function registrationConflict(users, { username, email }) {

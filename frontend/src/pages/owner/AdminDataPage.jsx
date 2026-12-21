@@ -1,25 +1,54 @@
-﻿import { DataTable } from '../../components/common/DataTable'
-import { Card } from '../../components/ui/controls'
+import { ListFilter } from 'lucide-react'
+import { DataTable } from '../../components/common/DataTable'
 
-export function AdminDataPage({ title, children }) {
+export function AdminDataPage({ title, description, actions, children }) {
   return (
-    <div className="module-preview admin-data-page">
-      <h1>{title}</h1>
+    <div className="admin-data-page">
+      <header className="admin-page-heading">
+        <div>
+          <h1>{title}</h1>
+          {description && <p>{description}</p>}
+        </div>
+        {actions && <div className="admin-page-actions">{actions}</div>}
+      </header>
       {children}
     </div>
   )
 }
 
-export function AdminTable({ title, rows, columns, empty, children }) {
+export function AdminTable({
+  title,
+  rows,
+  columns,
+  empty,
+  children,
+  paginationKey,
+  resultLabel,
+}) {
   return (
-    <Card className="dashboard-card">
-      <h2>{title}</h2>
-      {children}
+    <section className="admin-panel admin-table-panel" aria-label={title}>
+      <div className="admin-panel-heading">
+        <h2>{title}</h2>
+        {resultLabel && (
+          <p role="status">
+            {rows.length} {resultLabel}
+          </p>
+        )}
+      </div>
+      {children && <div className="admin-table-toolbar">{children}</div>}
       {rows.length ? (
-        <DataTable caption={title} columns={columns} rows={rows} />
+        <DataTable
+          key={paginationKey}
+          caption={title}
+          columns={columns}
+          rows={rows}
+        />
       ) : (
-        <p>{empty}</p>
+        <div className="admin-empty">
+          <ListFilter size={22} aria-hidden="true" />
+          <p>{empty}</p>
+        </div>
       )}
-    </Card>
+    </section>
   )
 }

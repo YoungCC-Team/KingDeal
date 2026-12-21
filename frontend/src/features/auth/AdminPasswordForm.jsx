@@ -1,7 +1,34 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Button, Card, Input } from '../../components/ui/controls'
+import { Button, Input } from '../../components/ui/controls'
 import { useCommerceStore } from '../../stores/useCommerceStore'
+
+function PasswordInput(props) {
+  const [visible, setVisible] = useState(false)
+  const Icon = visible ? EyeOff : Eye
+  return (
+    <Input
+      {...props}
+      type={visible ? 'text' : 'password'}
+      trailingControl={
+        <button
+          className="code-visibility"
+          type="button"
+          aria-controls={props.id}
+          aria-label={
+            (visible ? 'Sembunyikan ' : 'Tampilkan ') +
+            props.label.toLowerCase()
+          }
+          aria-pressed={visible}
+          onClick={() => setVisible(!visible)}
+        >
+          <Icon size={17} aria-hidden="true" />
+        </button>
+      }
+    />
+  )
+}
 
 export function AdminPasswordForm() {
   const changePassword = useCommerceStore((state) => state.changeAdminPassword)
@@ -33,48 +60,44 @@ export function AdminPasswordForm() {
   }
 
   return (
-    <Card className="dashboard-card profile-card">
-      <h2>Ubah kata sandi</h2>
-      <p>Gunakan minimal 8 karakter untuk kata sandi baru.</p>
-      <form className="auth-fields" onSubmit={submit}>
-        <Input
-          id="account-current-password"
-          label="Kata sandi saat ini"
-          name="currentPassword"
-          type="password"
-          autoComplete="current-password"
-          maxLength="128"
-          required
-        />
-        <Input
-          id="account-new-password"
-          label="Kata sandi baru"
-          name="newPassword"
-          type="password"
-          autoComplete="new-password"
-          minLength="8"
-          maxLength="128"
-          required
-        />
-        <Input
-          id="account-confirm-password"
-          label="Konfirmasi kata sandi baru"
-          name="confirmation"
-          type="password"
-          autoComplete="new-password"
-          minLength="8"
-          maxLength="128"
-          required
-        />
-        {error && (
-          <p className="field-error" role="alert">
-            {error}
-          </p>
-        )}
-        <Button type="submit" variant="gold" disabled={saving}>
-          {saving ? 'Menyimpan…' : 'Perbarui kata sandi'}
-        </Button>
-      </form>
-    </Card>
+    <form className="admin-editor-form" onSubmit={submit}>
+      <p className="admin-form-note">
+        Gunakan minimal 8 karakter untuk kata sandi baru.
+      </p>
+      <PasswordInput
+        id="account-current-password"
+        label="Kata sandi saat ini"
+        name="currentPassword"
+        autoComplete="current-password"
+        maxLength="128"
+        required
+      />
+      <PasswordInput
+        id="account-new-password"
+        label="Kata sandi baru"
+        name="newPassword"
+        autoComplete="new-password"
+        minLength="8"
+        maxLength="128"
+        required
+      />
+      <PasswordInput
+        id="account-confirm-password"
+        label="Konfirmasi kata sandi baru"
+        name="confirmation"
+        autoComplete="new-password"
+        minLength="8"
+        maxLength="128"
+        required
+      />
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+      <Button type="submit" variant="gold" disabled={saving}>
+        {saving ? 'Menyimpan…' : 'Perbarui kata sandi'}
+      </Button>
+    </form>
   )
 }

@@ -29,6 +29,8 @@ export const User = z.object({
     .regex(/^[a-f0-9]{64}$/)
     .optional(),
   role: z.enum(Object.values(ROLES)),
+  disabledAt: timestamp.optional(),
+  sessionVersion: amount.optional(),
   phone: z.string().min(1).optional(),
   shippingAddress: z.string().min(1).optional(),
   demoAccessHash: z

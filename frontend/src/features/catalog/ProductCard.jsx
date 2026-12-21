@@ -29,10 +29,19 @@ export function ProductMedia({ product, category }) {
   )
 }
 
-export function ProductCard({ product, category, mode = 'retail' }) {
+export function ProductCard({
+  product,
+  category,
+  mode = 'retail',
+  fromHome = false,
+}) {
   const wholesaleMinimum = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
   )
+  const params = new URLSearchParams({
+    mode,
+    ...(fromHome ? { from: 'home' } : {}),
+  })
   return (
     <article className="product-card">
       <ProductMedia product={product} category={category} />
@@ -43,8 +52,8 @@ export function ProductCard({ product, category, mode = 'retail' }) {
             to={
               '/customer/products/' +
               encodeURIComponent(product.id) +
-              '?mode=' +
-              mode
+              '?' +
+              params
             }
           >
             {product.name}

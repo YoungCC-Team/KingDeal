@@ -1,6 +1,12 @@
 import { legacyCategoryIds } from '../../data/catalogSeed'
 
 export const CATALOG_PATH = '/customer/catalog'
+export const CUSTOMER_HOME_PATH = '/customer/home'
+
+export function productListingPath(params) {
+  return params.get('from') === 'home' ? CUSTOMER_HOME_PATH : CATALOG_PATH
+}
+
 export const catalogSortOptions = [
   ['featured', 'Pilihan toko'],
   ['price-asc', 'Harga terendah'],

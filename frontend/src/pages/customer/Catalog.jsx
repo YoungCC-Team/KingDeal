@@ -1,8 +1,9 @@
-﻿import { SlidersHorizontal, X } from 'lucide-react'
+﻿import { ArrowDownWideNarrow, SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../../components/common/EmptyState'
-import { Button, Select } from '../../components/ui/controls'
+import { Button } from '../../components/ui/controls'
+import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
 import { Dialog } from '../../components/ui/Dialog'
 import { CatalogFilters } from '../../features/catalog/CatalogFilters'
 import { ProductCard } from '../../features/catalog/ProductCard'
@@ -46,8 +47,7 @@ export function Catalog() {
     bargain: '',
   })
 
-  function changeSort(event) {
-    const chosen = event.target.value
+  function changeSort(chosen) {
     const next = new URLSearchParams(params)
     if (chosen === 'featured') next.delete('sort')
     else next.set('sort', chosen)
@@ -110,18 +110,14 @@ export function Catalog() {
                 Grosir
               </Link>
             </nav>
-            <Select
+            <CustomerDropdown
               id="catalog-sort"
               label="Urutkan"
+              icon={ArrowDownWideNarrow}
+              options={catalogSortOptions}
               value={filters.sort}
               onChange={changeSort}
-            >
-              {catalogSortOptions.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+            />
           </div>
           {activeFilters.length > 0 && (
             <ul className="catalog-active-filters" aria-label="Filter aktif">

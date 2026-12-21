@@ -126,7 +126,7 @@ export const routes = [
         element: <GuestRoute customer />,
         children: [
           {
-            element: <AuthLayout />,
+            element: <AuthLayout customer />,
             children: [
               {
                 path: 'customer/login',

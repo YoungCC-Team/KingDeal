@@ -5,6 +5,11 @@ import { toast } from 'sonner'
 import { Brand } from '../common/Brand'
 import { Button } from '../ui/controls'
 import { SearchBar } from '../../features/catalog/SearchBar'
+import {
+  CATALOG_PATH,
+  CUSTOMER_HOME_PATH,
+  productListingPath,
+} from '../../features/catalog/catalogQuery'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { ROLES } from '../../constants/commerce'
 import { customerReturnState } from '../../features/auth/customerReturn'
@@ -13,8 +18,8 @@ import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useGuestCart } from '../../features/cart/guestCart'
 
 const links = [
-  ['/customer/home', 'Beranda'],
-  ['/customer/catalog', 'Katalog'],
+  [CUSTOMER_HOME_PATH, 'Beranda'],
+  [CATALOG_PATH, 'Katalog'],
 ]
 
 const accountLinks = [
@@ -28,6 +33,9 @@ export function CustomerLayout() {
   const [params] = useSearchParams()
   const location = useLocation()
   const { pathname } = location
+  const productNavPath = pathname.startsWith('/customer/products/')
+    ? productListingPath(params)
+    : null
   const customerId = usePortalUser(ROLES.CUSTOMER)?.id
   const guestItems = useGuestCart((state) => state.items)
   const customerQuantity = useCommerceStore((state) =>
@@ -69,12 +77,30 @@ export function CustomerLayout() {
       </a>
       <header className="shop-header">
         <div className="container shop-header-top">
-          <Brand to="/customer/home" />
-          <SearchBar
-            query={params.get('q') ?? ''}
-            filters={pathname === '/customer/catalog' ? params : undefined}
-          />
+          <Brand to={CUSTOMER_HOME_PATH} />
+          <nav className="shop-nav" aria-label="Menu pelanggan">
+            {(customerId ? [...links, ...accountLinks] : links).map(
+              ([to, label]) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  className={({ isActive }) =>
+                    isActive || to === productNavPath ? 'active' : undefined
+                  }
+                >
+                  {label}
+                  {to === '/customer/notifications' && unread > 0
+                    ? ' (' + unread + ')'
+                    : ''}
+                </NavLink>
+              ),
+            )}
+          </nav>
           <div className="shop-header-actions">
+            <SearchBar
+              query={params.get('q') ?? ''}
+              filters={pathname === CATALOG_PATH ? params : undefined}
+            />
             <Button
               to="/customer/cart"
               variant="quiet"
@@ -114,28 +140,6 @@ export function CustomerLayout() {
             )}
           </div>
         </div>
-        <nav className="container shop-nav" aria-label="Menu pelanggan">
-          {(customerId ? [...links, ...accountLinks] : links).map(
-            ([to, label]) => (
-              <NavLink
-                key={to}
-                to={to}
-                className={({ isActive }) =>
-                  isActive ||
-                  (to === '/customer/catalog' &&
-                    pathname.startsWith('/customer/products/'))
-                    ? 'active'
-                    : undefined
-                }
-              >
-                {label}
-                {to === '/customer/notifications' && unread > 0
-                  ? ' (' + unread + ')'
-                  : ''}
-              </NavLink>
-            ),
-          )}
-        </nav>
       </header>
       <main id="main-content" tabIndex="-1">
         <Suspense

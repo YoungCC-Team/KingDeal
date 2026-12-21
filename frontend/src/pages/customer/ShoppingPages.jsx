@@ -1,17 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { CreditCard, Truck } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DataTable } from '../../components/common/DataTable'
 import { EmptyState } from '../../components/common/EmptyState'
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-} from '../../components/ui/controls'
+import { Badge, Button, Card, Input } from '../../components/ui/controls'
+import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
 import {
   NEGOTIATION_STATUS_LABELS,
   ORDER_STATUS_LABELS,
@@ -312,6 +308,10 @@ export function CustomerCheckout() {
     },
   })
   const method = useWatch({ control, name: 'method' })
+  const paymentMethods =
+    method === 'pickup'
+      ? ['cash', 'transfer', 'ewallet']
+      : ['transfer', 'ewallet']
 
   function placeOrder(input) {
     const result = checkout(input)
@@ -348,23 +348,31 @@ export function CustomerCheckout() {
             simulasi.
           </p>
           <form className="auth-fields" onSubmit={handleSubmit(placeOrder)}>
-            <Select
-              id="checkout-method"
-              label="Metode penerimaan"
-              {...register('method', {
-                onChange: (event) => {
-                  if (
-                    event.target.value === 'shipping' &&
-                    getValues('paymentMethod') === 'cash'
-                  ) {
-                    setValue('paymentMethod', 'transfer')
-                  }
-                },
-              })}
-            >
-              <option value="pickup">Ambil di toko</option>
-              <option value="shipping">Kirim ke alamat demo</option>
-            </Select>
+            <Controller
+              name="method"
+              control={control}
+              render={({ field, fieldState }) => (
+                <CustomerDropdown
+                  {...field}
+                  id="checkout-method"
+                  label="Metode penerimaan"
+                  icon={Truck}
+                  error={fieldState.error?.message}
+                  options={[
+                    ['pickup', 'Ambil di toko'],
+                    ['shipping', 'Kirim ke alamat demo'],
+                  ]}
+                  onChange={(value) => {
+                    field.onChange(value)
+                    if (
+                      value === 'shipping' &&
+                      getValues('paymentMethod') === 'cash'
+                    )
+                      setValue('paymentMethod', 'transfer')
+                  }}
+                />
+              )}
+            />
             {method === 'shipping' && (
               <Input
                 id="checkout-address"
@@ -373,18 +381,23 @@ export function CustomerCheckout() {
                 {...register('shippingAddress')}
               />
             )}
-            <Select
-              id="checkout-payment"
-              label="Metode pembayaran demo"
-              error={errors.paymentMethod?.message}
-              {...register('paymentMethod')}
-            >
-              {method === 'pickup' && (
-                <option value="cash">{PAYMENT_METHOD_LABELS.cash}</option>
+            <Controller
+              name="paymentMethod"
+              control={control}
+              render={({ field, fieldState }) => (
+                <CustomerDropdown
+                  {...field}
+                  id="checkout-payment"
+                  label="Metode pembayaran demo"
+                  icon={CreditCard}
+                  error={fieldState.error?.message}
+                  options={paymentMethods.map((value) => [
+                    value,
+                    PAYMENT_METHOD_LABELS[value],
+                  ])}
+                />
               )}
-              <option value="transfer">{PAYMENT_METHOD_LABELS.transfer}</option>
-              <option value="ewallet">{PAYMENT_METHOD_LABELS.ewallet}</option>
-            </Select>
+            />
             {errors.root && (
               <p className="field-error" role="alert">
                 {errors.root.message}

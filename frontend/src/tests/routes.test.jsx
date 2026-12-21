@@ -262,6 +262,29 @@ describe('admin data pages', () => {
 })
 
 describe('guest access and protected routes', () => {
+  it.each(['Masuk', 'Daftar'])(
+    'returns from the buyer %s form to the filtered catalog',
+    async (action) => {
+      const path = '/customer/catalog?category=titanium&mode=wholesale'
+      const router = openPage(path)
+      const user = userEvent.setup()
+      await user.click(screen.getByRole('link', { name: action, exact: true }))
+      const back = await screen.findByRole('link', {
+        name: 'Kembali ke katalog',
+      })
+      expect(
+        screen.getByRole('complementary', { name: 'Koleksi King Aksesoris' }),
+      ).toBeInTheDocument()
+      expect(back).toHaveAttribute('href', path)
+      await user.click(back)
+      expect(await screen.findByText('10 produk')).toBeInTheDocument()
+      expect(
+        router.state.location.pathname + router.state.location.search,
+      ).toBe(path)
+      expect(portalSession.getState().userId).toBeNull()
+    },
+  )
+
   it.each([
     '/customer/checkout',
     '/customer/products/gelang-titanium/offer',
@@ -276,6 +299,9 @@ describe('guest access and protected routes', () => {
       await screen.findByRole('heading', { name: 'Masuk sebagai pembeli' }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/customer/login')
+    expect(
+      screen.getByRole('link', { name: 'Kembali ke katalog' }),
+    ).toHaveAttribute('href', '/customer/catalog')
     expect(router.state.location.state.returnTo).toEqual({
       pathname: path,
       search: '?test=1',
@@ -291,6 +317,12 @@ describe('guest access and protected routes', () => {
         await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
       ).toBeInTheDocument()
       expect(router.state.location.pathname).toBe('/login')
+      expect(
+        screen.getByRole('complementary', { name: 'Tentang KingDeal' }),
+      ).toHaveTextContent('Kelola toko KingDeal.')
+      expect(
+        screen.queryByRole('link', { name: 'Kembali ke katalog' }),
+      ).toBeNull()
     },
   )
 
@@ -407,9 +439,12 @@ describe('guest access and protected routes', () => {
     async (action, register) => {
       const router = openPage('/products/gelang-titanium?mode=wholesale')
       const user = userEvent.setup()
-      const variant = await screen.findByLabelText('Varian')
-      const selected = variant.options[1]
-      await user.selectOptions(variant, selected.value)
+      const variant = await screen.findByRole('combobox', { name: 'Varian' })
+      const selected = useCommerceStore
+        .getState()
+        .products.find(({ id }) => id === 'gelang-titanium').variants[1]
+      await user.click(variant)
+      await user.click(screen.getByRole('option', { name: selected.name }))
       const quantity = screen.getByLabelText('Jumlah')
       await user.clear(quantity)
       await user.type(quantity, '12')
@@ -448,7 +483,7 @@ describe('guest access and protected routes', () => {
         expect(cart).toMatchObject([
           {
             productId: 'gelang-titanium',
-            variantId: selected.value,
+            variantId: selected.id,
             quantity: 12,
             mode: 'wholesale',
           },
@@ -463,7 +498,9 @@ describe('guest access and protected routes', () => {
         expect(
           await screen.findByRole('heading', { name: 'Ajukan penawaran' }),
         ).toBeInTheDocument()
-        expect(screen.getByLabelText('Varian')).toHaveValue(selected.value)
+        expect(
+          screen.getByRole('combobox', { name: 'Varian' }),
+        ).toHaveTextContent(selected.name)
         expect(screen.getByLabelText('Jumlah')).toHaveValue(12)
         expect(
           new URLSearchParams(router.state.location.search).get('mode'),
@@ -563,6 +600,41 @@ describe('guest access and protected routes', () => {
     expect(router.state.location.pathname).toBe('/login')
   })
 
+  it('keeps the Home navigation on product details and on an offer resumed after login', async () => {
+    const router = openPage('/customer/home')
+    const user = userEvent.setup()
+    const [featuredProduct] = screen.getAllByRole('link', {
+      name: 'Gelang Titanium',
+    })
+    await user.click(featuredProduct)
+    expect(
+      await screen.findByRole('heading', { name: 'Gelang Titanium' }),
+    ).toBeInTheDocument()
+
+    const nav = () =>
+      within(screen.getByRole('navigation', { name: 'Menu pelanggan' }))
+    const breadcrumb = () =>
+      within(screen.getByRole('navigation', { name: 'Jejak navigasi' }))
+    expect(nav().getByRole('link', { name: 'Beranda' })).toHaveClass('active')
+    expect(nav().getByRole('link', { name: 'Katalog' })).not.toHaveClass(
+      'active',
+    )
+    expect(breadcrumb().queryByRole('link', { name: 'Katalog' })).toBeNull()
+
+    await user.click(screen.getByRole('link', { name: 'Ajukan penawaran' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Masuk sebagai pembeli' }),
+    ).toBeInTheDocument()
+    await submitLogin(user, customer)
+    expect(
+      await screen.findByRole('heading', { name: 'Ajukan penawaran' }),
+    ).toBeInTheDocument()
+    expect(nav().getByRole('link', { name: 'Beranda' })).toHaveClass('active')
+    await user.click(screen.getByRole('link', { name: 'Kembali ke detail' }))
+    await user.click(breadcrumb().getByRole('link', { name: 'Beranda' }))
+    expect(router.state.location.pathname).toBe('/customer/home')
+  })
+
   it('filters the catalog, sorts actual prices, and retains the wholesale selection in the product link', async () => {
     const router = openPage('/')
     const user = userEvent.setup()
@@ -573,7 +645,16 @@ describe('guest access and protected routes', () => {
       '/customer/login',
     )
     expect(screen.queryByRole('link', { name: 'Akun' })).not.toBeInTheDocument()
-    await user.selectOptions(screen.getByLabelText('Urutkan'), 'price-asc')
+    const sorter = screen.getByRole('combobox', { name: 'Urutkan' })
+    sorter.focus()
+    await user.keyboard('{ArrowDown}')
+    expect(
+      screen.getByRole('option', { name: 'Pilihan toko' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('listbox', { name: 'Urutkan' })).toBeNull()
+    expect(sorter).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
     expect(screen.getAllByRole('heading', { level: 3 })[0]).toHaveTextContent(
       'Jepit Rambut Mini',
     )
@@ -599,16 +680,33 @@ describe('guest access and protected routes', () => {
       'href',
       '/customer/products/gelang-titanium?mode=wholesale',
     )
-    await user.type(
-      screen.getByRole('searchbox', { name: 'Cari produk' }),
-      'Gelang Titanium',
-    )
-    await user.click(screen.getByRole('button', { name: 'Jalankan pencarian' }))
+    const searchTrigger = screen.getByRole('button', {
+      name: 'Buka pencarian produk',
+    })
+    searchTrigger.focus()
+    await user.keyboard('{Enter}')
+    const searchDialog = screen.getByRole('dialog', { name: 'Cari produk' })
+    expect(within(searchDialog).getByRole('searchbox')).toHaveFocus()
+    fireEvent(searchDialog, new Event('cancel', { cancelable: true }))
+    expect(searchTrigger).toHaveFocus()
+    await user.click(searchTrigger)
+    const searchInput = screen.getByRole('searchbox', { name: 'Cari produk' })
+    await user.type(searchInput, 'Gelang Titanium{Enter}')
     expect(await screen.findByText('1 produk')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Cari produk' })).toBeNull()
+    const search = new URLSearchParams(router.state.location.search)
+    expect(search.get('category')).toBe('titanium')
+    expect(search.get('mode')).toBe('wholesale')
+    expect(search.get('sort')).toBe('price-asc')
     await user.click(screen.getByRole('link', { name: 'Gelang Titanium' }))
     expect(
       await screen.findByRole('heading', { name: 'Gelang Titanium' }),
     ).toBeInTheDocument()
+    const nav = within(
+      screen.getByRole('navigation', { name: 'Menu pelanggan' }),
+    )
+    expect(nav.getByRole('link', { name: 'Katalog' })).toHaveClass('active')
+    expect(nav.getByRole('link', { name: 'Beranda' })).not.toHaveClass('active')
     expect(
       screen.getByText('Harga eceran', { selector: 'dt' }),
     ).toBeInTheDocument()
@@ -635,6 +733,22 @@ describe('guest access and protected routes', () => {
     expect(
       await screen.findByRole('heading', { name: 'Checkout' }),
     ).toBeInTheDocument()
+    const method = screen.getByRole('combobox', { name: 'Metode penerimaan' })
+    const payment = screen.getByRole('combobox', {
+      name: 'Metode pembayaran demo',
+    })
+    await user.click(method)
+    await user.click(
+      screen.getByRole('option', { name: 'Kirim ke alamat demo' }),
+    )
+    expect(screen.getByLabelText('Alamat pengiriman demo')).toBeInTheDocument()
+    expect(payment).toHaveTextContent('Transfer bank simulasi')
+    await user.click(payment)
+    expect(screen.queryByRole('option', { name: 'Bayar di toko' })).toBeNull()
+    await user.click(method)
+    await user.click(screen.getByRole('option', { name: 'Ambil di toko' }))
+    await user.click(payment)
+    await user.click(screen.getByRole('option', { name: 'Bayar di toko' }))
     await user.click(screen.getByRole('button', { name: 'Buat pesanan demo' }))
     expect(
       await screen.findByRole('heading', { name: 'Detail pesanan' }),

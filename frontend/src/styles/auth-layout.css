@@ -76,6 +76,10 @@
   background: linear-gradient(150deg, #fffdfb, #fffaf7 95%);
 }
 
+.auth-page-panel .brand-logo {
+  --brand-logo-size: clamp(3rem, 5vw, 4.25rem);
+}
+
 .auth-page-content {
   align-self: center;
   width: 100%;

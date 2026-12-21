@@ -1,5 +1,5 @@
 ﻿import { Outlet, useMatch } from 'react-router-dom'
-import { Brand } from '../common/Brand'
+import { BrandLogo } from '../common/Brand'
 import '../../styles/auth-layout.css'
 
 export function AuthLayout({ customer = false }) {
@@ -27,7 +27,7 @@ export function AuthLayout({ customer = false }) {
           </p>
         </aside>
         <div className="auth-page-panel">
-          <Brand to={customer ? '/customer/catalog' : '/'} />
+          <BrandLogo to={customer ? '/customer/catalog' : '/'} />
           <div className="auth-page-content">
             <Outlet />
           </div>

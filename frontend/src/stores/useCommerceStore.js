@@ -19,7 +19,8 @@ import {
   authenticateDemoUser,
   createDemoCustomer,
   prepareAdminPasswordChange,
-  prepareAdminUsername,
+  prepareCustomerPasswordReset,
+  prepareUsername,
   registrationConflict,
 } from '../services/authService'
 import {
@@ -35,7 +36,11 @@ import {
   STORAGE_KEY,
   STORAGE_VERSION,
 } from '../services/demoStorage'
-import { portalSession, setPortalSession } from './portalSessions'
+import {
+  portalSession,
+  resolvePortalUser,
+  setPortalSession,
+} from './portalSessions'
 
 const storage = {
   getItem(key) {
@@ -60,8 +65,7 @@ function initialDemoData() {
 }
 
 function currentUser(data, role) {
-  const { userId } = portalSession.getState()
-  return data.users.find((user) => user.id === userId && user.role === role)
+  return resolvePortalUser(data.users, portalSession.getState(), role)
 }
 
 export const useCommerceStore = create(
@@ -114,11 +118,7 @@ export const useCommerceStore = create(
             if (role === ROLES.CUSTOMER)
               updated.shippingAddress = address || undefined
             if (role === ROLES.ADMIN && input.username !== undefined) {
-              const result = prepareAdminUsername(
-                data.users,
-                user,
-                input.username,
-              )
+              const result = prepareUsername(data.users, user, input.username)
               if (result.error) return result
               updated.username = result.username
             }
@@ -160,6 +160,69 @@ export const useCommerceStore = create(
             }
           })
         },
+        async saveCustomerAccount(customerId, input) {
+          const initial = get()
+          const admin = currentUser(initial, ROLES.ADMIN)
+          if (!admin) return { error: 'Tindakan ini hanya untuk admin.' }
+          const target = initial.users.find(
+            ({ id, role }) => id === customerId && role === ROLES.CUSTOMER,
+          )
+          if (!target) return { error: 'Akun pelanggan tidak ditemukan.' }
+          if (typeof input.active !== 'boolean')
+            return { error: 'Pilih status akun yang valid.' }
+
+          const username = prepareUsername(
+            initial.users,
+            target,
+            input.username,
+          )
+          if (username.error) return username
+          const reset = await prepareCustomerPasswordReset(target, input)
+          if (reset.error) return reset
+
+          return adminAction((data, activeAdmin) => {
+            const latest = data.users.find(({ id }) => id === customerId)
+            if (
+              activeAdmin.id !== admin.id ||
+              !latest ||
+              latest.role !== ROLES.CUSTOMER ||
+              latest.username !== target.username ||
+              latest.disabledAt !== target.disabledAt ||
+              latest.sessionVersion !== target.sessionVersion ||
+              latest.passwordHash !== target.passwordHash
+            )
+              return { error: 'Akun atau sesi telah berubah. Coba lagi.' }
+
+            const confirmed = prepareUsername(
+              data.users,
+              latest,
+              username.username,
+            )
+            if (confirmed.error) return confirmed
+            const disabledAt = input.active
+              ? undefined
+              : (latest.disabledAt ?? new Date().toISOString())
+            const updated = {
+              ...latest,
+              username: confirmed.username,
+              disabledAt,
+            }
+            if (reset.passwordHash) {
+              updated.passwordHash = reset.passwordHash
+              delete updated.demoAccessHash
+            }
+            if (reset.passwordHash || (!latest.disabledAt && disabledAt))
+              updated.sessionVersion = (latest.sessionVersion ?? 0) + 1
+
+            return {
+              patch: {
+                users: data.users.map((user) =>
+                  user.id === customerId ? updated : user,
+                ),
+              },
+            }
+          })
+        },
         async signInPortal({ identifier, password, remember }) {
           const account = await authenticateDemoUser(get().users, {
             identifier,
@@ -169,11 +232,14 @@ export const useCommerceStore = create(
           const latest = get().users.find(({ id }) => id === account.id)
           if (
             !latest ||
+            latest.disabledAt ||
+            latest.role !== account.role ||
             latest.username !== account.username ||
-            latest.passwordHash !== account.passwordHash
+            latest.passwordHash !== account.passwordHash ||
+            latest.sessionVersion !== account.sessionVersion
           )
             return false
-          setPortalSession(account.id, remember)
+          setPortalSession(account.id, remember, account.sessionVersion)
           return true
         },
         signOut: () => setPortalSession(null),

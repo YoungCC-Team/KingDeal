@@ -162,7 +162,6 @@ describe('admin data pages', () => {
 
   it.each([
     ['products', 'Daftar produk'],
-    ['categories', 'Daftar kategori'],
     ['inventory', 'Riwayat pergerakan stok'],
     ['defective-products', 'Riwayat barang cacat'],
     ['orders', 'Daftar pesanan'],
@@ -187,6 +186,15 @@ describe('admin data pages', () => {
     },
     8000,
   )
+
+  it('loads saved categories as cards with product counts', async () => {
+    await useCommerceStore.getState().signInPortal(admin)
+    openPage('/admin/categories')
+    const panel = await screen.findByRole('region', { name: 'Daftar kategori' })
+    const cards = within(panel).getAllByRole('listitem')
+    expect(cards).toHaveLength(useCommerceStore.getState().categories.length)
+    expect(within(cards[0]).getByText('Jumlah produk')).toBeInTheDocument()
+  })
 
   it('keeps the report table and filters usable while the chart is loading', async () => {
     let finishChart
@@ -233,10 +241,27 @@ describe('admin data pages', () => {
     await useCommerceStore.getState().signInPortal(admin)
     const router = openPage('/admin/products')
     const user = userEvent.setup()
-    await user.type(
-      await screen.findByLabelText('Cari nama atau SKU'),
-      'KA-0001',
+    const search = await screen.findByLabelText('Cari nama atau SKU')
+    const productTable = screen.getByRole('table', { name: 'Daftar produk' })
+    const pagination = within(
+      screen.getByRole('navigation', { name: 'Halaman Daftar produk' }),
     )
+    expect(within(productTable).getAllByRole('row')).toHaveLength(11)
+    expect(
+      pagination.getByRole('button', { name: 'Sebelumnya' }),
+    ).toBeDisabled()
+    fireEvent.click(pagination.getByRole('button', { name: 'Berikutnya' }))
+    expect(pagination.getByText('Halaman 2 dari 4')).toBeInTheDocument()
+    expect(
+      within(productTable).getByRole('cell', { name: 'KA-0011' }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'KA-' } })
+    expect(screen.getByText('Halaman 1 dari 4')).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'KA-0001' } })
+    expect(
+      screen.queryByRole('navigation', { name: 'Halaman Daftar produk' }),
+    ).not.toBeInTheDocument()
     expect(screen.getByText('1 produk')).toBeInTheDocument()
     expect(
       screen.getByRole('cell', { name: 'Jepit Rambut Mini' }),

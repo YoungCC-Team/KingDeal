@@ -73,26 +73,31 @@ export function OwnerHeaderActions({ userId }) {
           {recent.length ? (
             <ul className="notification-list portal-notice-list">
               {recent.map((notice) => (
-                <li key={notice.id}>
-                  <div className="portal-notice-message">
-                    {notice.href?.startsWith('/admin/') ? (
-                      <Link
-                        to={notice.href}
-                        onClick={() => {
-                          markRead(ROLES.ADMIN, notice.id)
-                          close()
-                        }}
-                      >
-                        {notice.message}
-                      </Link>
-                    ) : (
-                      <p>{notice.message}</p>
-                    )}
-                    {!notice.readAt && <Badge tone="gold">Baru</Badge>}
+                <li key={notice.id} data-unread={!notice.readAt}>
+                  <span className="admin-notice-icon">
+                    <Bell size={17} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="portal-notice-message">
+                      {notice.href?.startsWith('/admin/') ? (
+                        <Link
+                          to={notice.href}
+                          onClick={() => {
+                            markRead(ROLES.ADMIN, notice.id)
+                            close()
+                          }}
+                        >
+                          {notice.message}
+                        </Link>
+                      ) : (
+                        <p>{notice.message}</p>
+                      )}
+                      {!notice.readAt && <Badge tone="gold">Baru</Badge>}
+                    </div>
+                    <time dateTime={notice.createdAt}>
+                      {formatDate(notice.createdAt)}
+                    </time>
                   </div>
-                  <time dateTime={notice.createdAt}>
-                    {formatDate(notice.createdAt)}
-                  </time>
                 </li>
               ))}
             </ul>

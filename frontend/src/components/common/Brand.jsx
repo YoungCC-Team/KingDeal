@@ -1,4 +1,4 @@
-﻿import { Crown } from 'lucide-react'
+import { Crown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 export function BrandWordmark() {
@@ -25,10 +25,26 @@ export function BrandLogo({
   to = '/',
   label = 'King Aksesoris, beranda',
   onClick,
+  showWordmark = false,
 }) {
+  const image = (
+    <img src="/images/king-aksesoris-logo.png" alt="" decoding="async" />
+  )
   return (
-    <Link className="brand-logo" to={to} aria-label={label} onClick={onClick}>
-      <img src="/images/king-aksesoris-logo.png" alt="" decoding="async" />
+    <Link
+      className={showWordmark ? 'brand' : 'brand-logo'}
+      to={to}
+      aria-label={label}
+      onClick={onClick}
+    >
+      {showWordmark ? (
+        <>
+          <span className="brand-logo">{image}</span>
+          <BrandWordmark />
+        </>
+      ) : (
+        image
+      )}
     </Link>
   )
 }

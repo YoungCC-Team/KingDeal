@@ -66,6 +66,9 @@ describe('demonstration fixtures', () => {
   })
 
   it('links order snapshots, stock movements, negotiation events, and notifications to their source records', () => {
+    for (const records of Object.values(seed).filter(Array.isArray)) {
+      expect(new Set(records.map(({ id }) => id)).size).toBe(records.length)
+    }
     const userIds = new Set(seed.users.map(({ id }) => id))
     const productById = new Map(
       seed.products.map((product) => [product.id, product]),
@@ -81,9 +84,13 @@ describe('demonstration fixtures', () => {
         ({ orderId }) => orderId === order.id,
       )
       expect(transactions).toHaveLength(Number(order.paymentStatus === 'paid'))
-      if (order.stockDeducted)
+      if (order.stockDeducted) {
         expect(transactions[0].items).toEqual(order.items)
-      else expect(movements).toHaveLength(0)
+        expect(transactions[0].createdAt).toBe(order.paidAt)
+        expect(
+          movements.every(({ createdAt }) => createdAt === order.confirmedAt),
+        ).toBe(true)
+      } else expect(movements).toHaveLength(0)
       for (const item of order.items) {
         expect(productById.get(item.productId).sku).toBe(item.sku)
         expect(item.unitPrice).toBeGreaterThanOrEqual(item.unitCost)
@@ -131,9 +138,13 @@ describe('demonstration fixtures', () => {
       const movements = seed.inventoryMovements.filter(
         ({ productId }) => productId === product.id,
       )
-      expect(
-        movements.reduce((total, entry) => total + entry.quantityChange, 0),
-      ).toBe(product.stock)
+      let balance = 0
+      for (const movement of movements) {
+        expect(movement.stockBefore).toBe(balance)
+        balance += movement.quantityChange
+        expect(movement.stockAfter).toBe(balance)
+      }
+      expect(balance).toBe(product.stock)
       const settings = seed.negotiationSettings.find(
         ({ productId }) => productId === product.id,
       )
@@ -159,14 +170,19 @@ describe('demonstration fixtures', () => {
         product.wholesalePrice,
       )
     }
-    const defect = seed.defectiveProducts[0]
-    expect(seed.inventoryMovements).toContainEqual(
-      expect.objectContaining({
+    for (const defect of seed.defectiveProducts) {
+      const product = seed.products.find(({ id }) => id === defect.productId)
+      expect(defect.unitCost).toBe(product.costPrice)
+      const movements = seed.inventoryMovements.filter(
+        ({ defectiveProductId }) => defectiveProductId === defect.id,
+      )
+      expect(movements).toHaveLength(1)
+      expect(movements[0]).toMatchObject({
         type: 'defective',
         productId: defect.productId,
         quantityChange: -defect.quantity,
-      }),
-    )
+      })
+    }
   })
 
   it('calculates revenue and gross profit from confirmed transaction snapshots', () => {

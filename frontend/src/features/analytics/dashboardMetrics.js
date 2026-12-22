@@ -1,22 +1,11 @@
 import { formatJakartaDay } from '../../utils/jakartaDate'
+import { stockStatus } from '../../services/stockLedger'
 
-export function salesTotals(items) {
-  const totals = items.reduce(
-    (sum, { quantity, unitPrice, unitCost }) => ({
-      revenue: sum.revenue + quantity * unitPrice,
-      costOfGoods: sum.costOfGoods + quantity * unitCost,
-    }),
-    { revenue: 0, costOfGoods: 0 },
-  )
-  const grossProfit = totals.revenue - totals.costOfGoods
-  return {
-    ...totals,
-    grossProfit,
-    margin: totals.revenue ? grossProfit / totals.revenue : 0,
-  }
-}
+import { paidTransactions, salesTotals } from './salesTransactions'
 
-function negotiationSummary(negotiations) {
+export { salesTotals } from './salesTransactions'
+
+export function negotiationSummary(negotiations) {
   const sessions = new Map()
   for (const offer of negotiations) {
     const id = offer.sessionId ?? offer.id
@@ -60,7 +49,7 @@ export function calculateDashboardMetrics({
   orders,
   negotiations,
 }) {
-  const confirmed = transactions.filter(({ status }) => status === 'confirmed')
+  const confirmed = paidTransactions(transactions, orders)
   const totals = salesTotals(confirmed.flatMap(({ items }) => items))
   const dailyRevenue = new Map()
   const sold = new Map()
@@ -83,9 +72,8 @@ export function calculateDashboardMetrics({
     ...totals,
     transactionCount: confirmed.length,
     productCount: products.length,
-    lowStockCount: products.filter(
-      ({ stock, lowStockThreshold }) => stock <= lowStockThreshold,
-    ).length,
+    lowStockCount: products.filter((product) => stockStatus(product) !== 'safe')
+      .length,
     outOfStockCount: products.filter(
       ({ status, stock }) => status === 'active' && stock === 0,
     ).length,

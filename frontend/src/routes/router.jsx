@@ -1,4 +1,5 @@
-﻿import { lazy, Suspense } from 'react'
+import { AdminNotifications } from '../pages/owner/AdminNotifications'
+import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { AuthLayout } from '../components/layouts/AuthLayout'
 import { CustomerLayout } from '../components/layouts/CustomerLayout'
@@ -10,7 +11,8 @@ import { ProductDetail } from '../pages/customer/ProductDetail'
 import { Profile } from '../pages/customer/Profile'
 import { Notifications } from '../pages/Notifications'
 import { AdminAccount } from '../pages/owner/AdminAccount'
-import { AdminNegotiations } from '../pages/owner/AdminNegotiations'
+import { AdminProductLayout } from '../pages/owner/AdminProductLayout'
+import { inventoryLocation } from '../services/stockLedger'
 import {
   GuestRoute,
   LegacyRedirect,
@@ -42,32 +44,51 @@ const shoppingPage = (name) =>
   )
 const CustomerCart = shoppingPage('CustomerCart')
 const CustomerCheckout = shoppingPage('CustomerCheckout')
-const CustomerNegotiations = shoppingPage('CustomerNegotiations')
+const CustomerNegotiations = lazy(() =>
+  import('../pages/customer/CustomerNegotiations').then(
+    ({ CustomerNegotiations }) => ({ default: CustomerNegotiations }),
+  ),
+)
 const CustomerOrderDetail = shoppingPage('CustomerOrderDetail')
 const CustomerOrders = shoppingPage('CustomerOrders')
 
 const adminCatalog = () => import('../pages/owner/AdminCatalog')
 const adminSales = () => import('../pages/owner/AdminSales')
 const adminPages = [
-  ['products', adminCatalog, 'AdminProducts'],
   ['categories', adminCatalog, 'AdminCategories'],
-  ['inventory', adminCatalog, 'AdminInventory'],
-  ['defective-products', adminCatalog, 'AdminDefects'],
-  ['negotiations/settings', adminCatalog, 'AdminBargainingRules'],
-  ['orders', adminSales, 'AdminOrders'],
-  ['finance', adminSales, 'AdminFinance'],
+  [
+    'defective-products',
+    () => import('../pages/owner/AdminDefects'),
+    'AdminDefects',
+  ],
+  [
+    'negotiations',
+    () => import('../pages/owner/AdminNegotiations'),
+    'AdminNegotiations',
+  ],
+  [
+    'negotiations/settings',
+    () => import('../pages/owner/AdminBargaining'),
+    'AdminBargainingRules',
+  ],
+  ['orders', () => import('../pages/owner/AdminOrders'), 'AdminOrders'],
+  [
+    'orders/:orderId/receipt',
+    () => import('../pages/owner/OrderReceipt'),
+    'OrderReceipt',
+  ],
+  ['finance', () => import('../pages/owner/AdminFinance'), 'AdminFinance'],
   ['reports', adminSales, 'AdminReports'],
-].map(([path, load, name]) => {
+].map(([path, load, name]) => ({ path, element: adminPage(load, name) }))
+
+function adminPage(load, name) {
   const Page = lazy(() => load().then((module) => ({ default: module[name] })))
-  return {
-    path,
-    element: (
-      <Suspense fallback={<p role="status">Memuat data…</p>}>
-        <Page />
-      </Suspense>
-    ),
-  }
-})
+  return (
+    <Suspense fallback={<p role="status">Memuat data…</p>}>
+      <Page />
+    </Suspense>
+  )
+}
 
 export const routes = [
   {
@@ -123,49 +144,21 @@ export const routes = [
         ],
       },
       {
-        element: <GuestRoute customer />,
-        children: [
-          {
-            element: <AuthLayout customer />,
-            children: [
-              {
-                path: 'customer/login',
-                element: (
-                  <Suspense
-                    fallback={<p role="status">Memuat halaman masuk…</p>}
-                  >
-                    <PortalLogin customer />
-                  </Suspense>
-                ),
-              },
-              {
-                path: 'customer/register',
-                element: (
-                  <Suspense fallback={<p role="status">Memuat pendaftaran…</p>}>
-                    <CustomerRegister customer />
-                  </Suspense>
-                ),
-              },
-            ],
-          },
-        ],
-      },
-      {
         path: 'customer',
-        element: <CustomerLayout />,
+        element: <RequireRole role={ROLES.CUSTOMER} />,
         children: [
-          { index: true, element: <Navigate to="home" replace /> },
-          { path: 'home', element: <Home /> },
-          { path: 'catalog', element: <Catalog /> },
-          { path: 'products/:id', element: <ProductDetail /> },
-          { path: 'cart', element: <CustomerCart /> },
           {
-            element: <RequireRole role={ROLES.CUSTOMER} />,
+            element: <CustomerLayout />,
             children: [
+              { index: true, element: <Navigate to="home" replace /> },
+              { path: 'home', element: <Home /> },
+              { path: 'catalog', element: <Catalog /> },
+              { path: 'products/:id', element: <ProductDetail /> },
               {
                 path: 'products/:id/offer',
                 element: <ProductDetail showOffer />,
               },
+              { path: 'cart', element: <CustomerCart /> },
               { path: 'checkout', element: <CustomerCheckout /> },
               { path: 'orders', element: <CustomerOrders /> },
               { path: 'orders/:id', element: <CustomerOrderDetail /> },
@@ -175,9 +168,9 @@ export const routes = [
                 path: 'notifications',
                 element: <Notifications role={ROLES.CUSTOMER} />,
               },
+              { path: '*', element: <Navigate to="/404" replace /> },
             ],
           },
-          { path: '*', element: <RouteError status={404} customer /> },
         ],
       },
       {
@@ -196,12 +189,32 @@ export const routes = [
                   </Suspense>
                 ),
               },
-              { path: 'negotiations', element: <AdminNegotiations /> },
               {
                 path: 'notifications',
-                element: <Notifications role={ROLES.ADMIN} />,
+                element: <AdminNotifications />,
               },
               { path: 'account', element: <AdminAccount /> },
+              {
+                path: 'products',
+                element: <AdminProductLayout />,
+                children: [
+                  {
+                    index: true,
+                    element: adminPage(adminCatalog, 'AdminProducts'),
+                  },
+                  {
+                    path: 'stock',
+                    element: adminPage(
+                      () => import('../pages/owner/AdminInventory'),
+                      'AdminInventory',
+                    ),
+                  },
+                ],
+              },
+              {
+                path: 'inventory',
+                element: <LegacyRedirect path={inventoryLocation()} />,
+              },
               ...adminPages,
               { path: '*', element: <Navigate to="/404" replace /> },
             ],

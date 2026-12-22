@@ -1,4 +1,4 @@
-﻿@import 'tailwindcss';
+@import 'tailwindcss';
 
 @theme {
   --color-burgundy-deep: #360210;
@@ -19,6 +19,9 @@
 }
 
 :root {
+  --control-blur: blur(8px);
+  --control-glass: color-mix(in srgb, #854451 92%, transparent);
+  --control-glass-edge: color-mix(in srgb, var(--color-gold) 65%, transparent);
   font-family: var(--font-sans);
   background: var(--color-paper);
   color: var(--color-ink);
@@ -66,6 +69,23 @@ button:disabled {
   cursor: not-allowed;
   opacity: 0.55;
 }
+:is(
+    button,
+    a.button,
+    .owner-portal .portal-nav a,
+    .owner-portal a.stat-card
+  ):is(:hover, :active):not(:disabled, [aria-disabled='true']),
+.owner-portal
+  :is(
+    .portal-nav a[aria-current='page'],
+    .portal-header .portal-bell[aria-expanded='true']
+  ) {
+  background: var(--control-glass);
+  border-color: var(--control-glass-edge);
+  color: var(--color-ivory);
+  backdrop-filter: var(--control-blur);
+  transition-duration: 0s;
+}
 .container {
   width: min(100% - 3rem, 1240px);
   max-width: none;
@@ -109,16 +129,9 @@ button:disabled {
   background: var(--color-burgundy);
   color: var(--color-ivory);
 }
-.button--primary:hover {
-  background: var(--color-burgundy-deep);
-}
 .button--secondary {
   background: var(--color-surface);
   border-color: var(--color-outline);
-}
-.button--secondary:hover,
-.button--quiet:hover {
-  background: var(--color-tint);
 }
 .button--quiet {
   padding: 0.58rem;
@@ -126,9 +139,6 @@ button:disabled {
 .button--gold {
   background: var(--color-gold);
   color: var(--color-ink);
-}
-.button--gold:hover {
-  background: #f6dbc6;
 }
 .card {
   background: var(--color-surface);
@@ -154,6 +164,26 @@ button:disabled {
 .badge--green {
   background: #e4efe6;
   color: #245331;
+}
+.badge--amber {
+  background: #f8ebcf;
+  color: #734811;
+}
+.badge--blue {
+  background: #e4edf8;
+  color: #244e7b;
+}
+.badge--teal {
+  background: #ddefea;
+  color: #215c53;
+}
+.badge--violet {
+  background: #eee5f6;
+  color: #5d3675;
+}
+.badge--red {
+  background: #f7e0e3;
+  color: #822d3d;
 }
 .field {
   display: flex;
@@ -194,9 +224,6 @@ button:disabled {
   place-items: center;
   border-radius: 0.55rem;
   color: var(--color-muted);
-}
-.code-visibility:hover {
-  background: var(--color-tint);
 }
 .field-error {
   color: #9b2821;
@@ -354,9 +381,6 @@ button:disabled {
   border-radius: 50%;
   width: 39px;
   height: 39px;
-}
-.search-bar button:hover {
-  background: var(--color-tint);
 }
 .section-header {
   display: flex;
@@ -552,6 +576,13 @@ button:disabled {
   outline-color: var(--color-gold);
   outline-offset: 2px;
 }
+.shop-header-top .brand-logo {
+  --brand-logo-size: 42px;
+  padding: 2px;
+}
+.shop-header-top .brand-wordmark {
+  font-size: 1.25rem;
+}
 .shop-header-top .brand-wordmark span,
 .shop-header-top .brand-wordmark small {
   color: var(--color-gold);
@@ -634,14 +665,14 @@ button:disabled {
   color: var(--color-ink);
   font-size: 0.61rem;
 }
-.shop-search-dialog {
+.dialog.shop-search-dialog {
   margin: clamp(5.4rem, 17vh, 9rem) auto auto;
   max-width: min(calc(100% - 1.5rem), 36rem);
   max-height: calc(83dvh - 1rem);
   padding: clamp(0.9rem, 3vw, 1.4rem);
   border-radius: 1.5rem;
 }
-.shop-search-dialog::backdrop {
+.dialog.shop-search-dialog::backdrop {
   background: #36021065;
   backdrop-filter: blur(3px);
 }
@@ -729,6 +760,22 @@ button:disabled {
 .offer-list {
   display: grid;
   gap: 0.75rem;
+}
+.customer-negotiations .offer-list {
+  max-width: 760px;
+}
+.offer-list > .button {
+  justify-self: start;
+}
+.offer-result {
+  padding: clamp(1rem, 3vw, 1.5rem);
+}
+.offer-result .profile-actions {
+  margin-top: 0.9rem;
+}
+.offer-note {
+  color: var(--color-muted);
+  font-size: 0.85rem;
 }
 .checkout-card {
   max-width: 620px;
@@ -875,6 +922,9 @@ button:disabled {
   background: var(--color-gold);
   font-weight: 600;
 }
+.catalog-toolbar .field select {
+  min-width: 140px;
+}
 .catalog-mobile-filter {
   display: none;
 }
@@ -947,8 +997,14 @@ button:disabled {
   border-radius: var(--radius-panel);
   background: var(--color-surface);
 }
-.offer-entry p {
-  margin: 0.35rem 0 0.8rem;
+.offer-entry h2 {
+  font-size: 1.15rem;
+}
+.offer-entry h2 + p {
+  margin-top: 0.3rem;
+}
+.offer-entry + .button {
+  margin-top: 0.8rem;
 }
 .auth-form {
   width: min(100%, 500px);
@@ -959,10 +1015,6 @@ button:disabled {
 }
 .auth-form > p {
   font-size: 0.9rem;
-}
-.auth-form .customer-auth-back {
-  margin-bottom: 0.85rem;
-  color: var(--color-burgundy);
 }
 .auth-fields {
   display: grid;
@@ -1123,9 +1175,6 @@ button:disabled {
 .portal-nav a:is(:hover, :focus-visible) > span {
   transform: translateX(3px);
 }
-.portal-nav a:not(.active):is(:hover, :focus-visible) {
-  background-color: var(--color-paper);
-}
 .portal-sidebar .portal-nav {
   flex: 1 1 auto;
   min-height: 0;
@@ -1140,17 +1189,6 @@ button:disabled {
 .portal-sidebar .portal-nav svg {
   color: var(--color-gold);
 }
-.portal-sidebar .portal-nav a:not(.active):is(:hover, :focus-visible) {
-  background-color: #ffffff14;
-}
-.portal-sidebar .portal-nav a.active {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-weight: 600;
-}
-.portal-sidebar .portal-nav a.active svg {
-  color: var(--color-burgundy-deep);
-}
 .portal-menu[open] {
   display: flex;
   flex-direction: column;
@@ -1161,19 +1199,11 @@ button:disabled {
   padding-inline: 0.2rem;
   margin-bottom: 1rem;
 }
-.dialog .portal-nav a.active {
-  background: var(--color-paper);
-  color: var(--color-ink);
-}
 .portal-shell :focus-visible {
   outline-color: var(--color-burgundy-deep);
 }
 .portal-sidebar :focus-visible {
   outline-color: var(--color-gold);
-}
-.portal-sidebar .portal-nav a.active:focus-visible {
-  outline-color: var(--color-burgundy-deep);
-  outline-offset: -3px;
 }
 .portal-account {
   display: flex;
@@ -1253,11 +1283,6 @@ button:disabled {
 .mobile-menu {
   display: none;
 }
-.portal-title {
-  font-size: 0.88rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
 .portal-header .search-bar {
   flex: 1 1 220px;
   max-width: 440px;
@@ -1293,9 +1318,6 @@ button:disabled {
   background: var(--color-burgundy);
   color: var(--color-ivory);
 }
-.portal-shell .button--gold:hover {
-  background: var(--color-burgundy-deep);
-}
 .portal-shell .button:is(.portal-logout, .portal-bell) {
   border-radius: 0.75rem;
   flex: none;
@@ -1306,9 +1328,6 @@ button:disabled {
 .portal-sidebar .button.portal-logout {
   background: var(--color-gold);
   color: var(--color-burgundy-deep);
-}
-.portal-sidebar .button.portal-logout:hover {
-  background: var(--color-ivory);
 }
 .portal-bell {
   position: relative;
@@ -1372,13 +1391,6 @@ button:disabled {
 }
 .portal-shell .button--secondary {
   background: var(--color-tint);
-}
-.portal-shell .button--secondary:hover {
-  background: var(--color-line);
-}
-.portal-shell .badge--green {
-  background: var(--color-tint);
-  color: var(--color-burgundy-deep);
 }
 .portal-main {
   padding-block: clamp(0.9rem, 2.15vw, 1.6rem);
@@ -1802,9 +1814,6 @@ button:disabled {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
-  .portal-title {
-    white-space: normal;
-  }
   .portal-header .search-bar {
     grid-column: 1 / -1;
     grid-row: 2;
@@ -1943,6 +1952,9 @@ button:disabled {
     justify-self: end;
     margin-inline-end: 0;
   }
+  .catalog-toolbar .field select {
+    min-width: 0;
+  }
   .container {
     width: calc(100% - 1.5rem);
   }
@@ -1951,9 +1963,6 @@ button:disabled {
   }
   .portal-clock svg {
     display: none;
-  }
-  .portal-title {
-    font-size: 0.82rem;
   }
   .product-detail,
   .dashboard-grid {
@@ -2014,16 +2023,17 @@ button:disabled {
 }
 @media (max-width: 600px) {
   .shop-header-top .brand {
-    gap: 0.3rem;
+    gap: 0.4rem;
   }
-  .shop-header-top .brand-emblem {
-    display: none;
+  .shop-header-top .brand-logo {
+    --brand-logo-size: 36px;
   }
   .shop-header-top .brand-wordmark {
     font-size: 1.1rem;
   }
   .shop-header-top .brand-wordmark small {
-    display: none;
+    margin-block-start: 0.14rem;
+    font-size: 0.49rem;
   }
   .shop-header-actions {
     gap: 0.27rem;
@@ -2038,12 +2048,6 @@ button:disabled {
   }
 }
 @media (max-width: 350px) {
-  .shop-header-top .brand-emblem {
-    display: grid;
-    width: 36px;
-    height: 36px;
-    flex-basis: 36px;
-  }
   .shop-header-top .brand-wordmark {
     display: none;
   }

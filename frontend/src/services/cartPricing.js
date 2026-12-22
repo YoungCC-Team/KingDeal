@@ -1,9 +1,14 @@
-﻿export function wholesaleStatus(rules, products, items) {
+import { isAvailableProduct } from './productPricing'
+
+export function wholesaleStatus(rules, products, items, categories) {
   const eligible = new Set(
     products
       .filter(
-        ({ status, unit }) =>
-          status === 'active' && unit === rules.eligibleUnit,
+        (product) =>
+          product.unit === rules.eligibleUnit &&
+          (categories
+            ? isAvailableProduct(product, categories)
+            : product.status === 'active'),
       )
       .map(({ id }) => id),
   )
@@ -31,10 +36,14 @@ export function summarizeCart(cart) {
       subtotal: total.subtotal + item.price * item.quantity,
       wholesaleSaving:
         total.wholesaleSaving +
-        Math.max(0, item.retailPrice - item.basePrice) * item.quantity,
+        (item.error
+          ? 0
+          : Math.max(0, item.retailPrice - item.basePrice) * item.quantity),
       negotiationSaving:
         total.negotiationSaving +
-        Math.max(0, item.basePrice - item.price) * item.quantity,
+        (item.error
+          ? 0
+          : Math.max(0, item.basePrice - item.price) * item.quantity),
     }),
     { quantity: 0, subtotal: 0, wholesaleSaving: 0, negotiationSaving: 0 },
   )

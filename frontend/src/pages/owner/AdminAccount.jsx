@@ -1,7 +1,15 @@
-﻿import { useState } from 'react'
+import { AdminTabs } from './AdminTabs'
+import { AdminToolbar } from './AdminControls'
+import { useState } from 'react'
 import { Settings2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge, Button, Input, Select } from '../../components/ui/controls'
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Select,
+} from '../../components/ui/controls'
 import { Dialog } from '../../components/ui/Dialog'
 import { ROLES } from '../../constants/commerce'
 import { AdminPasswordForm } from '../../features/auth/AdminPasswordForm'
@@ -13,7 +21,6 @@ import { AdminDataPage, AdminTable } from './AdminDataPage'
 const roleLabels = { [ROLES.ADMIN]: 'Admin', [ROLES.CUSTOMER]: 'Pelanggan' }
 
 const accountColumns = [
-  { key: 'name', label: 'Nama' },
   { key: 'username', label: 'Nama pengguna' },
   { key: 'email', label: 'Email' },
   {
@@ -37,7 +44,7 @@ function AccountIdentity({ account }) {
   return (
     <div className="admin-detail-banner">
       <div>
-        <strong>{account.name}</strong>
+        <strong>{account.username}</strong>
         <p className="admin-form-note">{account.email}</p>
       </div>
     </div>
@@ -121,38 +128,43 @@ function CustomerAccountEditor({ account, onClose }) {
   }
 
   return (
-    <Dialog title="Kelola akun pelanggan" onClose={onClose}>
+    <Dialog
+      title="Kelola akun pelanggan"
+      onClose={onClose}
+      className="admin-dialog-small"
+    >
       <form className="admin-editor-form" onSubmit={submit}>
         <AccountIdentity account={account} />
-        <Input
-          id="manage-account-username"
-          label="Nama pengguna"
-          name="username"
-          defaultValue={account.username}
-          autoComplete="off"
-          autoCapitalize="none"
-          minLength="4"
-          maxLength="29"
-          required
-        />
-        <Select
-          id="manage-account-status"
-          label="Status akun"
-          name="status"
-          defaultValue={account.disabledAt ? 'disabled' : 'active'}
-          aria-describedby="manage-account-status-hint"
-        >
-          <option value="active">Aktif</option>
-          <option value="disabled">Nonaktif</option>
-        </Select>
+        <div className="admin-form-grid">
+          <Input
+            id="manage-account-username"
+            label="Nama pengguna"
+            name="username"
+            defaultValue={account.username}
+            autoComplete="off"
+            autoCapitalize="none"
+            minLength="4"
+            maxLength="29"
+            required
+          />
+          <Select
+            id="manage-account-status"
+            label="Status akun"
+            name="status"
+            defaultValue={account.disabledAt ? 'disabled' : 'active'}
+            aria-describedby="manage-account-status-hint"
+          >
+            <option value="active">Aktif</option>
+            <option value="disabled">Nonaktif</option>
+          </Select>
+        </div>
         <p id="manage-account-status-hint" className="admin-form-note">
           Akun nonaktif harus diaktifkan kembali sebelum bisa masuk.
         </p>
         <fieldset className="admin-form-section">
           <legend>Atur ulang kata sandi</legend>
           <p className="admin-form-note">
-            Bagian ini opsional. Isi kedua kolom untuk menetapkan kata sandi
-            baru minimal 8 karakter dan mengakhiri sesi lama.
+            Isi kedua kolom untuk mengganti kata sandi dan mengakhiri sesi lama.
           </p>
           <Input
             id="manage-account-password"
@@ -198,23 +210,18 @@ function UserAccounts() {
   const [selectedRole, setSelectedRole] = useState('')
   const [editingId, setEditingId] = useState(null)
   const query = search.trim().toLowerCase()
-  const accounts = users.map(
-    ({ id, name, username, email, role, disabledAt }) => ({
-      id,
-      name,
-      username,
-      email,
-      role,
-      disabledAt,
-    }),
-  )
+  const accounts = users.map(({ id, username, email, role, disabledAt }) => ({
+    id,
+    username,
+    email,
+    role,
+    disabledAt,
+  }))
   const rows = accounts
     .filter(
-      ({ name, username, email, role }) =>
+      ({ username, email, role }) =>
         (!selectedRole || role === selectedRole) &&
-        [name, username, email].some((value) =>
-          value.toLowerCase().includes(query),
-        ),
+        [username, email].some((value) => value.toLowerCase().includes(query)),
     )
     .sort((first, second) => first.role.localeCompare(second.role))
   const editor = accounts.find(({ id }) => id === editingId)
@@ -222,12 +229,12 @@ function UserAccounts() {
   const actions = {
     key: 'actions',
     label: 'Tindakan',
-    render: ({ id, name, role }) =>
+    render: ({ id, username, role }) =>
       role === ROLES.CUSTOMER || id === admin?.id ? (
         <Button
           variant="secondary"
           onClick={() => setEditingId(id)}
-          aria-label={'Kelola akun ' + name}
+          aria-label={'Kelola akun ' + username}
         >
           <Settings2 size={16} aria-hidden="true" /> Kelola
         </Button>
@@ -246,15 +253,23 @@ function UserAccounts() {
         resultLabel="akun"
         paginationKey={JSON.stringify([query, selectedRole])}
       >
-        <div className="admin-data-filters">
-          <Input
-            id="admin-account-search"
-            className="admin-search"
-            type="search"
-            label="Cari nama, nama pengguna, atau email"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+        <AdminToolbar
+          count={Number(Boolean(selectedRole))}
+          onReset={() => {
+            setSearch('')
+            setSelectedRole('')
+          }}
+          search={
+            <Input
+              id="admin-account-search"
+              className="admin-search"
+              type="search"
+              label="Cari nama pengguna atau email"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          }
+        >
           <Select
             id="admin-account-role"
             label="Peran akun"
@@ -268,7 +283,7 @@ function UserAccounts() {
               </option>
             ))}
           </Select>
-        </div>
+        </AdminToolbar>
       </AdminTable>
       {editor?.role === ROLES.CUSTOMER && (
         <CustomerAccountEditor account={editor} onClose={closeEditor} />
@@ -280,13 +295,50 @@ function UserAccounts() {
   )
 }
 
+const tabs = [
+  ['users', 'Akun Pengguna'],
+  ['profile', 'Profil Saya'],
+  ['security', 'Keamanan'],
+]
+
 export function AdminAccount() {
+  const admin = usePortalUser(ROLES.ADMIN)
+  const [tab, setTab] = useState('users')
+
   return (
-    <AdminDataPage
-      title="Pengaturan akun"
-      description="Lihat akun yang terdaftar dan kelola profil serta keamanan akunmu."
-    >
-      <UserAccounts />
+    <AdminDataPage title="Pengaturan akun">
+      <AdminTabs
+        id="admin-account"
+        label="Pengaturan akun"
+        active={tab}
+        tabs={tabs}
+        onChange={setTab}
+      />
+      <div
+        id={'admin-account-panel-' + tab}
+        role="tabpanel"
+        aria-labelledby={'admin-account-tab-' + tab}
+      >
+        {tab === 'users' && <UserAccounts />}
+        {tab === 'profile' && (
+          <Card className="admin-panel admin-settings-panel">
+            <div className="admin-panel-heading">
+              <h2>Profil saya</h2>
+              <Badge tone="gold">Pemilik toko</Badge>
+            </div>
+            <p className="admin-form-note">{admin.email}</p>
+            <ProfileForm user={admin} embedded />
+          </Card>
+        )}
+        {tab === 'security' && (
+          <Card className="admin-panel admin-settings-panel">
+            <div className="admin-panel-heading">
+              <h2>Ubah kata sandi</h2>
+            </div>
+            <AdminPasswordForm />
+          </Card>
+        )}
+      </div>
     </AdminDataPage>
   )
 }

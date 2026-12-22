@@ -92,14 +92,14 @@ function migrateCatalog(stored, seed) {
       dataSource: 'DEMO',
     }
   })
-  const seedCategoryIds = new Set(seed.categories.map(({ id }) => id))
-  const categories = stored.categories.filter(
-    ({ id }) =>
-      !seedCategoryIds.has(id) && !Object.hasOwn(legacyCategoryIds, id),
-  )
+  const categories = new Map(seed.categories.map((entry) => [entry.id, entry]))
+  for (const entry of stored.categories) {
+    if (!Object.hasOwn(legacyCategoryIds, entry.id))
+      categories.set(entry.id, entry)
+  }
   return {
     products: [...products, ...addedProducts],
-    categories: [...seed.categories, ...categories],
+    categories: [...categories.values()],
     negotiationSettings: [...stored.negotiationSettings, ...addedRules],
     inventoryMovements: [
       ...stored.inventoryMovements,
@@ -108,13 +108,99 @@ function migrateCatalog(stored, seed) {
   }
 }
 
-export function migrateDemoData(stored, version) {
-  if (version === 5 || version === 6) {
-    const restored = demoDataSchema.safeParse(stored)
-    if (restored.success) return resolveLegacyNegotiations(restored.data)
+function defectOccurrence({ productId, reason, createdAt }, quantity) {
+  return JSON.stringify([productId, reason, createdAt, quantity])
+}
+
+function restoreAdminHistory(data, seed) {
+  const linkedDefects = new Set(
+    data.inventoryMovements
+      .map(({ defectiveProductId }) => defectiveProductId)
+      .filter(Boolean),
+  )
+  const defectsByOccurrence = Map.groupBy(
+    data.defectiveProducts.filter(({ id }) => !linkedDefects.has(id)),
+    (defect) => defectOccurrence(defect, defect.quantity),
+  )
+  const movementsByOccurrence = Map.groupBy(
+    data.inventoryMovements.filter(
+      ({ type, defectiveProductId }) =>
+        type === 'defective' && !defectiveProductId,
+    ),
+    (movement) => defectOccurrence(movement, -movement.quantityChange),
+  )
+  const links = new Map()
+  for (const [occurrence, [defect, other]] of defectsByOccurrence) {
+    const matches = movementsByOccurrence.get(occurrence)
+    if (!other && matches?.length === 1) links.set(matches[0].id, defect.id)
   }
-  const seed = createDemoData()
-  if (version < 1 || version > 4) return seed
+  const inventoryMovements = data.inventoryMovements.map((movement) =>
+    links.has(movement.id)
+      ? { ...movement, defectiveProductId: links.get(movement.id) }
+      : movement,
+  )
+  const saleMovements = Map.groupBy(
+    inventoryMovements.filter(
+      ({ type, orderId }) => type === 'sale' && orderId,
+    ),
+    ({ orderId }) => orderId,
+  )
+  const transactions = Map.groupBy(data.transactions, ({ orderId }) => orderId)
+  const seededDefects = new Map(
+    seed.defectiveProducts.map((defect) => [defect.id, defect]),
+  )
+  const movementsById = new Map(
+    inventoryMovements.map((movement) => [movement.id, movement]),
+  )
+
+  return {
+    ...data,
+    inventoryMovements,
+    defectiveProducts: data.defectiveProducts.map((defect) => {
+      const original = seededDefects.get(defect.id)
+      const movement = movementsById.get('stock-' + defect.id)
+      if (
+        defect.unitCost !== undefined ||
+        movement?.defectiveProductId !== defect.id ||
+        original?.productId !== defect.productId ||
+        original.quantity !== defect.quantity ||
+        original.reason !== defect.reason
+      )
+        return defect
+      return { ...defect, unitCost: original.unitCost }
+    }),
+    orders: data.orders.map((order) => {
+      const [sale, ...otherSales] = saleMovements.get(order.id) ?? []
+      const payments = transactions.get(order.id)
+      const payment = payments?.length === 1 ? payments[0] : null
+      return {
+        ...order,
+        ...(!order.confirmedAt &&
+        sale &&
+        otherSales.every(({ createdAt }) => createdAt === sale.createdAt)
+          ? { confirmedAt: sale.createdAt }
+          : {}),
+        ...(!order.paidAt &&
+        payment &&
+        ((order.paymentStatus === 'paid' && payment.status === 'confirmed') ||
+          (order.paymentStatus === 'refunded' && payment.status === 'refunded'))
+          ? { paidAt: payment.createdAt }
+          : {}),
+      }
+    }),
+  }
+}
+
+export function migrateDemoData(stored, version) {
+  if ([8, 9, 10, 11, 12, 13, 14].includes(version))
+    return demoDataSchema.safeParse(stored).data ?? null
+  if ([5, 6, 7].includes(version)) {
+    const restored = demoDataSchema.safeParse(stored)
+    if (!restored.success) return null
+    const data = restoreAdminHistory(restored.data, createDemoData())
+    return version === 7 ? data : resolveLegacyNegotiations(data)
+  }
+  if (!Number.isInteger(version) || version < 1 || version > 4) return null
   const requiredLists = [
     'users',
     'products',
@@ -130,9 +216,10 @@ export function migrateDemoData(stored, version) {
         stored[key].every((entry) => entry && typeof entry === 'object'),
     )
   )
-    return seed
+    return null
 
   // Backfill reference data while leaving saved transaction and stock histories intact.
+  const seed = createDemoData()
   const migrated = demoDataSchema.safeParse({
     ...stored,
     ...migrateCatalog(stored, seed),
@@ -142,5 +229,7 @@ export function migrateDemoData(stored, version) {
       event.actor === 'owner' ? { ...event, actor: 'admin' } : event,
     ),
   })
-  return migrated.success ? resolveLegacyNegotiations(migrated.data) : seed
+  return migrated.success
+    ? resolveLegacyNegotiations(restoreAdminHistory(migrated.data, seed))
+    : null
 }

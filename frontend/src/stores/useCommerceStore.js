@@ -12,9 +12,14 @@ import { processOrder } from '../services/adminOrders'
 import {
   adjustInventory,
   advanceDefect,
+  changeCatalogProductStatus,
+  deleteCatalogCategory,
+  deleteCatalogProduct,
+  saveCatalogBargainingRules,
   saveCatalogCategory,
   saveCatalogProduct,
 } from '../services/adminInventory'
+import { saveBargainingPolicy } from '../services/adminBargaining'
 import {
   authenticateDemoUser,
   createDemoCustomer,
@@ -37,31 +42,54 @@ import {
   STORAGE_VERSION,
 } from '../services/demoStorage'
 import {
+  cancelDefectReport,
+  correctDefectReport,
+  createDefectReport,
+} from '../services/defectReports'
+import {
   portalSession,
   resolvePortalUser,
   setPortalSession,
 } from './portalSessions'
 
+let unreadableData = null
+let observedData = null
 const storage = {
   getItem(key) {
+    const raw = demoStorage.getItem(key)
+    observedData = raw
+    unreadableData = null
+    if (raw === null) return null
     try {
-      return JSON.parse(demoStorage.getItem(key))
+      const saved = JSON.parse(raw)
+      const version = saved?.version
+      const state =
+        version === STORAGE_VERSION || version === undefined
+          ? demoDataSchema.safeParse(saved?.state).data
+          : migrateDemoData(saved?.state, version)
+      if (state) {
+        const restored = { state, version: STORAGE_VERSION }
+        if (version !== STORAGE_VERSION) storage.setItem(key, restored)
+        return restored
+      }
     } catch {
-      demoStorage.removeItem(key)
-      return null
+      // Keep the original payload if parsing or migration fails.
     }
+    unreadableData = raw
+    return null
   },
-  setItem: (key, value) => demoStorage.setItem(key, JSON.stringify(value)),
+  setItem(key, value) {
+    const previous = demoStorage.getItem(key)
+    if (unreadableData !== null && previous === unreadableData) {
+      window.dispatchEvent(new Event('kingdeal:storage-error'))
+      return false
+    }
+    const encoded = JSON.stringify(value)
+    if (previous !== encoded && !demoStorage.setItem(key, encoded)) return false
+    observedData = encoded
+    return true
+  },
   removeItem: demoStorage.removeItem,
-}
-
-function initialDemoData() {
-  const saved = storage.getItem(STORAGE_KEY)
-  if (saved?.version === STORAGE_VERSION) {
-    const restored = demoDataSchema.safeParse(saved.state)
-    if (restored.success) return restored.data
-  }
-  return createDemoData()
 }
 
 function currentUser(data, role) {
@@ -71,7 +99,7 @@ function currentUser(data, role) {
 export const useCommerceStore = create(
   persist(
     (set, get) => {
-      function roleAction(role, run) {
+      function roleAction(role, run, persistError) {
         const state = get()
         const user = currentUser(state, role)
         if (!user)
@@ -81,15 +109,56 @@ export const useCommerceStore = create(
                 ? 'Tindakan ini hanya untuk admin.'
                 : 'Masuk dengan akun pelanggan terlebih dahulu.',
           }
+        if (persistError && demoStorage.getItem(STORAGE_KEY) !== observedData) {
+          void useCommerceStore.persist.rehydrate()
+          return {
+            error:
+              'Data berubah di tab lain. Periksa data terbaru dan coba lagi.',
+          }
+        }
         const { patch, ...result } = run(state, user)
+        if (
+          patch &&
+          persistError &&
+          !storage.setItem(STORAGE_KEY, {
+            state: demoDataSchema.parse({ ...state, ...patch }),
+            version: STORAGE_VERSION,
+          })
+        ) {
+          return { error: persistError }
+        }
         if (patch) set(patch)
         return result
       }
       const customerAction = (run) => roleAction(ROLES.CUSTOMER, run)
+      const customerOfferAction = (run, persistError) =>
+        roleAction(
+          ROLES.CUSTOMER,
+          (data, user) => {
+            const expired = expireOffers(data, user.id).patch
+            const result = run(expired ? { ...data, ...expired } : data, user)
+            return expired
+              ? { ...result, patch: { ...expired, ...result.patch } }
+              : result
+          },
+          persistError,
+        )
       const adminAction = (run) => roleAction(ROLES.ADMIN, run)
+      const productAction = (run) =>
+        roleAction(
+          ROLES.ADMIN,
+          run,
+          'Produk belum disimpan. Periksa ruang penyimpanan browser atau gunakan foto yang lebih kecil.',
+        )
+      const stockAction = (run) =>
+        roleAction(
+          ROLES.ADMIN,
+          run,
+          'Perubahan belum disimpan. Periksa ruang penyimpanan browser dan coba lagi.',
+        )
 
       return {
-        ...initialDemoData(),
+        ...createDemoData(),
         markNotificationsRead: (role, id) =>
           roleAction(role, (data, user) => {
             const readAt = new Date().toISOString()
@@ -107,20 +176,20 @@ export const useCommerceStore = create(
           }),
         saveAccountProfile: (role, input) =>
           roleAction(role, (data, user) => {
-            const name = typeof input.name === 'string' ? input.name.trim() : ''
-            const address =
-              typeof input.shippingAddress === 'string'
-                ? input.shippingAddress.trim()
-                : ''
-            if (name.length < 2 || name.length > 80 || address.length > 200)
-              return { error: 'Periksa nama dan alamat yang dimasukkan.' }
-            const updated = { ...user, name }
-            if (role === ROLES.CUSTOMER)
-              updated.shippingAddress = address || undefined
-            if (role === ROLES.ADMIN && input.username !== undefined) {
+            const updated = { ...user }
+            if (input.username !== undefined) {
               const result = prepareUsername(data.users, user, input.username)
               if (result.error) return result
-              updated.username = result.username
+              Object.assign(updated, result)
+            }
+            if (
+              role === ROLES.CUSTOMER &&
+              input.shippingAddress !== undefined
+            ) {
+              const address = input.shippingAddress
+              if (typeof address !== 'string' || address.trim().length > 200)
+                return { error: 'Periksa alamat yang dimasukkan.' }
+              updated.shippingAddress = address.trim() || undefined
             }
             if (role === ROLES.ADMIN && input.profilePhoto !== undefined) {
               const photo = profilePhotoSchema
@@ -204,7 +273,7 @@ export const useCommerceStore = create(
               : (latest.disabledAt ?? new Date().toISOString())
             const updated = {
               ...latest,
-              username: confirmed.username,
+              ...confirmed,
               disabledAt,
             }
             if (reset.passwordHash) {
@@ -252,7 +321,9 @@ export const useCommerceStore = create(
           return result
         },
         addToCart: (input) =>
-          customerAction((data, user) => prepareCartItem(data, user.id, input)),
+          customerOfferAction((data, user) =>
+            prepareCartItem(data, user.id, input),
+          ),
         changeCartQuantity: (id, quantity) =>
           customerAction((data, user) =>
             changeCartQuantity(data, user.id, id, quantity),
@@ -266,29 +337,68 @@ export const useCommerceStore = create(
             },
           })),
         submitOffer: (input) =>
-          customerAction((data, user) => prepareOffer(data, user.id, input)),
+          customerOfferAction((data, user) =>
+            prepareOffer(data, user.id, input),
+          ),
         answerOffer: (id, action) =>
-          customerAction((data, user) =>
+          customerOfferAction((data, user) =>
             respondToOffer(data, user.id, id, action),
           ),
         expireMyOffers: () =>
           customerAction((data, user) => expireOffers(data, user.id)),
 
         checkout: (input) =>
-          customerAction((data, user) => prepareCheckout(data, user, input)),
-        processOrder: (id, action) =>
-          adminAction((data, admin) =>
-            processOrder(data, admin.id, id, action),
+          customerOfferAction(
+            (data, user) => prepareCheckout(data, user, input),
+            'Pesanan belum tersimpan. Periksa penyimpanan browser.',
           ),
-        saveProduct: (id, input) =>
-          adminAction((data, admin) =>
-            saveCatalogProduct(data, admin.id, id, input),
+        processOrder: (id, action, details) =>
+          stockAction((data, admin) =>
+            processOrder(data, admin.id, id, action, details),
           ),
-        saveCategory: (id, input) =>
-          adminAction((data) => saveCatalogCategory(data, id, input)),
+        saveProduct: (id, input, confirmed) =>
+          productAction((data, admin) =>
+            saveCatalogProduct(data, admin.id, id, input, confirmed),
+          ),
+        setProductStatus: (id, status, confirmed) =>
+          productAction((data) =>
+            changeCatalogProductStatus(data, id, status, confirmed),
+          ),
+        deleteProduct: (id) =>
+          productAction((data) => deleteCatalogProduct(data, id)),
+        saveCategory: (id, input, confirmedProductCount) =>
+          adminAction((data) =>
+            saveCatalogCategory(data, id, input, confirmedProductCount),
+          ),
+        deleteCategory: (id) =>
+          adminAction((data) => deleteCatalogCategory(data, id)),
         adjustStock: (input) =>
-          adminAction((data, admin) => adjustInventory(data, admin.id, input)),
+          stockAction((data, admin) => adjustInventory(data, admin.id, input)),
+        createDefectReport: (input) =>
+          stockAction((data, admin) =>
+            createDefectReport(data, admin.id, input),
+          ),
+        correctDefectReport: (id, input) =>
+          stockAction((data, admin) =>
+            correctDefectReport(data, admin.id, id, input),
+          ),
+        cancelDefectReport: (id, input) =>
+          stockAction((data, admin) =>
+            cancelDefectReport(data, admin.id, id, input),
+          ),
         advanceDefect: (id) => adminAction((data) => advanceDefect(data, id)),
+        saveBargainingPolicy: (input) =>
+          roleAction(
+            ROLES.ADMIN,
+            (data) => saveBargainingPolicy(data, input),
+            'Pengaturan belum disimpan. Periksa penyimpanan browser.',
+          ),
+        saveBargainingRules: (id, input) =>
+          roleAction(
+            ROLES.ADMIN,
+            (data) => saveCatalogBargainingRules(data, id, input),
+            'Aturan belum disimpan. Periksa penyimpanan browser.',
+          ),
         saveWholesaleMinimum: (minimumQuantity) =>
           adminAction((data) => {
             const rules = wholesaleRulesSchema.safeParse({
@@ -312,11 +422,6 @@ export const useCommerceStore = create(
       version: STORAGE_VERSION,
       storage,
       partialize: (state) => demoDataSchema.parse(state),
-      merge(stored, current) {
-        const restored = demoDataSchema.safeParse(stored)
-        return restored.success ? { ...current, ...restored.data } : current
-      },
-      migrate: migrateDemoData,
       onRehydrateStorage: () => (state) => {
         if (state && demoStorage.getItem(STORAGE_KEY) === null) {
           storage.setItem(STORAGE_KEY, {

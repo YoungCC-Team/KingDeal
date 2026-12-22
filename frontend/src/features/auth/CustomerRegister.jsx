@@ -1,25 +1,21 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button, Input } from '../../components/ui/controls'
 import { registrationSchema } from '../../services/authService'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-import { BackToCatalog } from './BackToCatalog'
 
 const fields = [
-  ['name', 'Nama lengkap', 'text', 'off'],
-  ['username', 'Username', 'text', 'off'],
+  ['username', 'Nama pengguna', 'text', 'off'],
   ['email', 'Email', 'email', 'off'],
   ['phone', 'Nomor WhatsApp', 'tel', 'off'],
   ['password', 'Kata sandi', 'password', 'new-password'],
   ['confirmation', 'Konfirmasi kata sandi', 'password', 'new-password'],
 ]
 
-export function CustomerRegister({ customer = false }) {
+export function CustomerRegister() {
   const navigate = useNavigate()
-  const { state } = useLocation()
-  const loginPath = customer ? '/customer/login' : '/login'
   const registerCustomer = useCommerceStore((state) => state.registerCustomer)
   const {
     register,
@@ -29,7 +25,6 @@ export function CustomerRegister({ customer = false }) {
   } = useForm({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
-      name: '',
       username: '',
       email: '',
       phone: '',
@@ -50,21 +45,10 @@ export function CustomerRegister({ customer = false }) {
         )
         return
       }
-      if (
-        customer &&
-        (await useCommerceStore.getState().signInPortal({
-          identifier: result.user.username,
-          password: payload.password,
-          remember: false,
-        }))
-      ) {
-        toast.success('Akun pelanggan berhasil dibuat.')
-        return
-      }
       toast.success('Akun pelanggan berhasil dibuat. Silakan masuk.')
-      navigate(loginPath, {
+      navigate('/login', {
         replace: true,
-        state: { ...state, identifier: result.user.username },
+        state: { identifier: result.user.username },
       })
     } catch {
       setError('root', {
@@ -75,7 +59,6 @@ export function CustomerRegister({ customer = false }) {
 
   return (
     <section className="auth-form" aria-labelledby="register-title">
-      {customer && <BackToCatalog />}
       <h1 id="register-title">Daftar akun pelanggan</h1>
       <p>Isi data fiktif dan buat kata sandi khusus untuk demo ini.</p>
       <form
@@ -91,6 +74,8 @@ export function CustomerRegister({ customer = false }) {
               label={label}
               type={type}
               autoComplete={autoComplete}
+              autoCapitalize={name === 'username' ? 'none' : undefined}
+              spellCheck={name === 'username' ? false : undefined}
               error={errors[name]?.message}
               {...register(name)}
             />
@@ -122,20 +107,12 @@ export function CustomerRegister({ customer = false }) {
             {errors.root.message}
           </p>
         )}
-        <Button
-          type="submit"
-          variant="gold"
-          disabled={isSubmitting}
-          aria-busy={isSubmitting}
-        >
+        <Button type="submit" variant="gold" disabled={isSubmitting}>
           Daftar
         </Button>
       </form>
       <p className="auth-switch">
-        Sudah punya akun?{' '}
-        <Link to={loginPath} state={state}>
-          Masuk
-        </Link>
+        Sudah punya akun? <Link to="/login">Masuk</Link>
       </p>
     </section>
   )

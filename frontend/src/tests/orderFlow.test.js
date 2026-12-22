@@ -1,4 +1,4 @@
-﻿import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { calculateDashboardMetrics } from '../features/analytics/dashboardMetrics'
 import { useCommerceStore } from '../stores/useCommerceStore'
 
@@ -27,7 +27,6 @@ it('completes the 100-to-95 stock and Rp27,500 profit scenario without duplicate
     }).error,
   ).toBeUndefined()
   const { user } = await data().registerCustomer({
-    name: 'Rani Uji',
     username: 'rani-uji',
     email: 'rani-uji@example.test',
     phone: '081234560003',
@@ -56,6 +55,7 @@ it('completes the 100-to-95 stock and Rp27,500 profit scenario without duplicate
   expect(pending.orderId).toBeTruthy()
   expect(data().orders.at(-1)).toMatchObject({
     id: pending.orderId,
+    customerName: 'rani-uji',
     invoiceNumber: expect.stringMatching(/^INV-/),
     status: 'pending',
     items: [{ quantity: 5, unitPrice: 10500, unitCost: 5000 }],
@@ -126,8 +126,14 @@ it('checks stock again and returns stock and paid revenue only once after a vali
   expect(data().processOrder(orderId, 'confirmed').error).toBeUndefined()
   expect(product().stock).toBe(2)
   expect(data().processOrder(orderId, 'pay').error).toBeUndefined()
-  expect(data().processOrder(orderId, 'cancel').error).toBeUndefined()
-  expect(data().processOrder(orderId, 'cancel').error).toBeTruthy()
+  expect(
+    data().processOrder(orderId, 'cancel', { reason: 'Permintaan pelanggan' })
+      .error,
+  ).toBeUndefined()
+  expect(
+    data().processOrder(orderId, 'cancel', { reason: 'Permintaan pelanggan' })
+      .error,
+  ).toBeTruthy()
   expect(product().stock).toBe(6)
   expect(
     data()

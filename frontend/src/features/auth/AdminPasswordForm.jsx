@@ -60,10 +60,8 @@ export function AdminPasswordForm() {
   }
 
   return (
-    <form className="admin-editor-form" onSubmit={submit}>
-      <p className="admin-form-note">
-        Gunakan minimal 8 karakter untuk kata sandi baru.
-      </p>
+    <form className="admin-editor-form admin-password-form" onSubmit={submit}>
+      <p className="admin-form-note">Minimal 8 karakter.</p>
       <PasswordInput
         id="account-current-password"
         label="Kata sandi saat ini"

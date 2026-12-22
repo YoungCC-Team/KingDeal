@@ -38,6 +38,7 @@ export function ProductCard({
   const wholesaleMinimum = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
   )
+  const bargainingEnabled = useCommerceStore((state) => state.bargainingEnabled)
   const params = new URLSearchParams({
     mode,
     ...(fromHome ? { from: 'home' } : {}),
@@ -63,8 +64,9 @@ export function ProductCard({
         <div className="product-meta">
           <strong>{formatRupiah(catalogPrice(product, mode))}</strong>
           {product.stock === 0 ? (
-            <Badge>Habis</Badge>
+            <Badge tone="red">Habis</Badge>
           ) : (
+            bargainingEnabled &&
             product.negotiationEnabled && (
               <Badge tone="gold">Bisa ditawar</Badge>
             )

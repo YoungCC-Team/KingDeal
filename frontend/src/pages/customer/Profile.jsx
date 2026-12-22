@@ -1,19 +1,19 @@
-﻿import { Badge, Button, Card } from '../../components/ui/controls'
+import { Badge, Button, Card } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { ProfileForm } from '../../features/auth/ProfileForm'
-import { useCustomerSignOut } from '../../features/auth/useCustomerSignOut'
 import { usePortalUser } from '../../features/auth/usePortalUser'
+import { useCommerceStore } from '../../stores/useCommerceStore'
 
 export function Profile() {
   const user = usePortalUser(ROLES.CUSTOMER)
-  const signOut = useCustomerSignOut()
+  const signOut = useCommerceStore((state) => state.signOut)
 
   return (
     <div className="container inner-page">
       <h1>Akun pelanggan</h1>
       <Card className="profile-card">
         <Badge tone="gold">Akun demo</Badge>
-        <h2>{user.name}</h2>
+        <h2>{user.username}</h2>
         <dl className="profile-details">
           <div>
             <dt>Email</dt>
@@ -39,7 +39,7 @@ export function Profile() {
           <Button to="/customer/negotiations" variant="secondary">
             Riwayat negosiasi
           </Button>
-          <Button onClick={signOut}>Keluar</Button>
+          <Button onClick={() => signOut()}>Keluar</Button>
         </div>
       </Card>
       <ProfileForm user={user} />

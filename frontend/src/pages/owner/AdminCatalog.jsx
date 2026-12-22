@@ -1,89 +1,44 @@
-import { Archive, Boxes, Eye, Pencil, Plus, Tags } from 'lucide-react'
+import { Eye, Pencil, Plus, Power, Tags, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import {
-  Badge,
-  Button,
-  Card,
-  Input,
-  Select,
-} from '../../components/ui/controls'
-import { Dialog } from '../../components/ui/Dialog'
+import { Badge, Button, Input, Select } from '../../components/ui/controls'
+import { ConfirmationDialog, Dialog } from '../../components/ui/Dialog'
+import { CATEGORY_STATUS_LABELS } from '../../constants/commerce'
 import { categoryIcons } from '../../features/catalog/categoryIcons'
+import {
+  categoryDeletionError,
+  normalizeCategoryName,
+  productDeletionError,
+} from '../../services/adminInventory'
 import { newestFirst } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-import { formatDate, formatRupiah } from '../../utils/format'
+import { formatRupiah } from '../../utils/format'
+import { AdminActionMenu, AdminToolbar } from './AdminControls'
 import { AdminDataPage, AdminTable } from './AdminDataPage'
-import {
-  CategoryEditor,
-  ProductEditor,
-  ProductThumbnail,
-  StockEditor,
-} from './AdminCatalogForms'
-
-function EditButton({ row, onEdit, iconOnly = false }) {
-  return (
-    <Button
-      variant="secondary"
-      aria-label={'Edit ' + row.name}
-      className={iconOnly ? 'admin-category-edit' : undefined}
-      title={iconOnly ? 'Edit kategori' : undefined}
-      onClick={() => onEdit(row)}
-    >
-      <Pencil size={15} aria-hidden="true" />
-      {!iconOnly && 'Edit'}
-    </Button>
-  )
-}
-
-function editColumn(onEdit) {
-  return {
-    key: 'edit',
-    label: 'Tindakan',
-    render: (row) => <EditButton row={row} onEdit={onEdit} />,
-  }
-}
+import { AdminProductDetails } from './AdminProductDetails'
+import { ProductEditor } from './AdminProductEditor'
+import { CategoryEditor, ProductIdentity } from './AdminCatalogForms'
 
 const nameColumn = { key: 'name', label: 'Produk' }
 const skuColumn = { key: 'sku', label: 'SKU' }
-const dateColumn = {
-  key: 'createdAt',
-  label: 'Tanggal',
-  render: ({ createdAt }) => formatDate(createdAt),
-}
-const movements = {
-  in: 'Masuk',
-  out: 'Keluar',
-  adjustment: 'Penyesuaian',
-  defective: 'Barang cacat',
-  sale: 'Penjualan',
-  return: 'Pengembalian',
-}
-
 const productColumns = [
   {
     key: 'name',
     label: 'Produk',
     render: (product) => (
-      <div className="admin-identity">
-        <ProductThumbnail src={product.image} />
-        <strong>{product.name}</strong>
+      <div className="admin-cell-stack">
+        <ProductIdentity product={product} showSku />
+        {product.negotiationEnabled && <Badge tone="gold">Bisa ditawar</Badge>}
       </div>
     ),
   },
-  skuColumn,
   { key: 'category', label: 'Kategori' },
   {
     key: 'retailPrice',
-    label: 'Eceran',
+    label: 'Harga Jual',
     align: 'end',
     render: (row) => formatRupiah(row.retailPrice),
-  },
-  {
-    key: 'wholesalePrice',
-    label: 'Grosir',
-    align: 'end',
-    render: (row) => formatRupiah(row.wholesalePrice),
   },
   { key: 'stock', label: 'Stok', render: (row) => row.stock + ' ' + row.unit },
   {
@@ -99,145 +54,210 @@ const productColumns = [
 ]
 
 function catalogRows(products, categories) {
-  const categoryNames = new Map(categories.map(({ id, name }) => [id, name]))
-  return products.toSorted(newestFirst).map((product) => ({
-    ...product,
-    category: categoryNames.get(product.categoryId) ?? '—',
-  }))
-}
-
-function ProductDetail({ product, onClose }) {
-  return (
-    <Dialog title="Detail produk" onClose={onClose} className="admin-editor">
-      <div className="admin-detail">
-        <div className="admin-detail-banner">
-          <div className="admin-identity">
-            <ProductThumbnail src={product.image} />
-            <div>
-              <strong>{product.name}</strong>
-              <p>
-                {product.sku} ? {product.category}
-              </p>
-            </div>
-          </div>
-          <Badge tone={product.status === 'active' ? 'green' : 'neutral'}>
-            {product.status === 'active' ? 'Aktif' : 'Nonaktif'}
-          </Badge>
-        </div>
-        {product.description && <p>{product.description}</p>}
-        <div className="admin-two-columns">
-          <section className="admin-detail-block">
-            <h3>Harga</h3>
-            <dl className="admin-totals">
-              <div>
-                <dt>Modal</dt>
-                <dd>{formatRupiah(product.costPrice)}</dd>
-              </div>
-              <div>
-                <dt>Eceran</dt>
-                <dd>{formatRupiah(product.retailPrice)}</dd>
-              </div>
-              <div>
-                <dt>Grosir</dt>
-                <dd>{formatRupiah(product.wholesalePrice)}</dd>
-              </div>
-            </dl>
-          </section>
-          <section className="admin-detail-block">
-            <h3>Persediaan</h3>
-            <dl className="admin-totals">
-              <div>
-                <dt>Stok tersedia</dt>
-                <dd>
-                  {product.stock} {product.unit}
-                </dd>
-              </div>
-              <div>
-                <dt>Batas stok rendah</dt>
-                <dd>
-                  {product.lowStockThreshold} {product.unit}
-                </dd>
-              </div>
-            </dl>
-            {product.variants.length > 0 && (
-              <p className="admin-form-note">
-                Varian ? {product.variants.map(({ name }) => name).join(', ')}
-              </p>
-            )}
-          </section>
-        </div>
-      </div>
-    </Dialog>
-  )
+  const categoryById = new Map(categories.map((entry) => [entry.id, entry]))
+  return products.toSorted(newestFirst).map((product) => {
+    const category = categoryById.get(product.categoryId)
+    return {
+      ...product,
+      category: category?.name ?? '—',
+      categoryIcon: category?.icon,
+    }
+  })
 }
 
 export function AdminProducts() {
   const products = useCommerceStore((state) => state.products)
   const categories = useCommerceStore((state) => state.categories)
+  const setProductStatus = useCommerceStore((state) => state.setProductStatus)
+  const deleteProduct = useCommerceStore((state) => state.deleteProduct)
   const [search, setSearch] = useState('')
-  const [category, setCategory] = useState('')
+  const [status, setStatus] = useState('')
+  const [bargaining, setBargaining] = useState('')
+  const [pageSize, setPageSize] = useState(10)
+  const [params, setParams] = useSearchParams()
+  const category =
+    categories.find(({ id }) => id === params.get('category'))?.id ?? ''
   const [editor, setEditor] = useState(null)
-  const [detailId, setDetailId] = useState(null)
-  const query = search.trim().toLowerCase()
-  const rows = catalogRows(
-    products.filter(
-      (product) =>
-        (!category || product.categoryId === category) &&
-        (product.name + ' ' + product.sku).toLowerCase().includes(query),
-    ),
-    categories,
+  const detailId = params.get('product')
+  const [prompt, setPrompt] = useState(null)
+  const query = search.trim().toLocaleLowerCase('id-ID')
+  const catalog = catalogRows(products, categories)
+  const activeCount = products.filter(
+    ({ status }) => status === 'active',
+  ).length
+  const rows = catalog.filter(
+    (product) =>
+      (!category || product.categoryId === category) &&
+      (!status || product.status === status) &&
+      (!bargaining ||
+        product.negotiationEnabled === (bargaining === 'enabled')) &&
+      (product.name + ' ' + product.sku)
+        .toLocaleLowerCase('id-ID')
+        .includes(query),
   )
-  const detail = rows.find(({ id }) => id === detailId)
+  const detail = catalog.find(({ id }) => id === detailId)
+  const editingProduct = catalog.find(({ id }) => id === editor?.id)
+
+  function setDetailId(id) {
+    const next = new URLSearchParams(params)
+    if (id) next.set('product', id)
+    else next.delete('product')
+    setParams(next, { replace: true })
+  }
+
+  function changeCategory(id) {
+    const next = new URLSearchParams(params)
+    if (id) next.set('category', id)
+    else next.delete('category')
+    setParams(next, { replace: true })
+  }
+
+  function resetFilters() {
+    setSearch('')
+    setStatus('')
+    setBargaining('')
+    changeCategory('')
+  }
+
+  function toggleStatus(product) {
+    const status = product.status === 'active' ? 'inactive' : 'active'
+    const result = setProductStatus(product.id, status)
+    if (result.confirmation) {
+      setPrompt({ type: 'deactivate', product, message: result.confirmation })
+    } else if (result.error) {
+      toast.error(result.error)
+    } else {
+      toast.success('Produk diaktifkan.')
+    }
+  }
+
+  function requestDeletion(product) {
+    const error = productDeletionError(useCommerceStore.getState(), product.id)
+    setPrompt({
+      type: 'delete',
+      product,
+      error,
+      message: 'Hapus produk “' + product.name + '” secara permanen?',
+    })
+  }
+
+  function confirmAction() {
+    const isDelete = prompt.type === 'delete'
+    const { error } = isDelete
+      ? deleteProduct(prompt.product.id)
+      : setProductStatus(prompt.product.id, 'inactive', true)
+    if (error) {
+      setPrompt({ ...prompt, error })
+      return
+    }
+    toast.success(isDelete ? 'Produk dihapus.' : 'Produk dinonaktifkan.')
+    setPrompt(null)
+  }
+
   const actions = {
     key: 'product-actions',
-    label: 'Tindakan',
-    render: (row) => (
-      <div className="admin-row-actions">
-        <Button
-          variant="secondary"
-          aria-label={'Lihat produk ' + row.name}
-          title="Lihat detail"
-          onClick={() => setDetailId(row.id)}
-        >
-          <Eye size={16} aria-hidden="true" />
-        </Button>
-        <EditButton row={row} onEdit={setEditor} />
-      </div>
-    ),
+    label: 'Aksi',
+    render: (row) => {
+      const statusLabel = row.status === 'active' ? 'Nonaktifkan' : 'Aktifkan'
+      return (
+        <AdminActionMenu label={'Aksi untuk ' + row.name}>
+          <Button
+            variant="quiet"
+            aria-label={'Lihat produk ' + row.name}
+            title="Lihat detail"
+            onClick={() => setDetailId(row.id)}
+          >
+            <Eye size={16} aria-hidden="true" /> Detail
+          </Button>
+          <Button
+            variant="quiet"
+            aria-label={'Edit ' + row.name}
+            title="Edit produk"
+            onClick={() => setEditor(row)}
+          >
+            <Pencil size={16} aria-hidden="true" /> Edit
+          </Button>
+          <Button
+            variant="quiet"
+            aria-label={statusLabel + ' ' + row.name}
+            title={statusLabel}
+            onClick={() => toggleStatus(row)}
+          >
+            <Power size={16} aria-hidden="true" /> {statusLabel}
+          </Button>
+          <Button
+            variant="quiet"
+            aria-label={'Hapus ' + row.name}
+            title="Hapus produk"
+            onClick={() => requestDeletion(row)}
+          >
+            <Trash2 size={16} aria-hidden="true" /> Hapus
+          </Button>
+        </AdminActionMenu>
+      )
+    },
   }
+
   return (
-    <AdminDataPage
-      title="Kelola produk"
-      description="Cari produk berdasarkan nama atau SKU, lalu tinjau harga dan ketersediaannya."
-      actions={
-        <Button variant="gold" onClick={() => setEditor({})}>
-          <Plus size={17} aria-hidden="true" /> Tambah produk
-        </Button>
-      }
-    >
+    <>
+      <dl className="admin-metrics" aria-label="Ringkasan produk">
+        <div>
+          <dt>Produk Aktif</dt>
+          <dd>{activeCount}</dd>
+        </div>
+        <div>
+          <dt>Produk Nonaktif</dt>
+          <dd>{products.length - activeCount}</dd>
+        </div>
+        <div>
+          <dt>Produk Bisa Ditawar</dt>
+          <dd>
+            {
+              products.filter(({ negotiationEnabled }) => negotiationEnabled)
+                .length
+            }
+          </dd>
+        </div>
+      </dl>
       <AdminTable
         title="Daftar produk"
         rows={rows}
         columns={[...productColumns, actions]}
         empty="Produk tidak ditemukan."
         resultLabel="produk"
-        paginationKey={JSON.stringify([query, category, products.length])}
+        paginationKey={JSON.stringify([
+          query,
+          category,
+          status,
+          bargaining,
+          pageSize,
+          products.length,
+        ])}
+        pageSize={pageSize}
       >
-        <div className="admin-data-filters">
-          <Input
-            id="admin-product-search"
-            className="admin-search"
-            placeholder="Misalnya KA-0001"
-            type="search"
-            label="Cari nama atau SKU"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
+        <AdminToolbar
+          count={
+            [category, status, bargaining, pageSize !== 10].filter(Boolean)
+              .length
+          }
+          onReset={resetFilters}
+          search={
+            <Input
+              id="admin-product-search"
+              className="admin-search"
+              placeholder="Misalnya KA-0001"
+              type="search"
+              label="Cari nama atau SKU"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          }
+        >
           <Select
             id="admin-product-category"
             label="Kategori"
             value={category}
-            onChange={(event) => setCategory(event.target.value)}
+            onChange={(event) => changeCategory(event.target.value)}
           >
             <option value="">Semua kategori</option>
             {categories.map(({ id, name }) => (
@@ -246,460 +266,355 @@ export function AdminProducts() {
               </option>
             ))}
           </Select>
-        </div>
+          <Select
+            id="admin-product-status"
+            label="Status produk"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">Semua status</option>
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
+          </Select>
+          <Select
+            id="admin-product-negotiation"
+            label="Negosiasi"
+            value={bargaining}
+            onChange={(event) => setBargaining(event.target.value)}
+          >
+            <option value="">Semua negosiasi</option>
+            <option value="enabled">Bisa Ditawar</option>
+            <option value="disabled">Harga Tetap</option>
+          </Select>
+          <Select
+            id="admin-product-page-size"
+            label="Data per halaman"
+            value={pageSize}
+            onChange={(event) => setPageSize(Number(event.target.value))}
+          >
+            {[10, 25, 50].map((size) => (
+              <option key={size} value={size}>
+                {size}
+              </option>
+            ))}
+          </Select>
+        </AdminToolbar>
       </AdminTable>
       {detail && (
-        <ProductDetail product={detail} onClose={() => setDetailId(null)} />
-      )}
-      {editor && (
-        <ProductEditor
-          product={products.find(({ id }) => id === editor.id)}
-          onClose={() => setEditor(null)}
+        <AdminProductDetails
+          product={detail}
+          onClose={() => setDetailId(null)}
+          onEdit={() => {
+            setDetailId(null)
+            setEditor(detail)
+          }}
         />
       )}
-    </AdminDataPage>
+      {(editingProduct || params.get('action') === 'create') && (
+        <ProductEditor
+          product={editingProduct}
+          onClose={() => {
+            setEditor(null)
+            if (params.has('action')) {
+              const next = new URLSearchParams(params)
+              next.delete('action')
+              setParams(next, { replace: true })
+            }
+          }}
+        />
+      )}
+      {prompt &&
+        (prompt.error ? (
+          <Dialog
+            title={
+              prompt.type === 'delete'
+                ? 'Produk tidak dapat dihapus'
+                : 'Status produk belum diubah'
+            }
+            onClose={() => setPrompt(null)}
+          >
+            <p role="alert">{prompt.error}</p>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setPrompt(null)}>
+                Tutup
+              </Button>
+            </div>
+          </Dialog>
+        ) : (
+          <ConfirmationDialog
+            title={
+              prompt.type === 'delete' ? 'Hapus produk' : 'Nonaktifkan produk'
+            }
+            description={prompt.message}
+            confirmLabel={
+              prompt.type === 'delete' ? 'Hapus produk' : 'Nonaktifkan'
+            }
+            onConfirm={confirmAction}
+            onClose={() => setPrompt(null)}
+          />
+        ))}
+    </>
+  )
+}
+
+function CategoryStatus({ status }) {
+  return (
+    <Badge tone={status === 'active' ? 'green' : 'neutral'}>
+      {CATEGORY_STATUS_LABELS[status]}
+    </Badge>
+  )
+}
+
+const categoryProductColumns = [
+  { ...nameColumn, render: (product) => <ProductIdentity product={product} /> },
+  skuColumn,
+  ...productColumns.filter(({ key }) => ['stock', 'status'].includes(key)),
+]
+
+function CategoryDetail({ category, products, onClose }) {
+  return (
+    <Dialog title="Detail kategori" onClose={onClose} className="admin-editor">
+      <div className="admin-detail">
+        <div className="admin-detail-banner">
+          <div>
+            <strong>{category.name}</strong>
+            <p>{category.description || 'Belum ada deskripsi.'}</p>
+          </div>
+          <CategoryStatus status={category.status} />
+        </div>
+        <dl className="admin-metrics" aria-label="Jumlah produk kategori">
+          <div>
+            <dt>Total produk</dt>
+            <dd>{category.total}</dd>
+          </div>
+          <div>
+            <dt>Produk aktif</dt>
+            <dd>{category.active}</dd>
+          </div>
+          <div>
+            <dt>Produk nonaktif</dt>
+            <dd>{category.total - category.active}</dd>
+          </div>
+        </dl>
+        <AdminTable
+          title="Produk dalam kategori"
+          rows={products}
+          columns={categoryProductColumns}
+          empty="Belum ada produk di kategori ini."
+        />
+        <div className="dialog-actions">
+          <Button
+            to={
+              '/admin/products?' +
+              new URLSearchParams({ category: category.id })
+            }
+            variant="gold"
+            onClick={onClose}
+          >
+            Lihat Produk
+          </Button>
+        </div>
+      </div>
+    </Dialog>
   )
 }
 
 export function AdminCategories() {
   const products = useCommerceStore((state) => state.products)
   const categories = useCommerceStore((state) => state.categories)
+  const deleteCategory = useCommerceStore((state) => state.deleteCategory)
   const [editor, setEditor] = useState(null)
-  const [selectedCategory, setSelectedCategory] = useState('')
-  const productRows = catalogRows(
-    selectedCategory
-      ? products.filter(({ categoryId }) => categoryId === selectedCategory)
-      : products,
-    categories,
+  const [detailId, setDetailId] = useState(null)
+  const [deletePrompt, setDeletePrompt] = useState(null)
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const productsByCategory = Map.groupBy(
+    products,
+    ({ categoryId }) => categoryId,
   )
   const rows = categories.map((category) => {
-    const entries = products.filter(
-      ({ categoryId }) => categoryId === category.id,
-    )
+    const entries = productsByCategory.get(category.id) ?? []
     return {
       ...category,
       total: entries.length,
       active: entries.filter(({ status }) => status === 'active').length,
     }
   })
+  const query = normalizeCategoryName(search).toLocaleLowerCase('id-ID')
+  const visible = rows.filter(
+    (row) =>
+      (!status || row.status === status) &&
+      normalizeCategoryName(row.name)
+        .toLocaleLowerCase('id-ID')
+        .includes(query),
+  )
+  const detail = rows.find(({ id }) => id === detailId)
+  const editingCategory = categories.find(({ id }) => id === editor?.id)
+
+  function requestDeletion({ id, name }) {
+    const error = categoryDeletionError(useCommerceStore.getState(), id)
+    setDeletePrompt({ id, name, error })
+  }
+
+  function confirmDeletion() {
+    const { error } = deleteCategory(deletePrompt.id)
+    if (error) {
+      setDeletePrompt({ ...deletePrompt, error })
+      return
+    }
+    toast.success('Kategori dihapus.')
+    setDeletePrompt(null)
+  }
+
+  const columns = [
+    {
+      key: 'name',
+      label: 'Kategori',
+      render: ({ name, icon }) => {
+        const Icon = categoryIcons[icon] ?? Tags
+        return (
+          <span className="admin-cell-inline">
+            <Icon size={18} aria-hidden="true" />
+            {name}
+          </span>
+        )
+      },
+    },
+    {
+      key: 'total',
+      label: 'Produk',
+      align: 'end',
+      render: ({ total, active }) => (
+        <span className="admin-cell-stack">
+          <strong>{total} produk</strong>
+          <small>{active} aktif</small>
+        </span>
+      ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: ({ status }) => <CategoryStatus status={status} />,
+    },
+    {
+      key: 'action',
+      label: 'Aksi',
+      render: (row) => (
+        <AdminActionMenu label={'Aksi untuk ' + row.name}>
+          <Button
+            variant="secondary"
+            onClick={() => setDetailId(row.id)}
+            aria-label={'Detail ' + row.name}
+          >
+            Detail
+          </Button>
+          <Button
+            variant="quiet"
+            aria-label={'Edit ' + row.name}
+            onClick={() => setEditor(row)}
+          >
+            <Pencil size={16} aria-hidden="true" /> Edit
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => requestDeletion(row)}
+            aria-label={'Hapus ' + row.name}
+          >
+            Hapus
+          </Button>
+        </AdminActionMenu>
+      ),
+    },
+  ]
+
   return (
     <AdminDataPage
-      title="Kelola kategori"
-      description="Atur pengelompokan produk dan lihat berapa produk yang aktif di setiap kategori."
+      title="Kategori"
+
       actions={
         <Button variant="gold" onClick={() => setEditor({})}>
           <Plus size={17} aria-hidden="true" /> Tambah kategori
         </Button>
       }
     >
-      <section className="admin-panel" aria-label="Daftar kategori">
-        <div className="admin-panel-heading">
-          <h2>Daftar kategori</h2>
-          <p>{rows.length} kategori</p>
-        </div>
-        {rows.length ? (
-          <ul className="admin-category-grid">
-            {rows.map((row) => {
-              const Icon = categoryIcons[row.icon] ?? Tags
-              return (
-                <li className="admin-category-card" key={row.id}>
-                  <div className="admin-category-head">
-                    <span className="admin-category-icon">
-                      <Icon size={19} aria-hidden="true" />
-                    </span>
-                    <EditButton row={row} onEdit={setEditor} iconOnly />
-                  </div>
-                  <h3>{row.name}</h3>
-                  <dl>
-                    <div>
-                      <dt>Jumlah produk</dt>
-                      <dd>{row.total}</dd>
-                    </div>
-                    <div>
-                      <dt>Produk aktif</dt>
-                      <dd>{row.active}</dd>
-                    </div>
-                  </dl>
-                  {row.total > 0 && (
-                    <meter
-                      className="admin-category-meter"
-                      aria-label="Proporsi produk aktif"
-                      max={row.total}
-                      value={row.active}
-                    />
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        ) : (
-          <p className="admin-empty">
-            <Tags size={22} aria-hidden="true" /> Belum ada kategori.
-          </p>
-        )}
-      </section>
       <AdminTable
-        title="Daftar produk per kategori"
-        rows={productRows}
-        columns={productColumns}
-        empty={
-          selectedCategory
-            ? 'Belum ada produk di kategori ini.'
-            : 'Belum ada produk.'
-        }
-        resultLabel="produk"
-        paginationKey={selectedCategory}
-      >
-        <div className="admin-data-filters">
-          <Select
-            id="admin-category-product-filter"
-            label="Filter kategori"
-            value={selectedCategory}
-            onChange={(event) => setSelectedCategory(event.target.value)}
-          >
-            <option value="">Semua kategori</option>
-            {categories.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </AdminTable>
-      {editor && (
-        <CategoryEditor
-          category={categories.find(({ id }) => id === editor.id)}
-          onClose={() => setEditor(null)}
-        />
-      )}
-    </AdminDataPage>
-  )
-}
-
-const stockColumns = [
-  skuColumn,
-  nameColumn,
-  {
-    key: 'stock',
-    label: 'Tersedia',
-    render: (row) => row.stock + ' ' + row.unit,
-  },
-  { key: 'lowStockThreshold', label: 'Batas stok rendah' },
-  {
-    key: 'stockStatus',
-    label: 'Status',
-    render: ({ stock, lowStockThreshold }) => {
-      if (stock === 0)
-        return <span className="badge admin-stock-empty">Habis</span>
-      if (stock <= lowStockThreshold) return <Badge tone="gold">Rendah</Badge>
-      return <Badge tone="green">Tersedia</Badge>
-    },
-  },
-]
-const movementColumns = [
-  dateColumn,
-  { key: 'sku', label: 'SKU', render: ({ sku }) => sku ?? '—' },
-  nameColumn,
-  { key: 'type', label: 'Jenis', render: ({ type }) => movements[type] },
-  {
-    key: 'quantityChange',
-    label: 'Perubahan',
-    render: ({ quantityChange }) =>
-      quantityChange > 0 ? '+' + quantityChange : quantityChange,
-  },
-  { key: 'reason', label: 'Keterangan' },
-  {
-    key: 'stockBefore',
-    label: 'Stok awal',
-    render: ({ stockBefore }) => stockBefore ?? '—',
-  },
-  {
-    key: 'stockAfter',
-    label: 'Stok akhir',
-    render: ({ stockAfter }) => stockAfter ?? '—',
-  },
-  { key: 'orderId', label: 'Pesanan', render: ({ orderId }) => orderId ?? '—' },
-  { key: 'admin', label: 'Dicatat oleh', render: ({ admin }) => admin ?? '—' },
-]
-
-export function AdminInventory() {
-  const products = useCommerceStore((state) => state.products)
-  const entries = useCommerceStore((state) => state.inventoryMovements)
-  const users = useCommerceStore((state) => state.users)
-  const [productId, setProductId] = useState('')
-  const [stockSearch, setStockSearch] = useState('')
-  const [editing, setEditing] = useState(false)
-  const rows = withProductName(entries, products)
-    .filter((row) => !productId || row.productId === productId)
-    .map((row) => ({
-      ...row,
-      admin: users.find(({ id }) => id === row.adminId)?.name,
-    }))
-  const stockQuery = stockSearch.trim().toLowerCase()
-  const stockRows = products
-    .filter(({ name, sku }) =>
-      (name + ' ' + sku).toLowerCase().includes(stockQuery),
-    )
-    .toSorted((a, b) => a.stock - b.stock)
-  const emptyStock = products.filter(({ stock }) => stock === 0).length
-  const lowStock = products.filter(
-    ({ stock, lowStockThreshold }) => stock > 0 && stock <= lowStockThreshold,
-  ).length
-  return (
-    <AdminDataPage
-      title="Inventaris"
-      description="Pantau ketersediaan dan lacak perubahan stok setiap produk."
-      actions={
-        <Button variant="gold" onClick={() => setEditing(true)}>
-          <Boxes size={17} aria-hidden="true" /> Perbarui stok
-        </Button>
-      }
-    >
-      <dl className="admin-metrics" aria-label="Ringkasan status stok">
-        <div>
-          <dt>Stok tersedia</dt>
-          <dd>{products.length - emptyStock - lowStock}</dd>
-        </div>
-        <div>
-          <dt>Stok rendah</dt>
-          <dd>{lowStock}</dd>
-        </div>
-        <div>
-          <dt>Stok habis</dt>
-          <dd>{emptyStock}</dd>
-        </div>
-      </dl>
-      <AdminTable
-        title="Stok per produk"
-        rows={stockRows}
-        columns={stockColumns}
-        empty={stockQuery ? 'Produk tidak ditemukan.' : 'Belum ada produk.'}
-        resultLabel="produk"
-        paginationKey={stockQuery}
-      >
-        <div className="admin-data-filters">
-          <Input
-            id="admin-stock-search"
-            className="admin-search"
-            label="Cari produk atau SKU"
-            type="search"
-            value={stockSearch}
-            onChange={(event) => setStockSearch(event.target.value)}
-          />
-        </div>
-      </AdminTable>
-      <AdminTable
-        title="Riwayat pergerakan stok"
-        rows={rows}
-        columns={movementColumns}
-        empty="Belum ada pergerakan stok."
-        paginationKey={productId}
-      >
-        <div className="admin-data-filters">
-          <Select
-            id="admin-inventory-product"
-            label="Produk dalam riwayat"
-            value={productId}
-            onChange={(event) => setProductId(event.target.value)}
-          >
-            <option value="">Semua produk</option>
-            {products.map(({ id, name }) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </Select>
-        </div>
-      </AdminTable>
-      {editing && <StockEditor onClose={() => setEditing(false)} />}
-    </AdminDataPage>
-  )
-}
-
-function withProductName(records, products) {
-  const names = new Map(products.map(({ id, name }) => [id, name]))
-  return records
-    .toSorted(newestFirst)
-    .map((row) => ({ ...row, name: names.get(row.productId) ?? row.productId }))
-}
-
-const defectColumns = [
-  dateColumn,
-  nameColumn,
-  { key: 'quantity', label: 'Jumlah' },
-  { key: 'reason', label: 'Penyebab' },
-  {
-    key: 'status',
-    label: 'Status',
-    render: ({ status }) => (
-      <Badge
-        tone={
-          status === 'recorded'
-            ? 'gold'
-            : status === 'handled'
-              ? 'green'
-              : 'neutral'
-        }
-      >
-        {
-          {
-            handled: 'Selesai',
-            handling: 'Sedang ditangani',
-            recorded: 'Menunggu penanganan',
-          }[status]
-        }
-      </Badge>
-    ),
-  },
-]
-
-export function AdminDefects() {
-  const products = useCommerceStore((state) => state.products)
-  const defects = useCommerceStore((state) => state.defectiveProducts)
-  const advance = useCommerceStore((state) => state.advanceDefect)
-  const [editing, setEditing] = useState(false)
-  const columns = [
-    ...defectColumns,
-    {
-      key: 'action',
-      label: 'Tindakan',
-      render: (row) =>
-        row.status === 'handled' ? (
-          '—'
-        ) : (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              const result = advance(row.id)
-              if (result.error) toast.error(result.error)
-              else toast.success('Status barang cacat diperbarui.')
-            }}
-          >
-            {row.status === 'recorded' ? 'Mulai tangani' : 'Selesaikan'}
-          </Button>
-        ),
-    },
-  ]
-  return (
-    <AdminDataPage
-      title="Barang cacat"
-      description="Catat produk yang rusak dan ikuti status penanganannya."
-      actions={
-        <Button variant="gold" onClick={() => setEditing(true)}>
-          <Archive size={17} aria-hidden="true" /> Catat barang cacat
-        </Button>
-      }
-    >
-      <AdminTable
-        title="Riwayat barang cacat"
-        rows={withProductName(defects, products)}
+        title="Tabel kategori"
+        rows={visible}
         columns={columns}
-        empty="Belum ada barang cacat yang tercatat."
-        resultLabel="catatan"
-      />
-      {editing && <StockEditor defect onClose={() => setEditing(false)} />}
-    </AdminDataPage>
-  )
-}
-
-const ruleColumns = [
-  nameColumn,
-  {
-    key: 'retail',
-    label: 'Eceran (minimum / otomatis)',
-    render: ({ retail }) =>
-      formatRupiah(retail.minimumPrice) +
-      ' / ' +
-      formatRupiah(retail.autoAcceptPrice),
-  },
-  {
-    key: 'wholesale',
-    label: 'Grosir (minimum / otomatis)',
-    render: ({ wholesale }) =>
-      formatRupiah(wholesale.minimumPrice) +
-      ' / ' +
-      formatRupiah(wholesale.autoAcceptPrice),
-  },
-  { key: 'maxAttempts', label: 'Batas percobaan' },
-  {
-    key: 'expirationMinutes',
-    label: 'Masa berlaku',
-    render: ({ expirationMinutes }) => expirationMinutes + ' menit',
-  },
-]
-
-export function AdminBargainingRules() {
-  const products = useCommerceStore((state) => state.products)
-  const settings = useCommerceStore((state) => state.negotiationSettings)
-  const [editor, setEditor] = useState(null)
-  const rows = withProductName(settings, products).filter(
-    ({ enabled, productId }) =>
-      enabled &&
-      products.some(
-        ({ id, negotiationEnabled, status }) =>
-          id === productId && negotiationEnabled && status === 'active',
-      ),
-  )
-  return (
-    <AdminDataPage
-      title="Aturan Smart Bargaining"
-      description="Tentukan harga minimum, ambang terima otomatis, dan batas percobaan per produk."
-    >
-      <WholesaleSettings />
-      <AdminTable
-        title="Aturan penawaran aktif"
-        rows={rows}
-        columns={[...ruleColumns, editColumn(setEditor)]}
-        empty="Belum ada aturan penawaran aktif."
-      />
-      {editor && (
-        <ProductEditor
-          product={products.find(({ id }) => id === editor.productId)}
+        empty="Kategori tidak ditemukan."
+        paginationKey={JSON.stringify([query, status])}
+        resultLabel="kategori"
+      >
+        <AdminToolbar
+          count={Number(Boolean(status))}
+          onReset={() => {
+            setStatus('')
+            setSearch('')
+          }}
+          search={
+            <Input
+              id="admin-category-search"
+              className="admin-search"
+              label="Cari nama kategori"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          }
+        >
+          <Select
+            id="admin-category-status"
+            label="Filter status kategori"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">Semua status</option>
+            {Object.entries(CATEGORY_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </AdminToolbar>
+      </AdminTable>
+      {editor && (!editor.id || editingCategory) && (
+        <CategoryEditor
+          category={editingCategory}
           onClose={() => setEditor(null)}
         />
       )}
-    </AdminDataPage>
-  )
-}
-
-function WholesaleSettings() {
-  const minimum = useCommerceStore(
-    (state) => state.wholesaleRules.minimumQuantity,
-  )
-  const save = useCommerceStore((state) => state.saveWholesaleMinimum)
-  return (
-    <Card className="admin-panel admin-wholesale-settings">
-      <div>
-        <h2>Aturan grosir campuran</h2>
-        <p className="admin-form-note">
-          Hanya produk bersatuan pcs yang dihitung ke minimum grosir.
-        </p>
-      </div>
-      <form
-        className="admin-data-filters"
-        key={minimum}
-        onSubmit={(event) => {
-          event.preventDefault()
-          const result = save(
-            Number(new FormData(event.currentTarget).get('minimum')),
-          )
-          if (result.error) toast.error(result.error)
-          else toast.success('Minimum grosir disimpan.')
-        }}
-      >
-        <Input
-          id="wholesale-minimum"
-          label="Minimum grosir (pcs)"
-          name="minimum"
-          type="number"
-          min="1"
-          defaultValue={minimum}
-          required
+      {detail && (
+        <CategoryDetail
+          category={detail}
+          products={catalogRows(
+            productsByCategory.get(detail.id) ?? [],
+            categories,
+          )}
+          onClose={() => setDetailId(null)}
         />
-        <Button type="submit" variant="gold">
-          Simpan aturan grosir
-        </Button>
-      </form>
-    </Card>
+      )}
+      {deletePrompt &&
+        (deletePrompt.error ? (
+          <Dialog
+            title="Kategori tidak dapat dihapus"
+            onClose={() => setDeletePrompt(null)}
+          >
+            <p role="alert">{deletePrompt.error}</p>
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={() => setDeletePrompt(null)}>
+                Tutup
+              </Button>
+            </div>
+          </Dialog>
+        ) : (
+          <ConfirmationDialog
+            title="Hapus kategori"
+            description={'Hapus kategori “' + deletePrompt.name + '”?'}
+            confirmLabel="Hapus kategori"
+            onConfirm={confirmDeletion}
+            onClose={() => setDeletePrompt(null)}
+          />
+        ))}
+    </AdminDataPage>
   )
 }

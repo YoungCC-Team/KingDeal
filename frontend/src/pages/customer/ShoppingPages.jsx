@@ -1,51 +1,35 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CreditCard, Truck } from 'lucide-react'
-import { useEffect, useState } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DataTable } from '../../components/common/DataTable'
 import { EmptyState } from '../../components/common/EmptyState'
 import { Badge, Button, Card, Input } from '../../components/ui/controls'
+import {
+  orderStatusTone,
+  paymentStatusTone,
+} from '../../components/ui/statusTones'
 import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
 import {
-  NEGOTIATION_STATUS_LABELS,
   ORDER_STATUS_LABELS,
   PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   ROLES,
 } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
-import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { ProductMedia } from '../../features/catalog/ProductCard'
 import { summarizeCart, wholesaleStatus } from '../../services/cartPricing'
-import { acceptedStatuses, counterStatuses } from '../../services/bargaining'
 import {
   buildCustomerCart,
   checkoutSchema,
   customerRecords,
-  displayedOfferStatus,
   newestFirst,
   orderTotal,
   shippingFee,
 } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDate, formatRupiah } from '../../utils/format'
-
-function OfferCountdown({ expiresAt }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  const seconds = Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000))
-  return (
-    <p>
-      Sisa waktu {Math.floor(seconds / 60)}:
-      {String(seconds % 60).padStart(2, '0')}
-    </p>
-  )
-}
 
 function ShoppingPage({ title, children }) {
   return (
@@ -57,25 +41,19 @@ function ShoppingPage({ title, children }) {
 }
 
 function useMyCart() {
-  const customerId = usePortalUser(ROLES.CUSTOMER)?.id
+  const user = usePortalUser(ROLES.CUSTOMER)
   const products = useCommerceStore((state) => state.products)
+  const categories = useCommerceStore((state) => state.categories)
   const cartItems = useCommerceStore((state) => state.cartItems)
   const negotiations = useCommerceStore((state) => state.negotiations)
   const wholesaleRules = useCommerceStore((state) => state.wholesaleRules)
-  const guestItems = useGuestCart((state) => state.items)
-  const guestCart = buildCustomerCart(
-    { products, cartItems: guestItems, negotiations: [], wholesaleRules },
-    GUEST_CART_ID,
-  )
   return {
-    cart: customerId
-      ? buildCustomerCart(
-          { products, cartItems, negotiations, wholesaleRules },
-          customerId,
-        )
-      : guestCart,
-    pendingGuestCart: customerId ? guestCart : [],
+    cart: buildCustomerCart(
+      { products, categories, cartItems, negotiations, wholesaleRules },
+      user.id,
+    ),
     products,
+    categories,
     wholesaleRules,
   }
 }
@@ -84,16 +62,11 @@ const cartSubtotal = (cart) =>
   cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
 export function CustomerCart() {
-  const { cart, pendingGuestCart, products, wholesaleRules } = useMyCart()
-  const removeCustomerItem = useCommerceStore((state) => state.removeCartItem)
-  const changeCustomerQuantity = useCommerceStore(
-    (state) => state.changeCartQuantity,
-  )
-  const removeGuestItem = useGuestCart((state) => state.removeItem)
-  const changeGuestQuantity = useGuestCart((state) => state.changeQuantity)
-  const transferItems = useGuestCart((state) => state.transferItems)
+  const { cart, products, categories, wholesaleRules } = useMyCart()
+  const remove = useCommerceStore((state) => state.removeCartItem)
+  const changeQuantity = useCommerceStore((state) => state.changeCartQuantity)
   const summary = summarizeCart(cart)
-  const wholesale = wholesaleStatus(wholesaleRules, products, cart)
+  const wholesale = wholesaleStatus(wholesaleRules, products, cart, categories)
 
   const columns = [
     {
@@ -110,6 +83,11 @@ export function CustomerCart() {
               </Link>
               {item.variantName && <p>{item.variantName}</p>}
               {item.error && <p className="field-error">{item.error}</p>}
+              {item.priceChanged && (
+                <p>
+                  Harga telah diperbarui. Tinjau harga terbaru sebelum checkout.
+                </p>
+              )}
             </div>
           </div>
         )
@@ -130,10 +108,6 @@ export function CustomerCart() {
               const quantity = Number(
                 new FormData(event.currentTarget).get('quantity'),
               )
-              const changeQuantity =
-                item.customerId === GUEST_CART_ID
-                  ? changeGuestQuantity
-                  : changeCustomerQuantity
               const result = changeQuantity(item.id, quantity)
               if (result.error) toast.error(result.error)
             }}
@@ -195,13 +169,7 @@ export function CustomerCart() {
         <Button
           variant="secondary"
           aria-label={'Hapus ' + item.name}
-          onClick={() => {
-            const remove =
-              item.customerId === GUEST_CART_ID
-                ? removeGuestItem
-                : removeCustomerItem
-            remove(item.id)
-          }}
+          onClick={() => remove(item.id)}
         >
           Hapus
         </Button>
@@ -211,25 +179,6 @@ export function CustomerCart() {
 
   return (
     <ShoppingPage title="Keranjang">
-      {pendingGuestCart.length > 0 && (
-        <Card className="dashboard-card">
-          <p>Periksa produk pengunjung yang belum bisa dipindahkan ke akun.</p>
-          <DataTable
-            caption="Keranjang pengunjung"
-            columns={columns}
-            rows={pendingGuestCart}
-          />
-          <Button
-            variant="secondary"
-            onClick={() => {
-              const error = transferItems()
-              if (error) toast.error(error)
-            }}
-          >
-            Coba pindahkan kembali
-          </Button>
-        </Card>
-      )}
       {cart.length ? (
         <Card className="dashboard-card">
           <p role="status">
@@ -259,11 +208,7 @@ export function CustomerCart() {
                 <dd>{formatRupiah(summary.subtotal)}</dd>
               </div>
             </dl>
-            {pendingGuestCart.length > 0 ? (
-              <p>
-                Selesaikan pemindahan keranjang pengunjung sebelum checkout.
-              </p>
-            ) : cart.some(({ error }) => error) ? (
+            {cart.some(({ error }) => error) ? (
               <p>Hapus produk yang bermasalah sebelum melanjutkan.</p>
             ) : (
               <Button to="/customer/checkout" variant="gold">
@@ -273,14 +218,12 @@ export function CustomerCart() {
           </div>
         </Card>
       ) : (
-        pendingGuestCart.length === 0 && (
-          <EmptyState
-            title="Keranjang kosong"
-            description="Pilih produk untuk mulai belanja."
-            to="/customer/catalog"
-            action="Buka katalog"
-          />
-        )
+        <EmptyState
+          title="Keranjang kosong"
+          description="Pilih produk untuk mulai belanja."
+          to="/customer/catalog"
+          action="Buka katalog"
+        />
       )}
     </ShoppingPage>
   )
@@ -288,7 +231,7 @@ export function CustomerCart() {
 
 export function CustomerCheckout() {
   const user = usePortalUser(ROLES.CUSTOMER)
-  const { cart, pendingGuestCart } = useMyCart()
+  const { cart } = useMyCart()
   const checkout = useCommerceStore((state) => state.checkout)
   const navigate = useNavigate()
   const {
@@ -325,9 +268,7 @@ export function CustomerCheckout() {
 
   return (
     <ShoppingPage title="Checkout">
-      {pendingGuestCart.length > 0 ||
-      !cart.length ||
-      cart.some(({ error }) => error) ? (
+      {!cart.length || cart.some(({ error }) => error) ? (
         <EmptyState
           title="Keranjang belum siap"
           description="Periksa isi keranjang sebelum checkout."
@@ -344,6 +285,8 @@ export function CustomerCheckout() {
             </p>
           </div>
           <p>
+            {cart.some(({ priceChanged }) => priceChanged) &&
+              'Harga di keranjang telah diperbarui. Periksa total sebelum membuat pesanan. '}
             Pesanan menunggu konfirmasi admin. Pembayaran dicatat sebagai
             simulasi.
           </p>
@@ -454,7 +397,11 @@ const orderColumns = [
   {
     key: 'status',
     label: 'Status',
-    render: (order) => <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>,
+    render: (order) => (
+      <Badge tone={orderStatusTone[order.status]}>
+        {ORDER_STATUS_LABELS[order.status]}
+      </Badge>
+    ),
   },
   {
     key: 'total',
@@ -524,11 +471,15 @@ export function CustomerOrderDetail() {
       <Card className="dashboard-card">
         <div className="section-header">
           <h2>{order.id}</h2>
-          <Badge>{ORDER_STATUS_LABELS[order.status]}</Badge>
+          <Badge tone={orderStatusTone[order.status]}>
+            {ORDER_STATUS_LABELS[order.status]}
+          </Badge>
         </div>
         <p>
           {order.invoiceNumber && order.invoiceNumber + ' · '}
-          {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+          <Badge tone={paymentStatusTone[order.paymentStatus]}>
+            {PAYMENT_STATUS_LABELS[order.paymentStatus]}
+          </Badge>
         </p>
         {order.status === 'pending' && (
           <p>Pesanan berhasil dibuat dan sedang menunggu konfirmasi admin.</p>
@@ -549,126 +500,6 @@ export function CustomerOrderDetail() {
           </Button>
         </div>
       </Card>
-    </ShoppingPage>
-  )
-}
-
-export function CustomerNegotiations() {
-  const user = usePortalUser(ROLES.CUSTOMER)
-  const products = useCommerceStore((state) => state.products)
-  const negotiations = useCommerceStore((state) => state.negotiations)
-  const answer = useCommerceStore((state) => state.answerOffer)
-  const own = customerRecords(negotiations, user.id).toSorted(newestFirst)
-
-  function onAnswer(id, action) {
-    const result = answer(id, action)
-    if (result.error) toast.error(result.error)
-    else
-      toast.success(
-        action === 'cart'
-          ? 'Produk ditambahkan ke keranjang.'
-          : 'Penawaran diperbarui.',
-      )
-  }
-
-  return (
-    <ShoppingPage title="Negosiasi saya">
-      {own.length ? (
-        <div className="offer-list">
-          {own.map((offer) => {
-            const status = displayedOfferStatus(offer)
-            const counter = counterStatuses.includes(status)
-            const accepted = acceptedStatuses.includes(status)
-            const product = products.find(({ id }) => id === offer.productId)
-            const variant = product?.variants.find(
-              ({ id }) => id === offer.variantId,
-            )?.name
-            const price = counter ? offer.counterPrice : offer.agreedPrice
-            const link =
-              '/customer/products/' +
-              offer.productId +
-              '/offer?' +
-              new URLSearchParams({
-                mode: offer.mode,
-                quantity: String(offer.quantity),
-                ...(offer.variantId ? { variant: offer.variantId } : {}),
-              })
-            return (
-              <Card key={offer.id} className="dashboard-card">
-                <div className="section-header">
-                  <h2>{product?.name ?? 'Produk'}</h2>
-                  <Badge>{NEGOTIATION_STATUS_LABELS[status]}</Badge>
-                </div>
-                <p>
-                  {offer.quantity} unit · Penawaran{' '}
-                  {formatRupiah(offer.offerPrice)}
-                </p>
-                {variant && <p>Varian {variant}</p>}
-                {counter && (
-                  <p>Harga balasan {formatRupiah(offer.counterPrice)}</p>
-                )}
-                {offer.agreedPrice && (
-                  <p>Harga disetujui {formatRupiah(offer.agreedPrice)}</p>
-                )}
-                {price && (counter || accepted) && (
-                  <p>
-                    Total {formatRupiah(price * offer.quantity)}
-                    {offer.basePrice &&
-                      ' · Hemat ' +
-                        formatRupiah(
-                          Math.max(0, offer.basePrice - price) * offer.quantity,
-                        )}
-                  </p>
-                )}
-                {(counter || accepted) && (
-                  <OfferCountdown expiresAt={offer.expiresAt} />
-                )}
-                <div className="profile-actions">
-                  {counter && (
-                    <Button
-                      variant="gold"
-                      onClick={() => onAnswer(offer.id, 'accept')}
-                    >
-                      Terima harga balasan
-                    </Button>
-                  )}
-                  {(status === 'counter_offered' ||
-                    status === 'rejected' ||
-                    status === 'expired') &&
-                    product?.status === 'active' && (
-                      <Button to={link} variant="secondary">
-                        Tawar kembali
-                      </Button>
-                    )}
-                  {counter && (
-                    <Button
-                      variant="secondary"
-                      onClick={() => onAnswer(offer.id, 'cancel')}
-                    >
-                      Batalkan negosiasi
-                    </Button>
-                  )}
-                  {accepted && (
-                    <Button
-                      variant="gold"
-                      onClick={() => onAnswer(offer.id, 'cart')}
-                    >
-                      Tambah ke keranjang
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            )
-          })}
-        </div>
-      ) : (
-        <EmptyState
-          title="Belum ada negosiasi"
-          description="Cari produk bertanda Bisa ditawar di katalog."
-          to="/customer/catalog"
-          action="Buka katalog"
-        />
-      )}
     </ShoppingPage>
   )
 }

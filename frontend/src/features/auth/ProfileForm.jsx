@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Card, Input } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
@@ -80,7 +80,11 @@ export function ProfileForm({ user, embedded = false }) {
       {isAdmin && (
         <div className="profile-photo-control">
           <span className="portal-avatar profile-avatar" aria-hidden="true">
-            {photo ? <img src={photo} alt="" /> : user.name.slice(0, 1)}
+            {photo ? (
+              <img src={photo} alt="" />
+            ) : (
+              user.username[0].toUpperCase()
+            )}
           </span>
           <div className="profile-photo-fields">
             <Input
@@ -104,28 +108,18 @@ export function ProfileForm({ user, embedded = false }) {
         </div>
       )}
       <Input
-        id="profile-name"
-        label="Nama tampilan"
-        name="name"
-        defaultValue={user.name}
-        minLength="2"
-        maxLength="80"
+        key={user.username}
+        id="profile-username"
+        label="Nama pengguna"
+        name="username"
+        autoComplete="username"
+        autoCapitalize="none"
+        spellCheck={false}
+        defaultValue={user.username}
+        minLength="4"
+        maxLength="29"
         required
       />
-      {isAdmin && (
-        <Input
-          id="profile-username"
-          label="Nama pengguna"
-          name="username"
-          autoComplete="username"
-          autoCapitalize="none"
-          spellCheck={false}
-          defaultValue={user.username}
-          minLength="4"
-          maxLength="29"
-          required
-        />
-      )}
       {user.role === ROLES.CUSTOMER && (
         <Input
           id="profile-address"
@@ -149,8 +143,7 @@ export function ProfileForm({ user, embedded = false }) {
 
   return (
     <Card className="dashboard-card profile-card">
-      <h2>Profil akun demo</h2>
-      <p>{isAdmin ? user.email : user.username + ' · ' + user.email}</p>
+      <h2>Pengaturan akun</h2>
       {form}
     </Card>
   )

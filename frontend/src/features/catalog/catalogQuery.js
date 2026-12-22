@@ -1,4 +1,8 @@
 import { legacyCategoryIds } from '../../data/catalogSeed'
+import {
+  isAvailableProduct,
+  supportsWholesale,
+} from '../../services/productPricing'
 
 export const CATALOG_PATH = '/customer/catalog'
 export const CUSTOMER_HOME_PATH = '/customer/home'
@@ -25,17 +29,24 @@ export function catalogLocation(params, updates = {}) {
 }
 
 export function catalogPrice(product, mode) {
-  return mode === 'wholesale' && product.unit === 'pcs'
+  return mode === 'wholesale' && supportsWholesale(product)
     ? product.wholesalePrice
     : product.retailPrice
+}
+
+export function activeCatalogCategories(categories) {
+  return categories.filter(({ status }) => status !== 'inactive')
 }
 
 export function readCatalogFilters(params, categories) {
   const query = (params.get('q') ?? '').trim()
   const categorySlug = params.get('category')
+  const activeCategories = activeCatalogCategories(categories)
   const category =
-    categories.find(({ slug }) => slug === categorySlug) ??
-    categories.find(({ slug }) => slug === legacyCategoryIds[categorySlug])
+    activeCategories.find(({ slug }) => slug === categorySlug) ??
+    activeCategories.find(
+      ({ slug }) => slug === legacyCategoryIds[categorySlug],
+    )
   const mode = params.get('mode') === 'wholesale' ? 'wholesale' : 'retail'
   const sort = catalogSortOptions.some(
     ([value]) => value === params.get('sort'),
@@ -60,18 +71,27 @@ export function readCatalogFilters(params, categories) {
   }
 }
 
-export function selectCatalogProducts(products, filters) {
+export function selectCatalogProducts(
+  products,
+  filters,
+  categories,
+  bargainingEnabled = true,
+) {
   const query = filters.query.toLocaleLowerCase('id-ID')
   const visible = products.filter((product) => {
     const price = catalogPrice(product, filters.mode)
     return (
-      product.status === 'active' &&
+      (categories
+        ? isAvailableProduct(product, categories)
+        : product.status === 'active') &&
       (!filters.category || product.categoryId === filters.category.id) &&
       (filters.minPrice === null || price >= filters.minPrice) &&
       (filters.maxPrice === null || price <= filters.maxPrice) &&
       (!filters.inStock || product.stock > 0) &&
       (!filters.negotiable ||
-        (product.negotiationEnabled && product.stock > 0)) &&
+        (bargainingEnabled &&
+          product.negotiationEnabled &&
+          product.stock > 0)) &&
       (product.name + ' ' + product.sku)
         .toLocaleLowerCase('id-ID')
         .includes(query)

@@ -1,4 +1,17 @@
-﻿export const ROLES = { CUSTOMER: 'customer', ADMIN: 'admin' }
+export const ROLES = { CUSTOMER: 'customer', ADMIN: 'admin' }
+
+export const DEFAULT_BARGAINING_TERMS = {
+  maxAttempts: 3,
+  expirationMinutes: 15,
+  cooldownMinutes: 15,
+}
+export const DEFAULT_WHOLESALE_MINIMUM = 12
+export const bargainingModes = [
+  ['retail', 'Eceran'],
+  ['wholesale', 'Grosir'],
+]
+
+export const CATEGORY_STATUS_LABELS = { active: 'Aktif', inactive: 'Nonaktif' }
 
 export const ORDER_STATUSES = [
   'pending',

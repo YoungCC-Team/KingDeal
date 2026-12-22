@@ -1,8 +1,17 @@
-﻿import { Link } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 
-export function StatCard({ icon: Icon, label, value, highlighted, to }) {
+export function StatCard({
+  icon: Icon,
+  label,
+  value,
+  highlighted,
+  to,
+  details,
+  comparison,
+}) {
+  const Container = to ? Link : 'div'
   return (
-    <Link
+    <Container
       className={'card stat-card' + (highlighted ? ' stat-card--gold' : '')}
       to={to}
     >
@@ -11,6 +20,10 @@ export function StatCard({ icon: Icon, label, value, highlighted, to }) {
         <Icon size={17} aria-hidden="true" />
       </span>
       <strong>{value}</strong>
-    </Link>
+      {details && <small className="stat-card-details">{details}</small>}
+      {comparison && (
+        <small className="stat-card-comparison">{comparison}</small>
+      )}
+    </Container>
   )
 }

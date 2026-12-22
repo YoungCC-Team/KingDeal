@@ -22,17 +22,24 @@ export function AdminTable({
   columns,
   empty,
   children,
+  actions,
   paginationKey,
+  pageSize,
   resultLabel,
 }) {
   return (
     <section className="admin-panel admin-table-panel" aria-label={title}>
       <div className="admin-panel-heading">
         <h2>{title}</h2>
-        {resultLabel && (
-          <p role="status">
-            {rows.length} {resultLabel}
-          </p>
+        {(resultLabel || actions) && (
+          <div className="admin-row-actions">
+            {resultLabel && (
+              <p role="status">
+                {rows.length} {resultLabel}
+              </p>
+            )}
+            {actions}
+          </div>
         )}
       </div>
       {children && <div className="admin-table-toolbar">{children}</div>}
@@ -42,6 +49,7 @@ export function AdminTable({
           caption={title}
           columns={columns}
           rows={rows}
+          pageSize={pageSize}
         />
       ) : (
         <div className="admin-empty">

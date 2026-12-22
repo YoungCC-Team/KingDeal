@@ -1,5 +1,5 @@
 import { Layers } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EmptyState } from '../../components/common/EmptyState'
@@ -13,9 +13,9 @@ import {
   CUSTOMER_HOME_PATH,
   productListingPath,
 } from '../../features/catalog/catalogQuery'
-import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { offerSession } from '../../services/bargaining'
 import { previewPurchaseMode } from '../../services/customerCommerce'
+import { isAvailableProduct } from '../../services/productPricing'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatRupiah } from '../../utils/format'
 
@@ -37,29 +37,41 @@ function ProductDetailView({ id, params, showOffer }) {
   const user = usePortalUser(ROLES.CUSTOMER)
   const product = useCommerceStore((state) =>
     state.products.find(
-      (entry) => entry.id === id && entry.status === 'active',
+      (entry) => entry.id === id && isAvailableProduct(entry, state.categories),
     ),
   )
   const category = useCommerceStore((state) =>
     state.categories.find((entry) => entry.id === product?.categoryId),
   )
   const addToCart = useCommerceStore((state) => state.addToCart)
-  const guestItems = useGuestCart((state) => state.items)
-  const addGuestItem = useGuestCart((state) => state.addItem)
   const submitOffer = useCommerceStore((state) => state.submitOffer)
   const minimum = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
   )
-  const remaining = useCommerceStore((state) => {
-    if (!showOffer || !user) return 0
-    const settings = state.negotiationSettings.find(
-      ({ productId }) => productId === id,
-    )
-    return settings
-      ? offerSession(state.negotiations, user.id, id, settings).remaining
-      : 0
-  })
-  const canOffer = product?.negotiationEnabled && product.stock > 0
+  const bargainingEnabled = useCommerceStore((state) => state.bargainingEnabled)
+  const negotiations = useCommerceStore((state) => state.negotiations)
+  const terms = useCommerceStore((state) => state.bargainingDefaults)
+  const settings = useCommerceStore((state) =>
+    state.negotiationSettings.find(({ productId }) => productId === id),
+  )
+  const canOffer =
+    bargainingEnabled &&
+    product?.negotiationEnabled &&
+    settings?.enabled &&
+    product.stock > 0
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!showOffer || !canOffer) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [showOffer, canOffer])
+  const session =
+    showOffer && canOffer
+      ? offerSession(negotiations, user.id, id, terms, now, settings)
+      : null
+  const waitSeconds = session?.cooldownUntil
+    ? Math.max(0, Math.ceil((Date.parse(session.cooldownUntil) - now) / 1000))
+    : 0
   const productPath = '/customer/products/' + encodeURIComponent(id)
   const listingPath = productListingPath(params)
   const fromHome = listingPath === CUSTOMER_HOME_PATH
@@ -76,19 +88,15 @@ function ProductDetailView({ id, params, showOffer }) {
   )
   const [chosenVariant, setVariant] = useState(() => params.get('variant'))
   const [offered, setOffered] = useState('')
-  const chosenVariantExists = product?.variants.some(
-    ({ id }) => id === chosenVariant,
-  )
-  const missingVariant = Boolean(chosenVariant && !chosenVariantExists)
-  const variantId = missingVariant
-    ? ''
-    : (chosenVariant ?? product?.variants[0]?.id)
+  const [offerError, setOfferError] = useState('')
+  const variantId =
+    product?.variants.find(({ id }) => id === chosenVariant)?.id ??
+    product?.variants[0]?.id
   const mode = useCommerceStore((state) =>
-    previewPurchaseMode(
-      user ? state : { ...state, cartItems: guestItems },
-      user?.id ?? GUEST_CART_ID,
-      { productId: id, quantity: Number(quantity) },
-    ),
+    previewPurchaseMode(state, user.id, {
+      productId: id,
+      quantity: Number(quantity),
+    }),
   )
   const basePrice = product?.[mode + 'Price'] ?? 0
   const offerParams = new URLSearchParams({
@@ -100,7 +108,6 @@ function ProductDetailView({ id, params, showOffer }) {
 
   function placeSelection(event) {
     event.preventDefault()
-    if (missingVariant) return
     const fields = new FormData(event.currentTarget)
     const input = {
       productId: id,
@@ -108,15 +115,19 @@ function ProductDetailView({ id, params, showOffer }) {
       variantId,
       mode,
     }
-    const addItem = user ? addToCart : addGuestItem
     const result = showOffer
       ? submitOffer({ ...input, offerPrice: Number(fields.get('offerPrice')) })
-      : addItem(input)
+      : addToCart(input)
     if (result.error) {
-      toast.error(result.error)
+      if (showOffer) setOfferError(result.error)
+      else toast.error(result.error)
       return
     }
-    if (showOffer) navigate('/customer/negotiations')
+    if (showOffer)
+      navigate(
+        '/customer/negotiations?' +
+          new URLSearchParams({ offer: result.offerId }),
+      )
     else if (event.nativeEvent.submitter?.value === 'checkout')
       navigate('/customer/checkout')
     else toast.success('Produk ditambahkan ke keranjang.')
@@ -147,31 +158,46 @@ function ProductDetailView({ id, params, showOffer }) {
               {category?.name} · {product.sku}
             </p>
             <h1>{product.name}</h1>
-            <p>{product.description}</p>
-            <dl className="detail-prices">
-              <div>
-                <dt>Harga eceran</dt>
-                <dd>{formatRupiah(product.retailPrice)}</dd>
-              </div>
-              {product.unit === 'pcs' && (
-                <div>
-                  <dt>Harga grosir · min. {minimum} pcs campuran</dt>
-                  <dd>{formatRupiah(product.wholesalePrice)}</dd>
-                </div>
-              )}
-            </dl>
-            <Badge tone={product.stock ? 'green' : 'neutral'}>
+            {!showOffer && (
+              <>
+                <p>{product.description}</p>
+                <dl className="detail-prices">
+                  <div>
+                    <dt>Harga eceran</dt>
+                    <dd>{formatRupiah(product.retailPrice)}</dd>
+                  </div>
+                  {product.unit === 'pcs' && (
+                    <div>
+                      <dt>Harga grosir · min. {minimum} pcs campuran</dt>
+                      <dd>{formatRupiah(product.wholesalePrice)}</dd>
+                    </div>
+                  )}
+                </dl>
+              </>
+            )}
+            <Badge tone={product.stock ? 'green' : 'red'}>
               {product.stock
                 ? product.stock + ' ' + product.unit + ' tersedia'
                 : 'Stok habis'}
             </Badge>
-            {showOffer && <h2 className="detail-actions">Ajukan penawaran</h2>}
             {product.stock > 0 && (!showOffer || canOffer) && (
               <form
                 key={productPath + showOffer + initialMode}
-                className="auth-fields detail-actions"
+                className={
+                  'auth-fields ' +
+                  (showOffer ? 'offer-entry' : 'detail-actions')
+                }
                 onSubmit={placeSelection}
+                aria-labelledby={showOffer ? 'offer-title' : undefined}
               >
+                {showOffer && (
+                  <div>
+                    <h2 id="offer-title">Tawar harga</h2>
+                    <p>
+                      Masukkan harga yang kamu mau. Hasilnya langsung muncul.
+                    </p>
+                  </div>
+                )}
                 <div className="auth-register-grid">
                   {product.variants.length > 0 && (
                     <CustomerDropdown
@@ -198,42 +224,41 @@ function ProductDetailView({ id, params, showOffer }) {
                     required
                   />
                 </div>
-                {missingVariant && (
-                  <p role="alert" className="field-error">
-                    Varian yang dipilih sudah tidak tersedia.
-                    {!product.variants.length && (
-                      <Button variant="quiet" onClick={() => setVariant(null)}>
-                        Lanjut tanpa varian
-                      </Button>
-                    )}
-                  </p>
-                )}
                 <p role="status">
-                  Harga {mode === 'wholesale' ? 'grosir' : 'eceran'} saat ini{' '}
-                  {formatRupiah(basePrice)} per {product.unit}.
+                  Harga {mode === 'wholesale' ? 'grosir' : 'eceran'}{' '}
+                  <strong>{formatRupiah(basePrice)}</strong> per {product.unit}
                 </p>
                 {showOffer && (
                   <>
-                    <p>Sisa percobaan: {remaining}</p>
                     <Input
                       id="offer-price"
-                      label="Harga penawaran per unit (Rp)"
+                      label={`Harga tawaran per ${product.unit} (Rp)`}
                       name="offerPrice"
                       type="number"
                       min="1"
                       value={offered}
-                      onChange={(event) => setOffered(event.target.value)}
+                      onChange={(event) => {
+                        setOffered(event.target.value)
+                        setOfferError('')
+                      }}
                       required
                     />
-                    {Number(offered) > 0 && (
+                    {Number(offered) > 0 && Number(quantity) > 0 && (
                       <p>
                         Total tawaran{' '}
-                        {formatRupiah(Number(offered) * Number(quantity))} ·
-                        Potensi hemat{' '}
-                        {formatRupiah(
-                          Math.max(0, basePrice - Number(offered)) *
-                            Number(quantity),
-                        )}
+                        <strong>
+                          {formatRupiah(Number(offered) * Number(quantity))}
+                        </strong>
+                      </p>
+                    )}
+                    <p className="offer-note">
+                      {waitSeconds > 0
+                        ? `Bisa menawar lagi dalam ${Math.floor(waitSeconds / 60)}:${String(waitSeconds % 60).padStart(2, '0')}.`
+                        : `Sisa kesempatan menawar: ${session?.remaining ?? 0}.`}
+                    </p>
+                    {offerError && (
+                      <p className="field-error" role="alert">
+                        {offerError}
                       </p>
                     )}
                   </>
@@ -243,30 +268,25 @@ function ProductDetailView({ id, params, showOffer }) {
                     <Button
                       type="submit"
                       variant="gold"
-                      disabled={missingVariant}
+                      disabled={session?.remaining === 0}
                     >
-                      Cek penawaran
+                      Kirim tawaran
                     </Button>
                   ) : (
                     <>
-                      <Button
-                        type="submit"
-                        variant="gold"
-                        disabled={missingVariant}
-                      >
+                      <Button type="submit" variant="gold">
                         Tambah ke keranjang
                       </Button>
                       <Button
                         type="submit"
                         value="checkout"
                         variant="secondary"
-                        disabled={missingVariant}
                       >
                         Beli langsung
                       </Button>
                     </>
                   )}
-                  {!showOffer && canOffer && !missingVariant && (
+                  {!showOffer && canOffer && (
                     <Button
                       to={productPath + '/offer?' + offerParams}
                       variant="secondary"
@@ -290,7 +310,7 @@ function ProductDetailView({ id, params, showOffer }) {
       ) : (
         <EmptyState
           title="Produk tidak ditemukan"
-          description="Produk mungkin sudah tidak tersedia."
+          description="Produk mungkin sudah tidak tersedia dalam katalog."
           to={listingPath}
           action={fromHome ? 'Kembali ke beranda' : 'Kembali ke katalog'}
         />

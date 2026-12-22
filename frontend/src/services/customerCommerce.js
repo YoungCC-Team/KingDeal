@@ -5,9 +5,13 @@ import {
   counterStatuses,
   evaluateOffer,
   offerSession,
+  validOfferRules,
   withDuration,
 } from './bargaining'
 import { priceMode, wholesaleStatus } from './cartPricing'
+import { orderAmounts } from './orderPricing'
+import { isAvailableProduct } from './productPricing'
+export { orderTotal } from './orderPricing'
 
 export const modeSchema = z.enum(['retail', 'wholesale'])
 const purchaseSchema = z.object({
@@ -16,14 +20,13 @@ const purchaseSchema = z.object({
   quantity: z.number().int().positive(),
   mode: modeSchema,
 })
-const offerSchema = purchaseSchema.extend({
-  offerPrice: z.number().int().positive(),
-})
 export const checkoutSchema = z
   .object({
     method: z.enum(['pickup', 'shipping']),
     paymentMethod: z.enum(['transfer', 'cash', 'ewallet']),
     shippingAddress: z.string().trim().max(200),
+    customerNote: z.string().trim().max(500).optional(),
+    deliveryNote: z.string().trim().max(500).optional(),
   })
   .refine(
     (entry) => entry.method === 'pickup' || entry.shippingAddress.length >= 10,
@@ -42,11 +45,6 @@ export const checkoutSchema = z
   )
 
 export const shippingFee = (method) => (method === 'shipping' ? 15000 : 0)
-export const orderTotal = (order) =>
-  order.items.reduce(
-    (sum, item) => sum + item.unitPrice * item.quantity,
-    order.shippingCost,
-  )
 const timestamp = () => new Date().toISOString()
 function record(prefix, createdAt = timestamp()) {
   return { id: prefix + '-' + crypto.randomUUID(), createdAt }
@@ -67,10 +65,10 @@ export const displayedOfferStatus = (offer, now = Date.now()) =>
     : offer.status
 
 function productPurchase(data, input) {
-  const product = data.products.find(
-    ({ id, status }) => id === input.productId && status === 'active',
-  )
-  if (!product || input.quantity > product.stock)
+  const product = data.products.find(({ id }) => id === input.productId)
+  if (!product || !isAvailableProduct(product, data.categories))
+    return { error: 'Produk sudah tidak tersedia untuk pembelian baru.' }
+  if (input.quantity > product.stock)
     return { error: 'Stok produk tidak mencukupi.' }
   if (
     input.variantId &&
@@ -80,10 +78,30 @@ function productPurchase(data, input) {
   return { product }
 }
 
+function quotedPurchase(data, customerId, input) {
+  const result = productPurchase(data, input)
+  if (result.error) return result
+  const inCart = data.cartItems.reduce(
+    (count, item) =>
+      item.customerId === customerId && item.productId === input.productId
+        ? count + item.quantity
+        : count,
+    0,
+  )
+  return inCart + input.quantity > result.product.stock
+    ? { error: 'Jumlah penawaran dan isi keranjang melebihi stok tersedia.' }
+    : result
+}
+
 export function previewPurchaseMode(data, customerId, input) {
   const items = customerRecords(data.cartItems, customerId)
   return priceMode(
-    wholesaleStatus(data.wholesaleRules, data.products, [...items, input]),
+    wholesaleStatus(
+      data.wholesaleRules,
+      data.products,
+      [...items, input],
+      data.categories,
+    ),
     input.productId,
   )
 }
@@ -144,14 +162,22 @@ export function prepareCartItem(data, customerId, input) {
   }
 
   const item = same
-    ? { ...same, variantId, quantity: same.quantity + quantity }
+    ? {
+        ...same,
+        variantId,
+        mode,
+        priceAtAdd: product[mode + 'Price'],
+        quantity: same.quantity + quantity,
+      }
     : {
         ...record('cart'),
         ...parsed.data,
         variantId,
         mode,
         customerId,
-        ...(input.negotiationId ? { negotiationId: input.negotiationId } : {}),
+        ...(input.negotiationId
+          ? { negotiationId: input.negotiationId }
+          : { priceAtAdd: product[mode + 'Price'] }),
       }
   return {
     patch: {
@@ -195,7 +221,12 @@ export function changeCartQuantity(data, customerId, id, quantity) {
 
 export function buildCustomerCart(data, customerId) {
   const items = customerRecords(data.cartItems, customerId)
-  const wholesale = wholesaleStatus(data.wholesaleRules, data.products, items)
+  const wholesale = wholesaleStatus(
+    data.wholesaleRules,
+    data.products,
+    items,
+    data.categories,
+  )
   const quantityByProduct = new Map()
   for (const item of items)
     quantityByProduct.set(
@@ -213,11 +244,10 @@ export function buildCustomerCart(data, customerId) {
     const offerError =
       item.negotiationId &&
       !usableOffer(offer, customerId, { ...item, mode }, product)
-    const validOffer = offer && !offerError
     return {
       ...item,
       mode,
-      basePrice,
+      basePrice: offer?.basePrice ?? basePrice,
       retailPrice: product?.retailPrice ?? 0,
       variantName: product?.variants.find(({ id }) => id === item.variantId)
         ?.name,
@@ -225,11 +255,19 @@ export function buildCustomerCart(data, customerId) {
         product?.name ??
         data.products.find(({ id }) => id === item.productId)?.name ??
         'Produk',
-      price: validOffer ? offer.agreedPrice : basePrice,
+      price: offer?.agreedPrice ?? basePrice,
+      priceChanged:
+        !item.negotiationId &&
+        Boolean(product) &&
+        item.mode === mode &&
+        item.priceAtAdd !== undefined &&
+        item.priceAtAdd !== basePrice,
       error:
         error ||
         (offerError
-          ? 'Harga kesepakatan sudah tidak berlaku. Hapus baris ini dan pilih harga yang tersedia.'
+          ? displayedOfferStatus(offer ?? {}) === 'expired'
+            ? 'Masa berlaku harga kesepakatan berakhir. Hapus baris ini untuk memilih harga yang tersedia.'
+            : 'Harga kesepakatan sudah tidak berlaku. Hapus baris ini dan pilih harga yang tersedia.'
           : null) ||
         (quantityByProduct.get(item.productId) > product?.stock
           ? 'Jumlah di keranjang melebihi stok.'
@@ -239,26 +277,41 @@ export function buildCustomerCart(data, customerId) {
 }
 
 export function prepareOffer(data, customerId, input) {
-  const parsed = offerSchema.safeParse(input)
+  if (data.bargainingEnabled === false)
+    return {
+      error: 'Smart Bargaining sedang nonaktif. Harga normal tetap tersedia.',
+    }
+  const parsed = purchaseSchema.safeParse(input)
   if (!parsed.success)
     return { error: 'Isi jumlah dan harga penawaran yang valid.' }
-  const { product, error } = productPurchase(data, parsed.data)
-  if (error) return { error }
-  const mode = previewPurchaseMode(data, customerId, parsed.data)
-  const price = product[mode + 'Price']
+  const product = data.products.find(({ id }) => id === input.productId)
+  if (!product || !isAvailableProduct(product, data.categories))
+    return { error: 'Produk sudah tidak tersedia untuk pembelian baru.' }
   const settings = data.negotiationSettings.find(
     ({ productId }) => productId === product.id,
   )
-  if (
-    !product.negotiationEnabled ||
-    !settings?.enabled ||
-    input.offerPrice >= price
-  ) {
+  if (!product.negotiationEnabled || !settings?.enabled)
+    return { error: 'Produk ini menggunakan harga tetap.' }
+  const { error } = quotedPurchase(data, customerId, parsed.data)
+  if (error) return { error }
+  const mode = previewPurchaseMode(data, customerId, parsed.data)
+  const price = product[mode + 'Price']
+  if (!validOfferRules(price, product.costPrice, settings[mode]))
+    return { error: 'Aturan penawaran produk ini sedang tidak tersedia.' }
+  const now = Date.now()
+  const terms = data.bargainingDefaults
+  const session = offerSession(
+    data.negotiations,
+    customerId,
+    product.id,
+    terms,
+    now,
+    settings,
+  )
+  if (session.remaining === 0)
     return {
-      error:
-        'Penawaran harus lebih rendah dari harga jual produk yang bisa ditawar.',
+      error: `Batas penawaran tercapai. Coba lagi dalam ${Math.max(1, Math.ceil((Date.parse(session.cooldownUntil) - now) / 60000))} menit.`,
     }
-  }
   const decision = evaluateOffer(
     input.offerPrice,
     price,
@@ -266,19 +319,13 @@ export function prepareOffer(data, customerId, input) {
     settings[mode],
   )
   if (!decision)
-    return { error: 'Aturan penawaran produk ini sedang tidak tersedia.' }
-  const session = offerSession(
-    data.negotiations,
-    customerId,
-    product.id,
-    settings,
-  )
-  if (session.remaining === 0)
     return {
-      error: 'Batas penawaran tercapai. Coba lagi setelah masa jeda berakhir.',
+      error:
+        'Masukkan harga penawaran yang lebih rendah dari harga jual produk.',
     }
 
-  const createdAt = timestamp()
+  const createdAt = new Date(now).toISOString()
+  const sessionEndsAt = withDuration(terms.cooldownMinutes, now)
   const sessionId =
     session.offers[0]?.sessionId ?? session.offers[0]?.id ?? crypto.randomUUID()
   const previous = new Set(
@@ -286,18 +333,35 @@ export function prepareOffer(data, customerId, input) {
       .filter((entry) => displayedOfferStatus(entry) === 'counter_offered')
       .map(({ id }) => id),
   )
+  const variantId = parsed.data.variantId ?? product.variants[0]?.id
   const offer = {
     ...record('neg', createdAt),
     ...parsed.data,
+    offerPrice: input.offerPrice,
     sku: product.sku,
-    variantId: parsed.data.variantId ?? product.variants[0]?.id,
+    variantId,
     mode,
     basePrice: price,
     sessionId,
     customerId,
+    customerName: data.users.find(({ id }) => id === customerId)?.name,
+    productSnapshot: {
+      name: product.name,
+      categoryId: product.categoryId,
+      unit: product.unit,
+      categoryName: data.categories.find(({ id }) => id === product.categoryId)
+        ?.name,
+      variantName: product.variants.find(({ id }) => id === variantId)?.name,
+    },
     ...decision,
-    attempts: session.offers.length + 1,
-    expiresAt: withDuration(settings.expirationMinutes, Date.parse(createdAt)),
+    attempts: session.attemptsUsed + 1,
+    maxAttempts: terms.maxAttempts,
+    priceRule: { ...settings[mode], cost: product.costPrice },
+    dealDurationMinutes: terms.expirationMinutes,
+    sessionEndsAt,
+    ...(session.remaining === 1 ? { cooldownUntil: sessionEndsAt } : {}),
+    ...(decision.status === 'auto_accepted' ? { agreedAt: createdAt } : {}),
+    expiresAt: withDuration(terms.expirationMinutes, now),
   }
   const event = (negotiationId, status, actor, price) => ({
     ...record('event', createdAt),
@@ -307,6 +371,7 @@ export function prepareOffer(data, customerId, input) {
     price,
   })
   return {
+    offerId: offer.id,
     patch: {
       negotiations: [
         ...data.negotiations.map((entry) =>
@@ -322,7 +387,10 @@ export function prepareOffer(data, customerId, input) {
       ],
       negotiationEvents: [
         ...data.negotiationEvents,
-        ...Array.from(previous, (id) => event(id, 'cancelled', 'customer')),
+        ...Array.from(previous, (id) => ({
+          ...event(id, 'cancelled', 'system'),
+          reason: 'replaced',
+        })),
         event(offer.id, 'submitted', 'customer', offer.offerPrice),
         event(
           offer.id,
@@ -387,12 +455,7 @@ function offerContext(data, offer) {
   if (mode !== offer.mode) return {}
   const base = product[mode + 'Price']
   const rules = settings[mode]
-  if (!(
-    product.costPrice <= rules.minimumPrice &&
-    rules.minimumPrice <= rules.autoAcceptPrice &&
-    rules.autoAcceptPrice <= base
-  ))
-    return {}
+  if (!validOfferRules(base, product.costPrice, rules)) return {}
   return { settings, base, cost: product.costPrice }
 }
 
@@ -410,25 +473,44 @@ export function respondToOffer(data, customerId, id, action) {
       patch: updateCustomerOffer(data, offer, { status: 'cancelled' }),
     }
   }
-  const { settings, base } = offerContext(data, offer)
-  if (!counter || !settings)
+  if (!counter || action !== 'accept')
     return {
       error: 'Penawaran ini tidak tersedia atau syaratnya telah berubah.',
     }
+  const { product, error } = quotedPurchase(data, customerId, offer)
+  const mode = previewPurchaseMode(data, customerId, offer)
   if (
-    action === 'accept' &&
-    offer.counterPrice >= settings[offer.mode].minimumPrice &&
-    offer.counterPrice < base
+    !error &&
+    mode === offer.mode &&
+    (!offer.sku || offer.sku === product.sku) &&
+    offer.counterPrice > 0 &&
+    offer.counterPrice >= product.costPrice &&
+    offer.counterPrice <= product[mode + 'Price'] &&
+    (!offer.priceRule || offer.counterPrice >= offer.priceRule.minimumPrice)
   ) {
+    const legacyDuration = data.negotiationSettings.find(
+      ({ productId }) => productId === offer.productId,
+    )?.expirationMinutes
+    const now = Date.now()
     return {
       patch: updateCustomerOffer(data, offer, {
         status: 'accepted',
         agreedPrice: offer.counterPrice,
-        expiresAt: withDuration(settings.expirationMinutes),
+        agreedAt: new Date(now).toISOString(),
+        expiresAt: withDuration(
+          offer.dealDurationMinutes ??
+            legacyDuration ??
+            data.bargainingDefaults.expirationMinutes,
+          now,
+        ),
       }),
     }
   }
-  return { error: 'Tindakan ini tidak tersedia untuk penawaran tersebut.' }
+  return {
+    error:
+      error ??
+      'Tawaran balik tidak berlaku untuk kondisi produk atau pembelian saat ini.',
+  }
 }
 
 function resolveLegacyOffer(data, offer, now) {
@@ -532,10 +614,15 @@ export function prepareCheckout(data, user, input) {
   const cart = buildCustomerCart(data, user.id)
   if (!user.name.trim() || !z.email().safeParse(user.email).success)
     return { error: 'Periksa nama dan email pada akun sebelum checkout.' }
+  const invalidDeal = cart.find(
+    ({ negotiationId, error }) => negotiationId && error,
+  )
+  if (invalidDeal) return { error: invalidDeal.error }
   if (!cart.length || cart.some(({ error }) => error))
     return { error: 'Periksa kembali isi dan stok keranjang.' }
 
-  const { method, paymentMethod, shippingAddress } = validated.data
+  const { method, paymentMethod, shippingAddress, customerNote, deliveryNote } =
+    validated.data
   const createdAt = timestamp()
   const identity = record('KD', createdAt)
   const order = {
@@ -551,9 +638,26 @@ export function prepareCheckout(data, user, input) {
     paymentStatus: 'pending',
     stockDeducted: false,
     shippingCost: shippingFee(method),
-    ...(method === 'shipping' ? { shippingAddress } : {}),
+    ...(customerNote ? { customerNote } : {}),
+    ...(method === 'shipping'
+      ? { shippingAddress, ...(deliveryNote ? { deliveryNote } : {}) }
+      : {}),
+    events: [
+      {
+        ...record('order-event', createdAt),
+        type: 'created',
+        actor: 'customer',
+        actorId: user.id,
+        actorName: user.name,
+        status: 'pending',
+        paymentStatus: 'pending',
+      },
+    ],
     items: cart.map((item) => {
       const product = data.products.find(({ id }) => id === item.productId)
+      const negotiation =
+        item.negotiationId &&
+        data.negotiations.find(({ id }) => id === item.negotiationId)
       return {
         ...record('item', createdAt),
         productId: product.id,
@@ -565,16 +669,30 @@ export function prepareCheckout(data, user, input) {
         retailUnitPrice: item.retailPrice,
         categoryId: product.categoryId,
         quantity: item.quantity,
+        unit: product.unit,
         unitPrice: item.price,
         normalUnitPrice: item.basePrice,
         unitCost: product.costPrice,
-        ...(item.negotiationId ? { negotiationId: item.negotiationId } : {}),
+        ...(negotiation
+          ? {
+              negotiationId: negotiation.id,
+              negotiationAgreedAt:
+                negotiation.agreedAt ??
+                data.negotiationEvents.find(
+                  (entry) =>
+                    entry.negotiationId === negotiation.id &&
+                    acceptedStatuses.includes(entry.status),
+                )?.createdAt,
+            }
+          : {}),
       }
     }),
   }
   const offerIds = new Set(
     cart.map(({ negotiationId }) => negotiationId).filter(Boolean),
   )
+  if (!Object.values(orderAmounts(order)).every(Number.isSafeInteger))
+    return { error: 'Total pesanan melebihi nilai yang didukung.' }
   return {
     orderId: order.id,
     patch: {
@@ -584,11 +702,19 @@ export function prepareCheckout(data, user, input) {
       ),
       notifications: [
         ...data.notifications,
+        {
+          ...record('notice', createdAt),
+          userId: user.id,
+          orderId: order.id,
+          message: `Pesanan ${order.id} berhasil dibuat dan menunggu konfirmasi.`,
+          href: '/customer/orders/' + order.id,
+        },
         ...data.users
-          .filter(({ role }) => role === ROLES.ADMIN)
+          .filter(({ role, disabledAt }) => role === ROLES.ADMIN && !disabledAt)
           .map(({ id }) => ({
             ...record('notice', createdAt),
             userId: id,
+            orderId: order.id,
             message: 'Pesanan baru ' + order.id + ' menunggu konfirmasi.',
             href: '/admin/orders?order=' + encodeURIComponent(order.id),
           })),

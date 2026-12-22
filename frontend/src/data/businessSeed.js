@@ -1,4 +1,9 @@
 import { ORDER_STATUSES, ROLES } from '../constants/commerce'
+import {
+  inventoryLocation,
+  stockProductSnapshot,
+} from '../services/stockLedger'
+import { formatJakartaDay } from '../utils/jakartaDate'
 
 const offerScenarios = [
   ['auto_accepted', 'converted_to_order'],
@@ -128,6 +133,8 @@ function seedOrders(products, customers, converted, daysAgo) {
       id: orderId,
       invoiceNumber: 'INV-DEMO-' + orderId,
       createdAt: orderDate,
+      ...(stockDeducted ? { confirmedAt: orderDate, paidAt: orderDate } : {}),
+      ...(status === 'cancelled' ? { cancelledAt: orderDate } : {}),
       customerId: customer.id,
       customerName: customer.name,
       customerEmail: customer.email,
@@ -173,20 +180,25 @@ function seedOrders(products, customers, converted, daysAgo) {
 export function openingMovement(product, quantityChange = product.stock) {
   return {
     id: 'opening-' + product.id,
-    productId: product.id,
-    type: 'in',
+    ...stockProductSnapshot(product),
+    type: 'opening',
+    source: 'system',
     quantityChange,
+    stockBefore: 0,
+    stockAfter: quantityChange,
     reason: 'Stok awal demo',
     createdAt: product.createdAt,
+    activityDate: formatJakartaDay(product.createdAt),
   }
 }
 
-function seedLedger(products, paidOrders, defects) {
+function seedLedger(products, paidOrders, defects, adminId) {
   const sales = paidOrders.flatMap((order) =>
     order.items.map((item) => ({
       id: 'stock-' + item.id,
       productId: item.productId,
       type: 'sale',
+      source: 'order',
       quantityChange: -item.quantity,
       reason: 'Pesanan dikonfirmasi',
       orderId: order.id,
@@ -196,23 +208,40 @@ function seedLedger(products, paidOrders, defects) {
   const writeOffs = defects.map((defect) => ({
     id: 'stock-' + defect.id,
     productId: defect.productId,
+    defectiveProductId: defect.id,
     type: 'defective',
+    source: 'defect',
     quantityChange: -defect.quantity,
     reason: defect.reason,
     createdAt: defect.createdAt,
   }))
   const deductions = [...sales, ...writeOffs]
   return products.flatMap((product) => {
-    const movements = deductions.filter(
-      ({ productId }) => productId === product.id,
+    const movements = deductions
+      .filter(({ productId }) => productId === product.id)
+      .toSorted((first, second) =>
+        first.createdAt.localeCompare(second.createdAt),
+      )
+    const opening = openingMovement(
+      product,
+      product.stock -
+        movements.reduce((total, entry) => total + entry.quantityChange, 0),
     )
+    let stock = opening.stockAfter
     return [
-      openingMovement(
-        product,
-        product.stock -
-          movements.reduce((total, entry) => total + entry.quantityChange, 0),
-      ),
-      ...movements,
+      opening,
+      ...movements.map((movement) => {
+        const stockBefore = stock
+        stock += movement.quantityChange
+        return {
+          ...movement,
+          ...stockProductSnapshot(product),
+          adminId,
+          activityDate: formatJakartaDay(movement.createdAt),
+          stockBefore,
+          stockAfter: stock,
+        }
+      }),
     ]
   })
 }
@@ -240,7 +269,7 @@ export function createDemoHistory(
   const transactions = paidOrders.map((order) => ({
     id: 'tx-' + order.id,
     orderId: order.id,
-    createdAt: order.createdAt,
+    createdAt: order.paidAt,
     status: 'confirmed',
     items: order.items,
   }))
@@ -254,14 +283,18 @@ export function createDemoHistory(
     'Manik terlepas',
     'Jahitan terbuka',
   ]
-  const defectiveProducts = defectReasons.map((reason, index) => ({
-    id: 'def-demo-v5-' + (index + 1),
-    productId: products[(index * 5 + 2) % products.length].id,
-    quantity: (index % 3) + 1,
-    reason,
-    status: index % 2 === 0 ? 'recorded' : 'handled',
-    createdAt: daysAgo(index * 3 + 1),
-  }))
+  const defectiveProducts = defectReasons.map((reason, index) => {
+    const product = products[(index * 5 + 2) % products.length]
+    return {
+      id: 'def-demo-v5-' + (index + 1),
+      productId: product.id,
+      quantity: (index % 3) + 1,
+      unitCost: product.costPrice,
+      reason,
+      status: index % 2 === 0 ? 'recorded' : 'handled',
+      createdAt: daysAgo(index * 3 + 1),
+    }
+  })
   const orderNotifications = orders.slice(0, 12).map((order) => ({
     id: 'notice-' + order.id,
     userId: order.customerId,
@@ -272,7 +305,7 @@ export function createDemoHistory(
   const adminNotifications = [
     ['Ada pesanan yang menunggu konfirmasi.', '/admin/orders'],
     ['Lihat hasil penawaran di riwayat negosiasi.', '/admin/negotiations'],
-    ['Ada produk dengan stok di bawah batas minimum.', '/admin/inventory'],
+    ['Ada produk dengan stok di bawah batas minimum.', inventoryLocation()],
   ].map(([message, href], index) => ({
     id: 'notice-admin-v5-' + (index + 1),
     userId: admin.id,
@@ -285,7 +318,12 @@ export function createDemoHistory(
     orders,
     transactions,
     defectiveProducts,
-    inventoryMovements: seedLedger(products, paidOrders, defectiveProducts),
+    inventoryMovements: seedLedger(
+      products,
+      paidOrders,
+      defectiveProducts,
+      admin.id,
+    ),
     notifications: [...orderNotifications, ...adminNotifications],
   }
 }

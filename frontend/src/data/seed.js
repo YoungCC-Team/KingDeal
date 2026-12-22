@@ -1,4 +1,8 @@
-﻿import { ROLES } from '../constants/commerce'
+import {
+  DEFAULT_BARGAINING_TERMS,
+  DEFAULT_WHOLESALE_MINIMUM,
+  ROLES,
+} from '../constants/commerce'
 import { createDemoCatalog } from './catalogSeed'
 import { createDemoHistory } from './businessSeed'
 
@@ -63,7 +67,12 @@ export function createDemoData(now = new Date()) {
   return {
     ...catalog,
     users,
-    wholesaleRules: { minimumQuantity: 12, eligibleUnit: 'pcs' },
+    bargainingEnabled: true,
+    bargainingDefaults: { ...DEFAULT_BARGAINING_TERMS },
+    wholesaleRules: {
+      minimumQuantity: DEFAULT_WHOLESALE_MINIMUM,
+      eligibleUnit: 'pcs',
+    },
     cartItems: [],
     ...createDemoHistory(catalog, users, daysAgo),
   }

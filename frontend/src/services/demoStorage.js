@@ -1,5 +1,5 @@
 export const STORAGE_KEY = 'kingdeal-demo'
-export const STORAGE_VERSION = 7
+export const STORAGE_VERSION = 15
 
 export const demoStorage = {
   getItem(name) {
@@ -12,8 +12,10 @@ export const demoStorage = {
   setItem(name, value) {
     try {
       globalThis.localStorage.setItem(name, value)
+      return true
     } catch {
       window.dispatchEvent(new Event('kingdeal:storage-error'))
+      return false
     }
   },
   removeItem(name) {

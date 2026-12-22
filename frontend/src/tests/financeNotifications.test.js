@@ -1,4 +1,4 @@
-﻿import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { ROLES } from '../constants/commerce'
 import {
   calculateDashboardMetrics,
@@ -40,8 +40,13 @@ beforeEach(() => data().resetDemo())
 it('filters paid line snapshots by Jakarta dates, category, and price kind', () => {
   const list = [
     transaction,
-    { ...transaction, id: 'refund', status: 'refunded' },
-    { ...transaction, id: 'older', createdAt: '2026-12-06T16:59:00Z' },
+    { ...transaction, id: 'refund', orderId: 'KD-refund', status: 'refunded' },
+    {
+      ...transaction,
+      id: 'older',
+      orderId: 'KD-older',
+      createdAt: '2026-12-06T16:59:00Z',
+    },
   ]
   const selected = selectSales(
     list,

@@ -85,10 +85,6 @@
   width: 100%;
 }
 
-.auth-page-content .customer-auth-back {
-  padding-inline: 0.4rem;
-}
-
 .auth-page-content .auth-form h1 {
   margin-bottom: 0.45rem;
   font-size: clamp(1.85rem, 3.05vw, 2.65rem);

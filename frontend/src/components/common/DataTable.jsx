@@ -1,10 +1,8 @@
-﻿import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../ui/controls'
 
-const pageSize = 10
-
-export function DataTable({ caption, columns, rows }) {
+export function DataTable({ caption, columns, rows, pageSize = 10 }) {
   const [page, setPage] = useState(1)
   const pageCount = Math.max(1, Math.ceil(rows.length / pageSize))
   const currentPage = Math.min(page, pageCount)

@@ -1,3 +1,5 @@
+import { DEFAULT_BARGAINING_TERMS } from '../constants/commerce'
+
 const categoryDefinitions = [
   ['rambut', 'Aksesoris Rambut', 'scissors'],
   ['titanium', 'Perhiasan Fashion', 'gem'],
@@ -418,6 +420,8 @@ export function createDemoCatalog(createdAt) {
     name,
     slug: id,
     icon,
+    description: categoryDescriptions[id],
+    status: 'active',
     createdAt,
   }))
   const featured = new Set([
@@ -486,8 +490,7 @@ export function createDemoCatalog(createdAt) {
       productId: product.id,
       enabled: product.negotiationEnabled,
       createdAt,
-      maxAttempts: 3,
-      expirationMinutes: 15,
+      ...DEFAULT_BARGAINING_TERMS,
       retail: retail[product.id] ?? priceRules(product.retailPrice),
       wholesale: priceRules(product.wholesalePrice),
     }

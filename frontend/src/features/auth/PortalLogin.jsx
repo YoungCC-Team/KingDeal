@@ -1,14 +1,11 @@
-﻿import { zodResolver } from '@hookform/resolvers/zod'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
 import { z } from 'zod'
 import { Button, Input } from '../../components/ui/controls'
-import { ROLES } from '../../constants/commerce'
-import { authenticateDemoUser } from '../../services/authService'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-import { BackToCatalog } from './BackToCatalog'
 
 const schema = z.object({
   identifier: z.string().trim().min(1, 'Masukkan username atau email.'),
@@ -16,7 +13,7 @@ const schema = z.object({
   remember: z.boolean(),
 })
 
-export function PortalLogin({ customer = false }) {
+export function PortalLogin() {
   const [visible, setVisible] = useState(false)
   const location = useLocation()
   const signIn = useCommerceStore((state) => state.signInPortal)
@@ -36,15 +33,7 @@ export function PortalLogin({ customer = false }) {
 
   async function enterPortal(credentials) {
     try {
-      const allowed =
-        !customer ||
-        (
-          await authenticateDemoUser(
-            useCommerceStore.getState().users,
-            credentials,
-          )
-        )?.role === ROLES.CUSTOMER
-      if (!allowed || !(await signIn(credentials)))
+      if (!(await signIn(credentials)))
         setError('root', { message: 'Username, email, atau kata sandi salah.' })
     } catch {
       setError('root', {
@@ -55,10 +44,7 @@ export function PortalLogin({ customer = false }) {
 
   return (
     <section className="auth-form" aria-labelledby="login-title">
-      {customer && <BackToCatalog />}
-      <h1 id="login-title">
-        {customer ? 'Masuk sebagai pembeli' : 'Selamat datang kembali'}
-      </h1>
+      <h1 id="login-title">Selamat datang kembali</h1>
       <p>Masuk dengan akun demo KingDeal untuk melanjutkan.</p>
       <form
         className="auth-fields"
@@ -119,13 +105,7 @@ export function PortalLogin({ customer = false }) {
         </Button>
       </form>
       <p className="auth-switch">
-        Belum punya akun?{' '}
-        <Link
-          to={customer ? '/customer/register' : '/register'}
-          state={customer ? location.state : undefined}
-        >
-          Daftar sekarang
-        </Link>
+        Belum punya akun? <Link to="/register">Daftar sekarang</Link>
       </p>
     </section>
   )

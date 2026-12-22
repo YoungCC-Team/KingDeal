@@ -4,7 +4,9 @@ import { Button } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { categoryIcons } from '../../features/catalog/categoryIcons'
+import { activeCatalogCategories } from '../../features/catalog/catalogQuery'
 import { ProductCard } from '../../features/catalog/ProductCard'
+import { isAvailableProduct } from '../../services/productPricing'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 
 export function Home() {
@@ -13,7 +15,10 @@ export function Home() {
   const products = useCommerceStore((state) => state.products)
   const transactions = useCommerceStore((state) => state.transactions)
   const featured = products
-    .filter(({ status, isFeatured }) => status === 'active' && isFeatured)
+    .filter(
+      (product) =>
+        product.isFeatured && isAvailableProduct(product, categories),
+    )
     .slice(0, 4)
   const unitsSold = new Map()
   for (const transaction of transactions) {
@@ -25,7 +30,10 @@ export function Home() {
       )
   }
   const bestSellers = products
-    .filter(({ id, status }) => status === 'active' && unitsSold.has(id))
+    .filter(
+      (product) =>
+        unitsSold.has(product.id) && isAvailableProduct(product, categories),
+    )
     .sort((a, b) => unitsSold.get(b.id) - unitsSold.get(a.id))
     .slice(0, 4)
 
@@ -33,7 +41,7 @@ export function Home() {
     <div className="container inner-page storefront">
       <section className="shop-hero">
         <div>
-          {user && <p className="eyebrow">Selamat datang, {user.name}</p>}
+          <p className="eyebrow">Selamat datang, {user.username}</p>
           <h1>Koleksi aksesori KingDeal</h1>
           <p>
             Temukan aksesori untuk kebutuhan harian atau belanja grosir. Produk
@@ -57,7 +65,7 @@ export function Home() {
           <h2>Belanja per kategori</h2>
         </div>
         <div className="category-grid">
-          {categories.map((category) => {
+          {activeCatalogCategories(categories).map((category) => {
             const Icon = categoryIcons[category.icon] ?? Gem
             return (
               <Link

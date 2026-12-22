@@ -1,4 +1,4 @@
-﻿import { ArrowDownWideNarrow, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowDownWideNarrow, SlidersHorizontal, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { EmptyState } from '../../components/common/EmptyState'
@@ -9,6 +9,7 @@ import { CatalogFilters } from '../../features/catalog/CatalogFilters'
 import { ProductCard } from '../../features/catalog/ProductCard'
 import {
   CATALOG_PATH,
+  activeCatalogCategories,
   catalogLocation,
   catalogSortOptions,
   readCatalogFilters,
@@ -22,9 +23,16 @@ export function Catalog() {
   const [mobileFilters, setMobileFilters] = useState(false)
   const products = useCommerceStore((state) => state.products)
   const categories = useCommerceStore((state) => state.categories)
+  const availableCategories = activeCatalogCategories(categories)
   const filters = readCatalogFilters(params, categories)
-  const visible = selectCatalogProducts(products, filters)
-  const filterKey = params.toString()
+  const bargainingEnabled = useCommerceStore((state) => state.bargainingEnabled)
+  const visible = selectCatalogProducts(
+    products,
+    filters,
+    categories,
+    bargainingEnabled,
+  )
+  const filterKey = JSON.stringify([params.toString(), filters.category?.id])
   const activeFilters = [
     ['q', filters.query && 'Cari: ' + filters.query],
     ['category', filters.category?.name],
@@ -79,7 +87,7 @@ export function Catalog() {
           <CatalogFilters
             key={filterKey}
             prefix="desktop-price"
-            categories={categories}
+            categories={availableCategories}
             filters={filters}
             resetLink={resetLink}
           />
@@ -168,7 +176,7 @@ export function Catalog() {
           <CatalogFilters
             key={filterKey}
             prefix="mobile-price"
-            categories={categories}
+            categories={availableCategories}
             filters={filters}
             resetLink={resetLink}
             onApply={() => setMobileFilters(false)}

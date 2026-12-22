@@ -1,6 +1,4 @@
 import {
-  Archive,
-  Boxes,
   ChartColumn,
   CircleDollarSign,
   ClipboardList,
@@ -12,7 +10,6 @@ import {
   Tags,
   UserRound,
 } from 'lucide-react'
-import { useLocation } from 'react-router-dom'
 import { Button } from '../ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
@@ -25,12 +22,10 @@ import '../../styles/admin.css'
 const ownerNavigation = [
   ['Ringkasan', [['/admin/dashboard', 'Dasbor', LayoutDashboard]]],
   [
-    'Katalog & stok',
+    'Katalog',
     [
       ['/admin/products', 'Produk', Package],
       ['/admin/categories', 'Kategori', Tags],
-      ['/admin/inventory', 'Inventaris', Boxes],
-      ['/admin/defective-products', 'Barang cacat', Archive],
     ],
   ],
   [
@@ -45,17 +40,9 @@ const ownerNavigation = [
   ],
   ['Akun', [['/admin/account', 'Pengaturan akun', UserRound]]],
 ]
-const pageLabels = new Map(
-  ownerNavigation.flatMap(([, links]) =>
-    links.map(([path, label]) => [path, label]),
-  ),
-)
-pageLabels.set('/admin/notifications', 'Notifikasi')
-
 export function OwnerLayout() {
   const user = usePortalUser(ROLES.ADMIN)
   const signOut = useCommerceStore((state) => state.signOut)
-  const { pathname } = useLocation()
 
   return (
     <PortalLayout
@@ -70,14 +57,6 @@ export function OwnerLayout() {
           <BrandWordmark />
         </div>
       )}
-      title={
-        <>
-          <span>Panel pemilik</span>
-          {pageLabels.has(pathname) && (
-            <strong>{pageLabels.get(pathname)}</strong>
-          )}
-        </>
-      }
       menuLabel="Menu pemilik"
       user={user}
       accountSubtitle="Pemilik toko"

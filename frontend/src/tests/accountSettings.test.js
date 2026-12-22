@@ -33,9 +33,9 @@ beforeEach(() => state().resetDemo())
 
 it('persists the updated admin username and profile photo and can remove the photo', async () => {
   await state().signInPortal(original)
+  const recordedName = admin().name
   expect(
     state().saveAccountProfile(ROLES.ADMIN, {
-      name: 'Admin KingDeal',
       username: ' Admin-Baru ',
       profilePhoto: photo,
     }),
@@ -43,7 +43,7 @@ it('persists the updated admin username and profile photo and can remove the pho
 
   await useCommerceStore.persist.rehydrate()
   expect(admin()).toMatchObject({
-    name: 'Admin KingDeal',
+    name: recordedName,
     username: 'admin-baru',
     profilePhoto: photo,
   })
@@ -54,7 +54,6 @@ it('persists the updated admin username and profile photo and can remove the pho
   ).toBe(true)
   expect(
     state().saveAccountProfile(ROLES.ADMIN, {
-      name: admin().name,
       username: admin().username,
       profilePhoto: null,
     }),
@@ -68,13 +67,11 @@ it('leaves the admin profile unchanged for duplicate usernames or invalid photos
   const before = admin()
   expect(
     state().saveAccountProfile(ROLES.ADMIN, {
-      name: 'Admin Baru',
       username: 'Customer',
     }).error,
   ).toMatch(/Username sudah digunakan/)
   expect(
     state().saveAccountProfile(ROLES.ADMIN, {
-      name: 'Admin Baru',
       username: 'admin-baru',
       profilePhoto: 'data:image/svg+xml;base64,PHN2Zy8+',
     }).error,

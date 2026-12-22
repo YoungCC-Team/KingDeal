@@ -53,11 +53,6 @@ const whatsappSchema = z
 
 export const registrationSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, 'Masukkan nama lengkap demo.')
-      .max(80, 'Nama maksimal 80 karakter.'),
     username: usernameSchema,
     email: z
       .string()
@@ -177,7 +172,8 @@ function usernameTaken(users, username, excludeId) {
 }
 
 export function prepareUsername(users, account, value) {
-  if (value === account.username) return { username: account.username }
+  if (value === account.username)
+    return { username: account.username, name: account.name }
   const username = usernameSchema.safeParse(value)
   if (!username.success) return { error: username.error.issues[0].message }
   if (
@@ -185,7 +181,11 @@ export function prepareUsername(users, account, value) {
     usernameTaken(users, username.data, account.id)
   )
     return { error: 'Username sudah digunakan.' }
-  return { username: username.data }
+  // Accounts created with a username alone derive their commerce name from it.
+  return {
+    username: username.data,
+    name: account.name === account.username ? username.data : account.name,
+  }
 }
 
 export async function prepareCustomerPasswordReset(
@@ -216,7 +216,7 @@ export async function createDemoCustomer(users, input) {
     const [first] = validated.error.issues
     return { field: first.path[0], error: first.message }
   }
-  const { name, username, email, phone, password } = validated.data
+  const { username, email, phone, password } = validated.data
   const conflict = registrationConflict(users, { username, email })
   if (conflict) return conflict
 
@@ -224,7 +224,7 @@ export async function createDemoCustomer(users, input) {
   return {
     user: {
       id,
-      name,
+      name: username,
       username,
       email,
       phone,

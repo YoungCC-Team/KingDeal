@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Menu } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Button } from '../ui/controls'
@@ -32,7 +32,6 @@ function PortalNavigation({ items, groups, label, onNavigate }) {
 
 export function PortalLayout({
   renderSidebarBrand,
-  title,
   menuLabel,
   user,
   accountSubtitle,
@@ -44,6 +43,9 @@ export function PortalLayout({
   accountAction,
 }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const sidebarId = useId()
+  const sidebarAction = `${sidebarCollapsed ? 'Tampilkan' : 'Sembunyikan'} ${menuLabel.toLowerCase()}`
   const closeMenu = () => setMenuOpen(false)
   const account = (
     <div className="portal-account">
@@ -65,11 +67,14 @@ export function PortalLayout({
   )
 
   return (
-    <div className={'portal-shell ' + className}>
+    <div
+      className={'portal-shell ' + className}
+      data-sidebar-collapsed={sidebarCollapsed || undefined}
+    >
       <a className="skip-link" href="#main-content">
         Lewati ke konten
       </a>
-      <aside className="portal-sidebar">
+      <aside className="portal-sidebar" id={sidebarId}>
         {renderSidebarBrand?.()}
         <PortalNavigation items={items} groups={groups} label={menuLabel} />
         {account}
@@ -77,15 +82,25 @@ export function PortalLayout({
       <div className="portal-content">
         <header className="portal-header">
           <Button
-            className="mobile-menu"
+            className="desktop-menu portal-menu-button"
+            variant="quiet"
+            aria-label={sidebarAction}
+            aria-controls={sidebarId}
+            aria-expanded={!sidebarCollapsed}
+            onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          >
+            <Menu size={21} aria-hidden="true" />
+          </Button>
+          <Button
+            className="mobile-menu portal-menu-button"
             variant="quiet"
             aria-label={'Buka ' + menuLabel.toLowerCase()}
+            aria-haspopup="dialog"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen(true)}
           >
             <Menu size={21} aria-hidden="true" />
           </Button>
-          <div className="portal-title">{title}</div>
           {search}
           <div className="portal-header-actions">{headerActions}</div>
         </header>

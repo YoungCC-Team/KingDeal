@@ -1,322 +1,306 @@
 import {
-  ArrowRight,
   ArrowUpRight,
-  CalendarDays,
+  Boxes,
   ChartNoAxesCombined,
   CircleDollarSign,
   ClipboardList,
-  Handshake,
-  ReceiptText,
+  PieChart,
+  TrendingDown,
+  TrendingUp,
 } from 'lucide-react'
-import { lazy, Suspense, useMemo } from 'react'
-import { Link } from 'react-router-dom'
-import { DataTable } from '../../components/common/DataTable'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useShallow } from 'zustand/react/shallow'
 import { StatCard } from '../../components/common/StatCard'
-import { Badge, Button, Card } from '../../components/ui/controls'
-import { ROLES } from '../../constants/commerce'
+import { Button, Card, Input } from '../../components/ui/controls'
+import { AdminPeriodSelect } from './AdminControls'
+import { buildDashboard } from '../../features/analytics/dashboardOverview'
 import {
-  calculateDashboardMetrics,
-  recentRevenue,
-  salesTotals,
-} from '../../features/analytics/dashboardMetrics'
-import { usePortalUser } from '../../features/auth/usePortalUser'
+  compareReportPeriods,
+  readReportPeriod,
+  reportDateRange,
+  reportPeriodLink,
+  reportPeriods,
+} from '../../features/analytics/salesReport'
+import { inventoryLocation } from '../../services/stockLedger'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-import { formatDate, formatPercent, formatRupiah } from '../../utils/format'
+import { formatPercent, formatRupiah } from '../../utils/format'
+import {
+  DashboardOrderQueue,
+  DashboardRecentOffers,
+  DashboardRecentTransactions,
+  DashboardTopProducts,
+} from './DashboardOperations'
+import { OrderValues } from './OrderValues'
 
 const RevenueChart = lazy(() =>
   import('../../features/analytics/RevenueChart').then(({ RevenueChart }) => ({
     default: RevenueChart,
   })),
 )
-
-const sellerColumns = [
-  { key: 'name', label: 'Produk' },
-  {
-    key: 'quantity',
-    label: 'Terjual',
-    align: 'end',
-    render: ({ quantity }) => quantity + ' unit',
-  },
-]
-const stockColumns = [
-  { key: 'name', label: 'Produk' },
-  {
-    key: 'stock',
-    label: 'Stok tersedia',
-    align: 'end',
-    render: ({ stock }) => stock + ' unit',
-  },
-]
-const dashboardDate = new Intl.DateTimeFormat('id-ID', {
-  dateStyle: 'full',
-  timeZone: 'Asia/Jakarta',
+const DealChart = lazy(() =>
+  import('../../features/analytics/RevenueChart').then(({ DealChart }) => ({
+    default: DealChart,
+  })),
+)
+const count = (value) => value.toLocaleString('id-ID')
+const selectDashboardData = (state) => ({
+  transactions: state.transactions,
+  orders: state.orders,
+  products: state.products,
+  categories: state.categories,
+  negotiations: state.negotiations,
+  negotiationEvents: state.negotiationEvents,
+  users: state.users,
+  defectiveProducts: state.defectiveProducts,
+  inventoryMovements: state.inventoryMovements,
 })
 
-function RecentTransactions({ transactions }) {
+function DashboardPeriod({ filters, onApply }) {
+  const [draft, setDraft] = useState(null)
+  const invalid =
+    draft && reportDateRange({ period: 'custom', ...draft }).invalid
+  function change(period) {
+    if (period === 'custom')
+      setDraft({ start: filters.start, end: filters.end })
+    else {
+      setDraft(null)
+      onApply({ period, start: '', end: '' })
+    }
+  }
+  function apply(event) {
+    event.preventDefault()
+    if (invalid) return
+    onApply({ period: 'custom', ...draft })
+    setDraft(null)
+  }
   return (
-    <section
-      className="admin-panel"
-      aria-labelledby="recent-transactions-title"
-    >
+    <div className="dashboard-period">
+      <AdminPeriodSelect
+        id="dashboard-period"
+        label="Periode dasbor (WIB)"
+        value={draft ? 'custom' : filters.period}
+        onChange={({ target }) => change(target.value)}
+      >
+        {reportPeriods.map(([key, label]) => (
+          <option key={key} value={key}>
+            {label}
+          </option>
+        ))}
+      </AdminPeriodSelect>
+      {!draft && filters.period === 'custom' && (
+        <Button variant="quiet" onClick={() => change('custom')}>
+          Ubah rentang
+        </Button>
+      )}
+      {draft && (
+        <form className="dashboard-date-filter" onSubmit={apply}>
+          <Input
+            id="dashboard-start"
+            label="Tanggal mulai"
+            type="date"
+            required
+            value={draft.start}
+            onChange={({ target }) =>
+              setDraft({ ...draft, start: target.value })
+            }
+          />
+          <Input
+            id="dashboard-end"
+            label="Tanggal akhir"
+            type="date"
+            required
+            value={draft.end}
+            onChange={({ target }) => setDraft({ ...draft, end: target.value })}
+          />
+          {invalid && (
+            <p role="alert" className="field-error">
+              Isi tanggal mulai dan akhir dengan urutan yang benar.
+            </p>
+          )}
+          <div className="admin-row-actions">
+            <Button type="submit" disabled={Boolean(invalid)}>
+              Terapkan
+            </Button>
+            <Button variant="secondary" onClick={() => setDraft(null)}>
+              Batal
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function periodComparison(value, previous, format) {
+  const result = compareReportPeriods(value, previous, format)
+  if (result.delta === undefined) return null
+  const Icon = result.delta > 0 ? TrendingUp : TrendingDown
+  return (
+    <>
+      {Boolean(result.delta) && <Icon size={14} aria-hidden="true" />}
+      <span title={result.label}>{result.change}</span>
+    </>
+  )
+}
+
+function MainStats({ metrics, filters }) {
+  const { finance, placed, previousOrders, restock } = metrics
+  const previous = finance.previous?.count ? finance.previous : null
+  const financialComparison = (key) =>
+    periodComparison(finance.total[key], previous?.[key])
+  return (
+    <div className="stat-grid dashboard-main-stats">
+      <StatCard
+        icon={CircleDollarSign}
+        label="Total Penjualan"
+        value={formatRupiah(finance.total.revenue)}
+        comparison={financialComparison('revenue')}
+        to={reportPeriodLink('/admin/finance', filters)}
+      />
+      <StatCard
+        icon={ChartNoAxesCombined}
+        label="Laba Kotor"
+        value={formatRupiah(finance.total.grossProfit)}
+        details={
+          finance.total.missingCosts
+            ? 'Modal historis belum lengkap'
+            : undefined
+        }
+        comparison={financialComparison('grossProfit')}
+        to={reportPeriodLink('/admin/finance', filters, {
+          tab: 'profitability',
+        })}
+      />
+      <StatCard
+        icon={ClipboardList}
+        label="Total Pesanan"
+        value={count(placed.total)}
+        comparison={periodComparison(
+          placed.total,
+          previousOrders?.total,
+          'count',
+        )}
+        to={reportPeriodLink('/admin/orders', filters)}
+      />
+      <StatCard
+        icon={Boxes}
+        label="Stok Menipis"
+        value={count(restock.low)}
+        to={inventoryLocation() + '?stock=low&status=active'}
+      />
+    </div>
+  )
+}
+
+function ChartLoading() {
+  return (
+    <p className="admin-chart-loading" role="status">
+      Memuat grafik…
+    </p>
+  )
+}
+
+function DashboardRevenue({ trend, report }) {
+  return (
+    <Card className="dashboard-card dashboard-revenue">
       <div className="dashboard-section-heading">
-        <h2 id="recent-transactions-title">Transaksi terbaru</h2>
-        <Link to="/admin/finance">
-          Lihat keuangan <ArrowUpRight size={15} aria-hidden="true" />
+        <h2>Grafik Penjualan</h2>
+        <Link to={report}>
+          Lihat Laporan <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       </div>
-      {transactions.length ? (
-        <ul className="dashboard-transactions">
-          {transactions.map((transaction) => (
-            <li key={transaction.id}>
-              <Link
-                className="dashboard-transaction"
-                to={
-                  '/admin/orders?' +
-                  new URLSearchParams({ order: transaction.orderId })
-                }
-              >
-                <span className="dashboard-transaction-icon">
-                  <ReceiptText size={21} aria-hidden="true" />
-                </span>
-                <span className="dashboard-transaction-name">
-                  <strong>
-                    {transaction.items.map(({ name }) => name).join(', ')}
-                  </strong>
-                  <small>{transaction.orderId}</small>
-                </span>
-                <time dateTime={transaction.createdAt}>
-                  {formatDate(transaction.createdAt)}
-                </time>
-                <span className="dashboard-transaction-amount">
-                  <strong>
-                    {formatRupiah(salesTotals(transaction.items).revenue)}
-                  </strong>
-                  <Badge tone="green">Dikonfirmasi</Badge>
-                </span>
-                <ArrowUpRight
-                  className="dashboard-transaction-arrow"
-                  size={17}
-                  aria-hidden="true"
-                />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      {trend.rows.length ? (
+        <Suspense fallback={<ChartLoading />}>
+          <RevenueChart {...trend} />
+        </Suspense>
       ) : (
-        <p className="admin-empty">Belum ada transaksi terkonfirmasi.</p>
+        <p className="dashboard-chart-empty">
+          Belum ada penjualan pada periode ini.
+        </p>
       )}
-    </section>
+    </Card>
+  )
+}
+
+function DashboardBargaining({ negotiations }) {
+  return (
+    <Card className="dashboard-card dashboard-bargaining">
+      <div className="dashboard-chart-heading">
+        <h2>Performa Smart Bargaining</h2>
+        <span className="stat-icon">
+          <PieChart size={16} aria-hidden="true" />
+        </span>
+      </div>
+      <div className="dashboard-bargaining-summary">
+        <div className="dashboard-deal-gauge">
+          {negotiations.total > 0 && (
+            <Suspense fallback={<ChartLoading />}>
+              <DealChart
+                agreed={negotiations.agreed}
+                total={negotiations.total}
+              />
+            </Suspense>
+          )}
+          <div className="dashboard-deal-number">
+            <strong>{formatPercent(negotiations.success, 2)}</strong>
+            <span>Berhasil deal</span>
+          </div>
+        </div>
+        {negotiations.total > 0 ? (
+          <OrderValues
+            values={[
+              ['Total sesi', count(negotiations.total)],
+              ['Berhasil deal', count(negotiations.agreed)],
+              ['Menunggu respons', count(negotiations.waiting)],
+              ['Pembelian terbayar', count(negotiations.paid)],
+            ]}
+          />
+        ) : (
+          <p className="dashboard-meta">
+            Belum ada aktivitas negosiasi pada periode ini.
+          </p>
+        )}
+      </div>
+    </Card>
   )
 }
 
 export function Dashboard() {
-  const transactions = useCommerceStore((state) => state.transactions)
-  const orders = useCommerceStore((state) => state.orders)
-  const products = useCommerceStore((state) => state.products)
-  const negotiations = useCommerceStore((state) => state.negotiations)
-  const defectiveProducts = useCommerceStore((state) => state.defectiveProducts)
-  const { id: adminId } = usePortalUser(ROLES.ADMIN)
-  const notifications = useCommerceStore((state) => state.notifications)
-  const latestActivity = notifications
-    .filter(({ userId }) => userId === adminId)
-    .toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 5)
-  const metrics = useMemo(
-    () =>
-      calculateDashboardMetrics({
-        transactions,
-        orders,
-        products,
-        negotiations,
-      }),
-    [transactions, orders, products, negotiations],
-  )
-  const topStock = products
-    .filter(({ status, stock }) => status === 'active' && stock > 0)
-    .toSorted((first, second) => second.stock - first.stock)
-  const totalStock = topStock.reduce((sum, product) => sum + product.stock, 0)
-  const defectiveUnits = defectiveProducts.reduce(
-    (sum, record) => sum + record.quantity,
-    0,
-  )
-  const salesTrend = recentRevenue(metrics.dailyRevenue)
-  const weeklyRevenue = salesTrend.reduce((sum, day) => sum + day.revenue, 0)
-  const stats = [
-    [
-      CircleDollarSign,
-      'Pendapatan',
-      formatRupiah(metrics.revenue),
-      '/admin/finance#penjualan',
-      true,
-    ],
-    [
-      ChartNoAxesCombined,
-      'Laba kotor',
-      formatRupiah(metrics.grossProfit),
-      '/admin/finance#laba-kotor',
-    ],
-    [
-      ReceiptText,
-      'Transaksi',
-      metrics.transactionCount,
-      '/admin/finance#transaksi-terkonfirmasi',
-    ],
-    [
-      ClipboardList,
-      'Pesanan menunggu',
-      metrics.pendingOrderCount,
-      '/admin/orders?status=pending',
-    ],
-  ]
-
+  const data = useCommerceStore(useShallow(selectDashboardData))
+  const [params, setParams] = useSearchParams()
+  const filters = useMemo(() => readReportPeriod(params, '30'), [params])
+  const metrics = useMemo(() => buildDashboard(data, filters), [data, filters])
+  const report = reportPeriodLink('/admin/reports', filters)
   return (
     <div className="owner-dashboard">
       <header className="dashboard-heading">
-        <div>
-          <div className="dashboard-date">
-            <CalendarDays size={16} aria-hidden="true" />
-            <span>{dashboardDate.format(new Date())}</span>
-            <Badge tone="gold">Data demo</Badge>
-          </div>
-          <h1>Ringkasan bisnis</h1>
-        </div>
-        <Button to="/admin/orders" variant="gold">
-          Kelola pesanan <ArrowRight size={15} aria-hidden="true" />
-        </Button>
+        <h1>Dashboard</h1>
+        <DashboardPeriod
+          filters={filters}
+          onApply={({ period, start, end }) =>
+            setParams(
+              period === 'custom' ? { period, start, end } : { period },
+              { replace: true, preventScrollReset: true },
+            )
+          }
+        />
       </header>
-      <div className="stat-grid">
-        {stats.map(([icon, label, value, to, highlighted]) => (
-          <StatCard
-            key={label}
-            icon={icon}
-            label={label}
-            value={value}
-            to={to}
-            highlighted={highlighted}
-          />
-        ))}
+      <MainStats metrics={metrics} filters={filters} />
+      <div className="dashboard-pair dashboard-pair--wide dashboard-sales-row">
+        <DashboardRevenue trend={metrics.finance.trend} report={report} />
+        <DashboardBargaining negotiations={metrics.negotiations} />
       </div>
-      <div className="dashboard-workspace">
-        <div className="dashboard-primary">
-          <section
-            className="dashboard-trend"
-            aria-labelledby="dashboard-trend-title"
-          >
-            <div className="dashboard-trend-heading">
-              <h2 id="dashboard-trend-title">Tren penjualan</h2>
-              <ChartNoAxesCombined size={21} aria-hidden="true" />
-            </div>
-            <p>7 hari terakhir</p>
-            <strong>{formatRupiah(weeklyRevenue)}</strong>
-            <Suspense
-              fallback={
-                <p className="admin-chart-loading" role="status">
-                  Memuat grafik?
-                </p>
-              }
-            >
-              <RevenueChart rows={salesTrend} variant="dark" />
-            </Suspense>
-            <Link to="/admin/reports">
-              Lihat laporan <ArrowUpRight size={15} aria-hidden="true" />
-            </Link>
-          </section>
-          <RecentTransactions transactions={metrics.recentTransactions} />
-          <div className="dashboard-grid">
-            <Card className="dashboard-card">
-              <h2>Produk terlaris</h2>
-              {metrics.bestSellers.length ? (
-                <DataTable
-                  caption="Produk terlaris"
-                  rows={metrics.bestSellers}
-                  columns={sellerColumns}
-                />
-              ) : (
-                <p>Belum ada produk terjual.</p>
-              )}
-            </Card>
-            <Card className="dashboard-card">
-              <h2>Stok terbanyak</h2>
-              <p>
-                {metrics.lowStockCount} produk stok rendah atau habis.{' '}
-                {metrics.outOfStockCount} produk aktif kehabisan stok.
-              </p>
-              {topStock.length ? (
-                <DataTable
-                  caption="Produk dengan stok terbanyak"
-                  rows={topStock.slice(0, 4)}
-                  columns={stockColumns}
-                />
-              ) : (
-                <p>Belum ada stok yang tersedia.</p>
-              )}
-            </Card>
-          </div>
-        </div>
-        <div className="dashboard-secondary">
-          <Card className="dashboard-card dashboard-summary">
-            <div className="dashboard-section-heading">
-              <h2>Inventaris</h2>
-              <Link to="/admin/inventory">
-                Lihat stok <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-            </div>
-            <dl>
-              <div>
-                <dt>Produk</dt>
-                <dd>{metrics.productCount}</dd>
-              </div>
-              <div>
-                <dt>Total stok tersedia</dt>
-                <dd>{totalStock}</dd>
-              </div>
-              <div>
-                <dt>Unit cacat tercatat</dt>
-                <dd>{defectiveUnits}</dd>
-              </div>
-            </dl>
-          </Card>
-          <Card className="dashboard-card dashboard-summary">
-            <div className="dashboard-section-heading">
-              <h2>Hasil negosiasi</h2>
-              <Handshake size={18} aria-hidden="true" />
-            </div>
-            <dl>
-              <div>
-                <dt>Kesepakatan</dt>
-                <dd>
-                  {metrics.negotiations.agreed} dari{' '}
-                  {metrics.negotiations.total} (
-                  {formatPercent(metrics.negotiations.agreementRate)})
-                </dd>
-              </div>
-              <div>
-                <dt>Rata-rata harga per unit</dt>
-                <dd>{formatRupiah(metrics.negotiations.averageDealPrice)}</dd>
-              </div>
-            </dl>
-          </Card>
-          <Card className="dashboard-card">
-            <div className="section-header">
-              <h2>Aktivitas terbaru</h2>
-              <Link to="/admin/notifications">Lihat notifikasi</Link>
-            </div>
-            {latestActivity.length ? (
-              <ul className="activity-list">
-                {latestActivity.map((notice) => (
-                  <li key={notice.id}>
-                    <p>{notice.message}</p>
-                    <time dateTime={notice.createdAt}>
-                      {formatDate(notice.createdAt)}
-                    </time>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Belum ada aktivitas.</p>
-            )}
-          </Card>
-        </div>
+      <div className="dashboard-pair dashboard-pair--wide">
+        <DashboardRecentTransactions
+          rows={metrics.recentTransactions}
+          filters={filters}
+        />
+        <DashboardRecentOffers rows={metrics.recentOffers} filters={filters} />
+      </div>
+      <div className="dashboard-pair dashboard-pair--wide">
+        <DashboardOrderQueue rows={metrics.recentOrders} />
+        <DashboardTopProducts sellers={metrics.sellers} />
       </div>
     </div>
   )

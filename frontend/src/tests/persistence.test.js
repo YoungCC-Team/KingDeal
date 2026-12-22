@@ -195,6 +195,81 @@ it('finishes hydration even when LocalStorage contains unreadable JSON', async (
   expect(demoDataSchema.safeParse(useCommerceStore.getState()).success).toBe(
     true,
   )
+  useCommerceStore.setState({
+    wholesaleRules: { minimumQuantity: 23, eligibleUnit: 'pcs' },
+  })
+  expect(localStorage.getItem(STORAGE_KEY)).toBe('unreadable')
+})
+
+it('upgrades v7 admin history without repricing or replacing existing data', async () => {
+  const state = createDemoData()
+  delete state.bargainingDefaults
+  const seeded = state.defectiveProducts[0]
+  const originalCost = seeded.unitCost
+  const customProduct = state.products.find(({ id }) => id === seeded.productId)
+  customProduct.costPrice += 200
+  const oldDefect = {
+    ...seeded,
+    id: 'legacy-custom-defect',
+    reason: 'Cacat tercatat sebelum migrasi',
+  }
+  state.defectiveProducts.push(oldDefect)
+  state.inventoryMovements.push({
+    id: 'legacy-custom-movement',
+    type: 'defective',
+    productId: oldDefect.productId,
+    reason: oldDefect.reason,
+    createdAt: oldDefect.createdAt,
+    quantityChange: -oldDefect.quantity,
+  })
+  for (const defect of state.defectiveProducts) delete defect.unitCost
+  for (const movement of state.inventoryMovements)
+    delete movement.defectiveProductId
+  for (const order of state.orders) {
+    delete order.confirmedAt
+    delete order.paidAt
+  }
+  state.users.find(({ id }) => id === DEMO_USER_IDS.admin).username = 'youngcc'
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 7, state }))
+  await useCommerceStore.persist.rehydrate()
+  const restored = useCommerceStore.getState()
+
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEY)).version).toBe(
+    STORAGE_VERSION,
+  )
+  expect(restored.bargainingDefaults).toEqual({
+    maxAttempts: 3,
+    expirationMinutes: 15,
+    cooldownMinutes: 15,
+  })
+  expect(restored.users).toEqual(state.users)
+  expect(restored.products).toEqual(state.products)
+  expect(restored.transactions).toEqual(state.transactions)
+  expect(restored.negotiations).toEqual(state.negotiations)
+  expect(restored.orders.map(({ items }) => items)).toEqual(
+    state.orders.map(({ items }) => items),
+  )
+  expect(restored.orders[0].paidAt).toBe(
+    state.transactions.find(({ orderId }) => orderId === restored.orders[0].id)
+      .createdAt,
+  )
+  expect(restored.orders[0].confirmedAt).toBe(
+    state.inventoryMovements.find(
+      ({ orderId }) => orderId === restored.orders[0].id,
+    ).createdAt,
+  )
+  expect(restored.defectiveProducts[0].unitCost).toBe(originalCost)
+  expect(restored.defectiveProducts.at(-1)).toEqual(oldDefect)
+  expect(restored.inventoryMovements.at(-1)).toMatchObject({
+    defectiveProductId: oldDefect.id,
+  })
+  await useCommerceStore.persist.rehydrate()
+  expect(useCommerceStore.getState().inventoryMovements).toEqual(
+    restored.inventoryMovements,
+  )
+  expect(await restored.signInPortal({ ...admin, identifier: 'youngcc' })).toBe(
+    true,
+  )
 })
 
 it('resolves old pending negotiations with saved rules while keeping completed history', async () => {
@@ -260,7 +335,6 @@ it('resolves old pending negotiations with saved rules while keeping completed h
 
 it('forces the customer role, prevents duplicate identifiers, and stores a verifier instead of the password', async () => {
   const data = {
-    name: 'Akun Contoh',
     username: 'akun-contoh',
     email: 'contoh@example.test',
     phone: '081234560002',
@@ -271,7 +345,10 @@ it('forces the customer role, prevents duplicate identifiers, and stores a verif
   }
   const { registerCustomer } = useCommerceStore.getState()
   const created = await registerCustomer(data)
-  expect(created.user).toMatchObject({ role: ROLES.CUSTOMER })
+  expect(created.user).toMatchObject({
+    role: ROLES.CUSTOMER,
+    name: data.username,
+  })
   await useCommerceStore.persist.rehydrate()
   expect(
     await useCommerceStore

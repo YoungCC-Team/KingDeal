@@ -1,4 +1,4 @@
-﻿import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, expect, it } from 'vitest'
 import { useCommerceStore } from '../stores/useCommerceStore'
 import {
   selectCatalogProducts,
@@ -27,6 +27,12 @@ beforeEach(() => useCommerceStore.getState().resetDemo())
 
 it('persists authorized products and categories without changing historical prices', async () => {
   const store = useCommerceStore.getState()
+  const bargainingDefaults = {
+    maxAttempts: 4,
+    expirationMinutes: 20,
+    cooldownMinutes: 25,
+  }
+  useCommerceStore.setState({ bargainingDefaults })
   expect(store.saveProduct(null, product).error).toBeTruthy()
   await store.signInPortal(admin)
   expect(
@@ -52,6 +58,10 @@ it('persists authorized products and categories without changing historical pric
   ).toBeUndefined()
   await useCommerceStore.persist.rehydrate()
   const state = useCommerceStore.getState()
+  expect(state.bargainingDefaults).toEqual(bargainingDefaults)
+  expect(
+    state.negotiationSettings.find((rule) => rule.productId === productId),
+  ).toMatchObject(bargainingDefaults)
   const visible = selectCatalogProducts(
     state.products,
     readCatalogFilters(new URLSearchParams('q=KD-TEST'), state.categories),
@@ -67,7 +77,8 @@ it('persists authorized products and categories without changing historical pric
     state.inventoryMovements.filter((row) => row.productId === productId),
   ).toHaveLength(1)
   expect(
-    store.saveProduct(productId, { ...product, status: 'inactive' }).error,
+    store.saveProduct(productId, { ...product, status: 'inactive' }, true)
+      .error,
   ).toBeUndefined()
   expect(
     selectCatalogProducts(
@@ -107,9 +118,15 @@ it('reconciles stock movements, defect processing, and low-stock notifications',
   ).toBeUndefined()
   const state = useCommerceStore.getState()
   const defect = state.defectiveProducts.at(-1)
-  expect(defect).toMatchObject({ productId, quantity: 9, status: 'recorded' })
+  expect(defect).toMatchObject({
+    productId,
+    quantity: 9,
+    unitCost: 5000,
+    status: 'recorded',
+  })
   expect(state.inventoryMovements.at(-1)).toMatchObject({
     sku: product.sku,
+    defectiveProductId: defect.id,
     stockBefore: 12,
     stockAfter: 3,
     quantityChange: -9,
@@ -125,6 +142,15 @@ it('reconciles stock movements, defect processing, and low-stock notifications',
   )
   expect(store.advanceDefect(defect.id).error).toBeUndefined()
   expect(store.advanceDefect(defect.id).error).toBeTruthy()
+  expect(
+    store.saveProduct(productId, { ...product, costPrice: 6000 }).error,
+  ).toBeUndefined()
+  await useCommerceStore.persist.rehydrate()
+  const savedDefect = useCommerceStore.getState().defectiveProducts.at(-1)
+  expect(savedDefect.quantity * savedDefect.unitCost).toBe(45000)
+  expect(
+    useCommerceStore.getState().inventoryMovements.at(-1).defectiveProductId,
+  ).toBe(savedDefect.id)
   expect(
     useCommerceStore.getState().products.find(({ id }) => id === productId)
       .stock,

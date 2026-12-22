@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { evaluateOffer } from '../services/bargaining'
 import { displayedOfferStatus } from '../services/customerCommerce'
 import { useCommerceStore } from '../stores/useCommerceStore'
@@ -31,6 +31,12 @@ it('evaluates accepted, countered and rejected offers against valid rules', () =
     status: 'rejected',
   })
   expect(evaluateOffer(10000, 12000, 9600, rules)).toBeNull()
+  expect(
+    evaluateOffer(11999, 12000, 5000, { ...rules, autoAcceptPrice: 12000 }),
+  ).toEqual({
+    status: 'counter_offered',
+    counterPrice: 11999,
+  })
 })
 
 it('counts rejected submissions across refresh and starts a new session after cooldown', async () => {

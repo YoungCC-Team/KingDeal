@@ -41,7 +41,9 @@ export function Home() {
     <div className="container inner-page storefront">
       <section className="shop-hero">
         <div>
-          <p className="eyebrow">Selamat datang, {user.username}</p>
+          <p className="eyebrow">
+            {user ? `Selamat datang, ${user.username}` : 'King Aksesoris'}
+          </p>
           <h1>Koleksi aksesori KingDeal</h1>
           <p>
             Temukan aksesori untuk kebutuhan harian atau belanja grosir. Produk

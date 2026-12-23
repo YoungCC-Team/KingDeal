@@ -16,7 +16,7 @@ export function AuthLayout() {
           </p>
         </aside>
         <div className="auth-page-panel">
-          <BrandLogo to="/login" />
+          <BrandLogo to="/customer/catalog" label="King Aksesoris, katalog" />
           <div className="auth-page-content">
             <Outlet />
           </div>

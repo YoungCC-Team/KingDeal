@@ -7,6 +7,7 @@ import { Badge, Button, Input } from '../../components/ui/controls'
 import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
+import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { ProductMedia } from '../../features/catalog/ProductCard'
 import {
   CATALOG_PATH,
@@ -44,6 +45,8 @@ function ProductDetailView({ id, params, showOffer }) {
     state.categories.find((entry) => entry.id === product?.categoryId),
   )
   const addToCart = useCommerceStore((state) => state.addToCart)
+  const guestItems = useGuestCart((state) => state.items)
+  const addGuestItem = useGuestCart((state) => state.addItem)
   const submitOffer = useCommerceStore((state) => state.submitOffer)
   const minimum = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
@@ -66,7 +69,7 @@ function ProductDetailView({ id, params, showOffer }) {
     return () => clearInterval(timer)
   }, [showOffer, canOffer])
   const session =
-    showOffer && canOffer
+    showOffer && canOffer && user
       ? offerSession(negotiations, user.id, id, terms, now, settings)
       : null
   const waitSeconds = session?.cooldownUntil
@@ -93,10 +96,11 @@ function ProductDetailView({ id, params, showOffer }) {
     product?.variants.find(({ id }) => id === chosenVariant)?.id ??
     product?.variants[0]?.id
   const mode = useCommerceStore((state) =>
-    previewPurchaseMode(state, user.id, {
-      productId: id,
-      quantity: Number(quantity),
-    }),
+    previewPurchaseMode(
+      user ? state : { ...state, cartItems: guestItems },
+      user?.id ?? GUEST_CART_ID,
+      { productId: id, quantity: Number(quantity) },
+    ),
   )
   const basePrice = product?.[mode + 'Price'] ?? 0
   const offerParams = new URLSearchParams({
@@ -115,9 +119,10 @@ function ProductDetailView({ id, params, showOffer }) {
       variantId,
       mode,
     }
+    const addItem = user ? addToCart : addGuestItem
     const result = showOffer
       ? submitOffer({ ...input, offerPrice: Number(fields.get('offerPrice')) })
-      : addToCart(input)
+      : addItem(input)
     if (result.error) {
       if (showOffer) setOfferError(result.error)
       else toast.error(result.error)

@@ -96,6 +96,11 @@ export const routes = [
     children: [
       { index: true, element: <PortalEntry /> },
       { path: 'admin/login', element: <Navigate to="/login" replace /> },
+      { path: 'customer/login', element: <LegacyRedirect path="/login" /> },
+      {
+        path: 'customer/register',
+        element: <LegacyRedirect path="/register" />,
+      },
       { path: 'owner/*', element: <LegacyRedirect admin /> },
       { path: 'catalog', element: <LegacyRedirect path="/customer/catalog" /> },
       {
@@ -145,20 +150,20 @@ export const routes = [
       },
       {
         path: 'customer',
-        element: <RequireRole role={ROLES.CUSTOMER} />,
+        element: <CustomerLayout />,
         children: [
+          { index: true, element: <Navigate to="catalog" replace /> },
+          { path: 'home', element: <Home /> },
+          { path: 'catalog', element: <Catalog /> },
+          { path: 'products/:id', element: <ProductDetail /> },
+          { path: 'cart', element: <CustomerCart /> },
           {
-            element: <CustomerLayout />,
+            element: <RequireRole role={ROLES.CUSTOMER} />,
             children: [
-              { index: true, element: <Navigate to="home" replace /> },
-              { path: 'home', element: <Home /> },
-              { path: 'catalog', element: <Catalog /> },
-              { path: 'products/:id', element: <ProductDetail /> },
               {
                 path: 'products/:id/offer',
                 element: <ProductDetail showOffer />,
               },
-              { path: 'cart', element: <CustomerCart /> },
               { path: 'checkout', element: <CustomerCheckout /> },
               { path: 'orders', element: <CustomerOrders /> },
               { path: 'orders/:id', element: <CustomerOrderDetail /> },
@@ -168,9 +173,9 @@ export const routes = [
                 path: 'notifications',
                 element: <Notifications role={ROLES.CUSTOMER} />,
               },
-              { path: '*', element: <Navigate to="/404" replace /> },
             ],
           },
+          { path: '*', element: <Navigate to="/404" replace /> },
         ],
       },
       {
@@ -221,14 +226,9 @@ export const routes = [
           },
         ],
       },
-      {
-        element: <RequireRole />,
-        children: [
-          { path: '403', element: <RouteError status={403} /> },
-          { path: '404', element: <RouteError status={404} /> },
-          { path: '*', element: <Navigate to="/404" replace /> },
-        ],
-      },
+      { path: '403', element: <RouteError status={403} /> },
+      { path: '404', element: <RouteError status={404} /> },
+      { path: '*', element: <Navigate to="/404" replace /> },
     ],
   },
 ]

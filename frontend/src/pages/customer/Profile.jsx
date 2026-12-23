@@ -1,12 +1,12 @@
 import { Badge, Button, Card } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { ProfileForm } from '../../features/auth/ProfileForm'
+import { useCustomerSignOut } from '../../features/auth/useCustomerSignOut'
 import { usePortalUser } from '../../features/auth/usePortalUser'
-import { useCommerceStore } from '../../stores/useCommerceStore'
 
 export function Profile() {
   const user = usePortalUser(ROLES.CUSTOMER)
-  const signOut = useCommerceStore((state) => state.signOut)
+  const signOut = useCustomerSignOut()
 
   return (
     <div className="container inner-page">

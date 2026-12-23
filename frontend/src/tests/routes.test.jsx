@@ -642,13 +642,31 @@ describe('admin data pages', () => {
   })
 })
 
-describe('authentication-first routing', () => {
+describe('public storefront and protected portals', () => {
   it.each([
-    '/',
-    '/customer/catalog',
-    '/customer/products/gelang-titanium',
-    '/cart',
+    ['/', '/customer/catalog', 'Katalog aksesori'],
+    ['/customer', '/customer/catalog', 'Katalog aksesori'],
+    ['/customer/catalog', '/customer/catalog', 'Katalog aksesori'],
+    [
+      '/customer/products/gelang-titanium',
+      '/customer/products/gelang-titanium',
+      'Gelang Titanium',
+    ],
+    ['/cart', '/customer/cart', 'Keranjang'],
+  ])('opens %s for guests', async (path, destination, heading) => {
+    const router = openPage(path)
+    expect(
+      await screen.findByRole('heading', { name: heading }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(destination)
+    expect(portalSession.getState().userId).toBeNull()
+  })
+
+  it.each([
+    '/customer/products/gelang-titanium/offer',
     '/customer/checkout',
+    '/customer/orders',
+    '/customer/profile',
     '/admin/dashboard',
     '/admin/login',
   ])('requires unified login at %s', async (path) => {
@@ -659,7 +677,7 @@ describe('authentication-first routing', () => {
     expect(router.state.location.pathname).toBe('/login')
   })
 
-  it('logs in with the customer email, opens the storefront, and sends guests back on logout', async () => {
+  it('logs in with the customer email and opens the public catalog on logout', async () => {
     const user = userEvent.setup()
     const router = openPage('/login')
     await submitLogin(user, {
@@ -681,14 +699,54 @@ describe('authentication-first routing', () => {
     expect(router.state.location.pathname).toBe('/customer/home')
     await user.click(screen.getByRole('button', { name: 'Keluar' }))
     expect(
-      await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
+      await screen.findByRole('heading', { name: 'Katalog aksesori' }),
     ).toBeInTheDocument()
     expect(portalSession.getState().userId).toBeNull()
   })
 
+  it('carries a guest cart into checkout after customer sign-in', async () => {
+    const user = userEvent.setup()
+    const router = openPage('/customer/products/gelang-titanium')
+    await user.click(
+      screen.getByRole('button', { name: 'Tambah ke keranjang' }),
+    )
+    await user.click(screen.getByRole('link', { name: /Keranjang, 1 unit/ }))
+    expect(
+      await screen.findByRole('table', { name: 'Keranjang saya' }),
+    ).toBeInTheDocument()
+    expect(portalSession.getState().userId).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Lanjut checkout' }))
+    await submitLogin(user, customer)
+    expect(
+      await screen.findByRole('heading', { name: 'Checkout' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/customer/checkout')
+    expect(useCommerceStore.getState().cartItems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          customerId: DEMO_USER_IDS.customer,
+          productId: 'gelang-titanium',
+          quantity: 1,
+        }),
+      ]),
+    )
+  }, 12000)
+
+  it('returns from login to the selected product and quantity when starting an offer', async () => {
+    const router = openPage('/customer/products/jepit-mutiara/offer?quantity=2')
+    await submitLogin(userEvent.setup(), customer)
+    expect(
+      await screen.findByRole('form', { name: 'Tawar harga' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(
+      '/customer/products/jepit-mutiara/offer',
+    )
+    expect(screen.getByLabelText('Jumlah')).toHaveValue(2)
+  })
+
   it.each([
     [customer, '/admin/dashboard', 'Kembali ke beranda', '/customer/home'],
-    [admin, '/customer/cart', 'Kembali ke beranda', '/admin/dashboard'],
+    [admin, '/customer/orders', 'Kembali ke beranda', '/admin/dashboard'],
   ])(
     'rejects direct navigation to another role’s routes',
     async (account, path, link, destination) => {
@@ -707,7 +765,7 @@ describe('authentication-first routing', () => {
 
   it('opens the admin dashboard only after successful admin login', async () => {
     const user = userEvent.setup()
-    const router = openPage('/')
+    const router = openPage('/admin')
     await submitLogin(user, { ...admin, password: 'salah' })
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Username, email, atau kata sandi salah.',

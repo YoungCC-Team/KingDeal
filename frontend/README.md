@@ -99,7 +99,7 @@ Suite Vitest mencakup login dan hak akses, pengelolaan stok, negosiasi, checkout
 
 ## 9. Akun demonstrasi untuk juri
 
-Semua pengguna masuk melalui `/login`. Akun pelanggan menuju `/customer/home` dan akun admin menuju `/admin/dashboard`. Pelanggan bisa membuat akun fiktif melalui `/register`. Bagikan kredensial demo kepada juri melalui kanal pengumpulan privat.
+Halaman utama langsung membuka katalog. Pengunjung dapat melihat produk dan mengisi keranjang. Sistem meminta login saat pengunjung akan menawar, checkout, atau membuka data akun. Setelah masuk, pelanggan kembali ke kegiatan yang dibukanya tadi. Admin mengakses `/admin` untuk masuk ke dasbor. Pelanggan bisa membuat akun fiktif melalui `/register`. Bagikan kredensial demo kepada juri melalui kanal pengumpulan privat.
 
 **Ingat saya** menyimpan sesi di LocalStorage. Jika kosong, sesi bertahan saat refresh tab yang sama melalui SessionStorage. Logout mengakhiri sesi aktif dan mempertahankan akun serta data bisnis.
 

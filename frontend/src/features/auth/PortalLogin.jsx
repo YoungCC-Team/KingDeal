@@ -105,7 +105,10 @@ export function PortalLogin() {
         </Button>
       </form>
       <p className="auth-switch">
-        Belum punya akun? <Link to="/register">Daftar sekarang</Link>
+        Belum punya akun?{' '}
+        <Link to="/register" state={location.state}>
+          Daftar sekarang
+        </Link>
       </p>
     </section>
   )

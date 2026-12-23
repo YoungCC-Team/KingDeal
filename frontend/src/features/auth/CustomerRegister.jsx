@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Button, Input } from '../../components/ui/controls'
 import { registrationSchema } from '../../services/authService'
@@ -16,6 +16,7 @@ const fields = [
 
 export function CustomerRegister() {
   const navigate = useNavigate()
+  const { state } = useLocation()
   const registerCustomer = useCommerceStore((state) => state.registerCustomer)
   const {
     register,
@@ -48,7 +49,7 @@ export function CustomerRegister() {
       toast.success('Akun pelanggan berhasil dibuat. Silakan masuk.')
       navigate('/login', {
         replace: true,
-        state: { identifier: result.user.username },
+        state: { ...state, identifier: result.user.username },
       })
     } catch {
       setError('root', {
@@ -112,7 +113,10 @@ export function CustomerRegister() {
         </Button>
       </form>
       <p className="auth-switch">
-        Sudah punya akun? <Link to="/login">Masuk</Link>
+        Sudah punya akun?{' '}
+        <Link to="/login" state={state}>
+          Masuk
+        </Link>
       </p>
     </section>
   )

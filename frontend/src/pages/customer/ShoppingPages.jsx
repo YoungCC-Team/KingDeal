@@ -18,6 +18,7 @@ import {
   ROLES,
 } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
+import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { ProductMedia } from '../../features/catalog/ProductCard'
 import { summarizeCart, wholesaleStatus } from '../../services/cartPricing'
 import {
@@ -41,17 +42,31 @@ function ShoppingPage({ title, children }) {
 }
 
 function useMyCart() {
-  const user = usePortalUser(ROLES.CUSTOMER)
+  const customerId = usePortalUser(ROLES.CUSTOMER)?.id
   const products = useCommerceStore((state) => state.products)
   const categories = useCommerceStore((state) => state.categories)
   const cartItems = useCommerceStore((state) => state.cartItems)
   const negotiations = useCommerceStore((state) => state.negotiations)
   const wholesaleRules = useCommerceStore((state) => state.wholesaleRules)
+  const guestItems = useGuestCart((state) => state.items)
+  const guestCart = buildCustomerCart(
+    {
+      products,
+      categories,
+      cartItems: guestItems,
+      negotiations: [],
+      wholesaleRules,
+    },
+    GUEST_CART_ID,
+  )
   return {
-    cart: buildCustomerCart(
-      { products, categories, cartItems, negotiations, wholesaleRules },
-      user.id,
-    ),
+    cart: customerId
+      ? buildCustomerCart(
+          { products, categories, cartItems, negotiations, wholesaleRules },
+          customerId,
+        )
+      : guestCart,
+    pendingGuestCart: customerId ? guestCart : [],
     products,
     categories,
     wholesaleRules,
@@ -62,9 +77,13 @@ const cartSubtotal = (cart) =>
   cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
 export function CustomerCart() {
-  const { cart, products, categories, wholesaleRules } = useMyCart()
+  const { cart, pendingGuestCart, products, categories, wholesaleRules } =
+    useMyCart()
   const remove = useCommerceStore((state) => state.removeCartItem)
   const changeQuantity = useCommerceStore((state) => state.changeCartQuantity)
+  const removeGuestItem = useGuestCart((state) => state.removeItem)
+  const changeGuestQuantity = useGuestCart((state) => state.changeQuantity)
+  const transferItems = useGuestCart((state) => state.transferItems)
   const summary = summarizeCart(cart)
   const wholesale = wholesaleStatus(wholesaleRules, products, cart, categories)
 
@@ -108,7 +127,11 @@ export function CustomerCart() {
               const quantity = Number(
                 new FormData(event.currentTarget).get('quantity'),
               )
-              const result = changeQuantity(item.id, quantity)
+              const change =
+                item.customerId === GUEST_CART_ID
+                  ? changeGuestQuantity
+                  : changeQuantity
+              const result = change(item.id, quantity)
               if (result.error) toast.error(result.error)
             }}
           >
@@ -169,7 +192,11 @@ export function CustomerCart() {
         <Button
           variant="secondary"
           aria-label={'Hapus ' + item.name}
-          onClick={() => remove(item.id)}
+          onClick={() =>
+            (item.customerId === GUEST_CART_ID ? removeGuestItem : remove)(
+              item.id,
+            )
+          }
         >
           Hapus
         </Button>
@@ -179,6 +206,25 @@ export function CustomerCart() {
 
   return (
     <ShoppingPage title="Keranjang">
+      {pendingGuestCart.length > 0 && (
+        <Card className="dashboard-card">
+          <p>Periksa produk tamu yang belum bisa dipindahkan ke akun.</p>
+          <DataTable
+            caption="Keranjang tamu"
+            columns={columns}
+            rows={pendingGuestCart}
+          />
+          <Button
+            variant="secondary"
+            onClick={() => {
+              const error = transferItems()
+              if (error) toast.error(error)
+            }}
+          >
+            Coba pindahkan kembali
+          </Button>
+        </Card>
+      )}
       {cart.length ? (
         <Card className="dashboard-card">
           <p role="status">
@@ -208,7 +254,9 @@ export function CustomerCart() {
                 <dd>{formatRupiah(summary.subtotal)}</dd>
               </div>
             </dl>
-            {cart.some(({ error }) => error) ? (
+            {pendingGuestCart.length > 0 ? (
+              <p>Selesaikan pemindahan keranjang tamu sebelum checkout.</p>
+            ) : cart.some(({ error }) => error) ? (
               <p>Hapus produk yang bermasalah sebelum melanjutkan.</p>
             ) : (
               <Button to="/customer/checkout" variant="gold">
@@ -218,12 +266,14 @@ export function CustomerCart() {
           </div>
         </Card>
       ) : (
-        <EmptyState
-          title="Keranjang kosong"
-          description="Pilih produk untuk mulai belanja."
-          to="/customer/catalog"
-          action="Buka katalog"
-        />
+        pendingGuestCart.length === 0 && (
+          <EmptyState
+            title="Keranjang kosong"
+            description="Pilih produk untuk mulai belanja."
+            to="/customer/catalog"
+            action="Buka katalog"
+          />
+        )
       )}
     </ShoppingPage>
   )
@@ -231,7 +281,7 @@ export function CustomerCart() {
 
 export function CustomerCheckout() {
   const user = usePortalUser(ROLES.CUSTOMER)
-  const { cart } = useMyCart()
+  const { cart, pendingGuestCart } = useMyCart()
   const checkout = useCommerceStore((state) => state.checkout)
   const navigate = useNavigate()
   const {
@@ -268,7 +318,9 @@ export function CustomerCheckout() {
 
   return (
     <ShoppingPage title="Checkout">
-      {!cart.length || cart.some(({ error }) => error) ? (
+      {pendingGuestCart.length > 0 ||
+      !cart.length ||
+      cart.some(({ error }) => error) ? (
         <EmptyState
           title="Keranjang belum siap"
           description="Periksa isi keranjang sebelum checkout."

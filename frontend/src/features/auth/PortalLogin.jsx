@@ -37,9 +37,7 @@ export function PortalLogin({ allowRegistration = true }) {
         setError('root', { message: 'Username, email, atau kata sandi salah.' })
     } catch {
       setError('root', {
-        message: allowRegistration
-          ? 'Gunakan koneksi HTTPS atau localhost untuk masuk.'
-          : 'Login demo memerlukan localhost atau HTTPS.',
+        message: 'Gunakan koneksi HTTPS atau localhost untuk masuk.',
       })
     }
   }
@@ -55,7 +53,7 @@ export function PortalLogin({ allowRegistration = true }) {
       <p>
         {allowRegistration
           ? 'Masuk dengan akun KingDeal untuk melanjutkan.'
-          : 'Masuk dengan akun demo KingDeal untuk melanjutkan.'}
+          : 'Masuk dengan akun admin KingDeal untuk melanjutkan.'}
       </p>
       <form
         className="auth-fields"

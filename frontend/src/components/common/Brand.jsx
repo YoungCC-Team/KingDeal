@@ -30,21 +30,21 @@ export function BrandLogo({
   const image = (
     <img src="/images/king-aksesoris-logo.png" alt="" decoding="async" />
   )
+  const className = showWordmark ? 'brand' : 'brand-logo'
+  const content = showWordmark ? (
+    <>
+      <span className="brand-logo">{image}</span>
+      <BrandWordmark />
+    </>
+  ) : (
+    image
+  )
+
+  if (to === null) return <span className={className}>{content}</span>
+
   return (
-    <Link
-      className={showWordmark ? 'brand' : 'brand-logo'}
-      to={to}
-      aria-label={label}
-      onClick={onClick}
-    >
-      {showWordmark ? (
-        <>
-          <span className="brand-logo">{image}</span>
-          <BrandWordmark />
-        </>
-      ) : (
-        image
-      )}
+    <Link className={className} to={to} aria-label={label} onClick={onClick}>
+      {content}
     </Link>
   )
 }

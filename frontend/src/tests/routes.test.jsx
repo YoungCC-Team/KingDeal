@@ -1003,10 +1003,18 @@ describe('public storefront and protected portals', () => {
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(destination)
     const registerLink = screen.queryByRole('link', { name: 'Daftar sekarang' })
+    const homeLink = screen.queryByRole('link', { name: 'Kembali ke beranda' })
     if (destination === '/admin/login') {
       expect(registerLink).not.toBeInTheDocument()
+      expect(homeLink).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('link', { name: 'King Aksesoris, katalog' }),
+      ).not.toBeInTheDocument()
+      expect(screen.getByText(/Masuk dengan akun admin KingDeal/)).toBeVisible()
+      expect(screen.queryByText(/\bdemo\b/i)).not.toBeInTheDocument()
     } else {
       expect(registerLink).toHaveAttribute('href', '/register')
+      expect(homeLink).toHaveAttribute('href', '/customer/home')
     }
   })
 

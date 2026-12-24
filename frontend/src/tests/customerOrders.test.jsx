@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
-  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
 } from '../constants/commerce'
 import { DEMO_USER_IDS } from '../data/seed'
@@ -88,7 +87,7 @@ describe('Customer order presentation', () => {
       })
       openPage('/customer/orders/' + order.id, [order])
       expect(
-        screen.getByText(ORDER_STATUS_LABELS[status], { exact: true }),
+        screen.getByText(ORDER_STATUS_LABELS[status], { selector: '.badge' }),
       ).toBeVisible()
       const timeline = screen.queryByRole('list', { name: 'Tahapan pesanan' })
       if (status === 'cancelled') {
@@ -125,15 +124,24 @@ describe('Customer order presentation', () => {
             ),
         ).toBe(true)
         expect(timeline).toHaveTextContent(
-          shipping ? 'Pesanan dikirim' : 'Pesanan siap diambil',
+          shipping ? 'Pesanan dikirim' : 'Siap diambil',
         )
       }
       if (shipping) expect(screen.getByText(address)).toBeVisible()
       else expect(screen.queryByText(address)).not.toBeInTheDocument()
       expect(
-        screen.getByText(PAYMENT_METHOD_LABELS[order.paymentMethod]),
+        screen.getByText(shipping ? 'Transfer Bank' : 'Bayar di toko'),
       ).toBeVisible()
       const panel = screen.getByRole('region', { name: 'Ringkasan pembayaran' })
+      if (shipping) {
+        expect(within(panel).getByText('Biaya pengiriman')).toBeVisible()
+      } else {
+        expect(
+          within(panel).queryByText('Biaya pengiriman'),
+        ).not.toBeInTheDocument()
+        expect(within(panel).getByText('Ambil di toko')).toBeVisible()
+        expect(within(panel).getByText('King Aksesoris')).toBeVisible()
+      }
       const amount = order.items.reduce(
         (sum, item) => sum + item.quantity * item.unitPrice,
         order.shippingCost,
@@ -146,12 +154,12 @@ describe('Customer order presentation', () => {
   )
 
   it.each([
-    ['pending', 'ewallet'],
-    ['paid', 'cash'],
-    ['refunded', 'transfer'],
+    ['pending', 'ewallet', 'QRIS'],
+    ['paid', 'cash', 'Bayar di toko'],
+    ['refunded', 'transfer', 'Transfer Bank'],
   ])(
     'shows the payment status %s and method %s',
-    (paymentStatus, paymentMethod) => {
+    (paymentStatus, paymentMethod, paymentLabel) => {
       const order = fixture({
         paymentStatus,
         paymentMethod,
@@ -161,9 +169,7 @@ describe('Customer order presentation', () => {
       expect(
         screen.getByText(PAYMENT_STATUS_LABELS[paymentStatus]),
       ).toBeVisible()
-      expect(
-        screen.getByText(PAYMENT_METHOD_LABELS[paymentMethod]),
-      ).toBeVisible()
+      expect(screen.getByText(paymentLabel)).toBeVisible()
     },
   )
 
@@ -203,6 +209,33 @@ describe('Customer order presentation', () => {
     expect(screen.queryByText('KD-2012')).not.toBeInTheDocument()
   })
 
+  it('keeps shipped orders in the full history without a shipping tab', () => {
+    const order = fixture({
+      method: 'shipping',
+      status: 'shipped',
+      shippingCost: 15000,
+    })
+    openPage('/customer/orders?status=shipped', [order])
+    const filters = within(
+      screen.getByRole('navigation', { name: 'Filter status pesanan' }),
+    )
+    expect(
+      filters.queryByRole('link', { name: 'Dikirim' }),
+    ).not.toBeInTheDocument()
+    expect(filters.getByRole('link', { name: 'Semua' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    expect(screen.getByText('Dikirim', { selector: '.badge' })).toBeVisible()
+    fireEvent.click(
+      screen.getByRole('link', {
+        name: 'Lihat detail pesanan ' + customerOrderReference(order.id),
+      }),
+    )
+    expect(screen.getByText(address)).toBeVisible()
+    expect(screen.getByText('Biaya pengiriman')).toBeVisible()
+  })
+
   it('reflects a store status change on an open detail page', () => {
     const order = fixture({ status: 'confirmed' })
     openPage('/customer/orders/' + order.id, [order])
@@ -214,7 +247,7 @@ describe('Customer order presentation', () => {
     const current = screen
       .getByRole('list', { name: 'Tahapan pesanan' })
       .querySelector('[aria-current="step"]')
-    expect(current).toHaveTextContent('Pesanan diproses')
+    expect(current).toHaveTextContent('Diproses')
     expect(
       screen.getByText('Toko sedang menyiapkan barang pesananmu.'),
     ).toBeVisible()

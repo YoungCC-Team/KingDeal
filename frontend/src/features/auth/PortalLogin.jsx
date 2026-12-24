@@ -37,7 +37,9 @@ export function PortalLogin({ allowRegistration = true }) {
         setError('root', { message: 'Username, email, atau kata sandi salah.' })
     } catch {
       setError('root', {
-        message: 'Login demo memerlukan localhost atau HTTPS.',
+        message: allowRegistration
+          ? 'Gunakan koneksi HTTPS atau localhost untuk masuk.'
+          : 'Login demo memerlukan localhost atau HTTPS.',
       })
     }
   }
@@ -45,7 +47,11 @@ export function PortalLogin({ allowRegistration = true }) {
   return (
     <section className="auth-form" aria-labelledby="login-title">
       <h1 id="login-title">Selamat datang kembali</h1>
-      <p>Masuk dengan akun demo KingDeal untuk melanjutkan.</p>
+      <p>
+        {allowRegistration
+          ? 'Masuk dengan akun KingDeal untuk melanjutkan.'
+          : 'Masuk dengan akun demo KingDeal untuk melanjutkan.'}
+      </p>
       <form
         className="auth-fields"
         onSubmit={handleSubmit(enterPortal)}

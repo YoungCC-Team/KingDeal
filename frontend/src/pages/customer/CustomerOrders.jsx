@@ -16,7 +16,6 @@ import {
 import {
   ORDER_STATUSES,
   ORDER_STATUS_LABELS,
-  PAYMENT_METHOD_LABELS,
   PAYMENT_STATUS_LABELS,
   ROLES,
 } from '../../constants/commerce'
@@ -35,19 +34,22 @@ import { formatDate, formatDateTime, formatRupiah } from '../../utils/format'
 import {
   customerOrderReference,
   customerOrderTracking,
+  STORE_PICKUP_LABEL,
 } from './customerOrderPresentation'
 import { CustomerPaymentDialog } from './CustomerPaymentDialog'
+import { CUSTOMER_PAYMENT_LABELS } from './customerPaymentPresentation'
 import '../../styles/customer-orders.css'
 
 const ordersPath = '/customer/orders'
-const statuses = ['all', ...ORDER_STATUSES]
+const filterStatuses = ORDER_STATUSES.filter((status) => status !== 'shipped')
+const statuses = ['all', ...filterStatuses]
 const statusLabel = (status) =>
   status === 'all' ? 'Semua' : ORDER_STATUS_LABELS[status]
 const pageSize = 10
 
 function ordersUrl(status = 'all', page = 1) {
   const params = new URLSearchParams()
-  if (ORDER_STATUSES.includes(status)) params.set('status', status)
+  if (filterStatuses.includes(status)) params.set('status', status)
   if (Number.isSafeInteger(page) && page > 1) params.set('page', String(page))
   return params.size ? ordersPath + '?' + params : ordersPath
 }
@@ -161,7 +163,7 @@ export function CustomerOrders() {
   const products = useCommerceStore((state) => state.products)
   const [params] = useSearchParams()
   const filter = params.get('status')
-  const status = ORDER_STATUSES.includes(filter) ? filter : 'all'
+  const status = filterStatuses.includes(filter) ? filter : 'all'
   const own = customerRecords(orders, user.id).toSorted(newestFirst)
   const filtered =
     status === 'all' ? own : own.filter((order) => order.status === status)
@@ -175,7 +177,7 @@ export function CustomerOrders() {
   return (
     <OrdersPage
       title="Pesanan saya"
-      description="Pantau status dan lihat kembali riwayat belanjamu di King Aksesoris."
+      description="Pantau kapan pesanan siap diambil dan lihat riwayat belanjamu di King Aksesoris."
     >
       <nav className="order-filters" aria-label="Filter status pesanan">
         {statuses.map((value) => (
@@ -319,10 +321,12 @@ function PaymentSummary({ order, onPay }) {
           <dt>Subtotal pesanan</dt>
           <dd>{formatRupiah(subtotal)}</dd>
         </div>
-        <div>
-          <dt>Biaya pengiriman</dt>
-          <dd>{formatRupiah(shipping)}</dd>
-        </div>
+        {order.method === 'shipping' && (
+          <div>
+            <dt>Biaya pengiriman</dt>
+            <dd>{formatRupiah(shipping)}</dd>
+          </div>
+        )}
         <div className="order-payment-total">
           <dt>Total pembayaran</dt>
           <dd>{formatRupiah(total)}</dd>
@@ -331,7 +335,7 @@ function PaymentSummary({ order, onPay }) {
       <dl className="order-values order-payment-meta">
         <div>
           <dt>Metode pembayaran</dt>
-          <dd>{PAYMENT_METHOD_LABELS[order.paymentMethod]}</dd>
+          <dd>{CUSTOMER_PAYMENT_LABELS[order.paymentMethod]}</dd>
         </div>
         <div>
           <dt>Status pembayaran</dt>
@@ -343,8 +347,18 @@ function PaymentSummary({ order, onPay }) {
         </div>
         <div>
           <dt>Penerimaan</dt>
-          <dd>{RECEIPT_METHOD_LABELS[order.method]}</dd>
+          <dd>
+            {order.method === 'pickup'
+              ? STORE_PICKUP_LABEL
+              : RECEIPT_METHOD_LABELS[order.method]}
+          </dd>
         </div>
+        {order.method === 'pickup' && (
+          <div>
+            <dt>Tempat pengambilan</dt>
+            <dd>King Aksesoris</dd>
+          </div>
+        )}
         {order.method === 'shipping' && (
           <div className="order-address">
             <dt>Alamat pengiriman</dt>

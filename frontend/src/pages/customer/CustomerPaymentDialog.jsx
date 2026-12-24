@@ -7,6 +7,10 @@ import { orderTotal } from '../../services/orderPricing'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatRupiah } from '../../utils/format'
 import { customerOrderReference } from './customerOrderPresentation'
+import {
+  CUSTOMER_PAYMENT_LABELS,
+  CUSTOMER_PAYMENT_NOTICE,
+} from './customerPaymentPresentation'
 import '../../styles/customer-payment.css'
 
 export function CustomerPaymentDialog({ order, onClose }) {
@@ -20,7 +24,7 @@ export function CustomerPaymentDialog({ order, onClose }) {
   const paid = order.paymentStatus === 'paid' && order.status !== 'cancelled'
   const eligible = canSimulateOrderPayment(order)
   const reference = customerOrderReference(order.id)
-  const account = 'DEMO-VA-' + reference.replace(/^KD-/, '')
+  const account = 'VA-' + reference.replace(/^KD-/, '')
 
   useEffect(
     () => () => {
@@ -49,7 +53,7 @@ export function CustomerPaymentDialog({ order, onClose }) {
         if (!controller.signal.aborted && result.error) setError(result.error)
       } catch {
         if (!controller.signal.aborted) {
-          setError('Simulasi belum berhasil. Coba lagi.')
+          setError('Pembayaran belum berhasil. Coba lagi.')
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -63,17 +67,17 @@ export function CustomerPaymentDialog({ order, onClose }) {
   async function copyAccount() {
     try {
       await navigator.clipboard.writeText(account)
-      setCopyStatus('Nomor virtual account demo disalin.')
+      setCopyStatus('Nomor virtual account berhasil disalin.')
     } catch {
       setCopyStatus(
-        'Penyalinan otomatis tidak tersedia. Pilih dan salin nomor demo di atas.',
+        'Penyalinan otomatis tidak tersedia. Pilih dan salin nomor virtual account di atas.',
       )
     }
   }
 
   return (
     <Dialog
-      title={qris ? 'Pembayaran QRIS demo' : 'Transfer bank demo'}
+      title={CUSTOMER_PAYMENT_LABELS[order.paymentMethod]}
       onClose={onClose}
       className="customer-payment-dialog"
     >
@@ -91,24 +95,23 @@ export function CustomerPaymentDialog({ order, onClose }) {
       ) : (
         <>
           <p className="customer-payment-disclaimer">
-            Simulasi saja. Instruksi ini tidak menerima pembayaran sungguhan.
+            {CUSTOMER_PAYMENT_NOTICE}
           </p>
           {qris ? (
             <div
               className="customer-payment-qr"
               role="img"
-              aria-label="Ilustrasi QR demo yang tidak dapat dipindai"
+              aria-label="Ilustrasi kode QR yang tidak dapat dipindai"
             >
               <QrCode size={112} aria-hidden="true" />
-              <span>DEMO</span>
+              <span>ILUSTRASI</span>
             </div>
           ) : (
             <div className="customer-payment-transfer">
-              <strong>Bank Demo</strong>
-              <span>Virtual account fiktif</span>
+              <strong>Nomor virtual account</strong>
               <code>{account}</code>
               <Button variant="secondary" onClick={copyAccount}>
-                <Copy size={16} aria-hidden="true" /> Salin nomor demo
+                <Copy size={16} aria-hidden="true" /> Salin nomor
               </Button>
               {copyStatus && (
                 <p className="customer-payment-copy-status" role="status">
@@ -135,15 +138,9 @@ export function CustomerPaymentDialog({ order, onClose }) {
             {!eligible
               ? 'Pesanan ini sudah tidak tersedia untuk pembayaran.'
               : pending
-                ? 'Memproses pembayaran simulasi…'
+                ? 'Memproses pembayaran…'
                 : 'Menunggu pembayaran'}
           </p>
-          {!qris && eligible && (
-            <p className="customer-payment-instructions">
-              Gunakan tombol di bawah untuk mencatat transfer demo sebesar total
-              pesanan.
-            </p>
-          )}
           {error && (
             <p className="field-error" role="alert">
               {error}
@@ -156,9 +153,7 @@ export function CustomerPaymentDialog({ order, onClose }) {
               onClick={simulatePayment}
             >
               {pending && <LoaderCircle size={17} aria-hidden="true" />}
-              {qris
-                ? 'Simulasikan pembayaran berhasil'
-                : 'Simulasikan transfer berhasil'}
+              {qris ? 'Konfirmasi pembayaran' : 'Konfirmasi transfer'}
             </Button>
           )}
         </>

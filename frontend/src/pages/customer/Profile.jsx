@@ -10,9 +10,8 @@ import {
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Badge, Button, Input } from '../../components/ui/controls'
+import { Button, Input } from '../../components/ui/controls'
 import { ROLES } from '../../constants/commerce'
-import { DEMO_USER_IDS } from '../../data/seed'
 import { useCustomerSignOut } from '../../features/auth/useCustomerSignOut'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useCommerceStore } from '../../stores/useCommerceStore'
@@ -34,9 +33,6 @@ function AccountSidebar({ user, signOut }) {
     .map((word) => Array.from(word)[0])
     .join('')
     .toUpperCase()
-  const demoAccount =
-    user.id === DEMO_USER_IDS.customer ||
-    /^user-demo-(0[2-9]|10)$/.test(user.id)
 
   return (
     <aside className="account-sidebar">
@@ -48,7 +44,6 @@ function AccountSidebar({ user, signOut }) {
           <h2>{name}</h2>
           {name !== user.username && <p>@{user.username}</p>}
           <p>{user.email}</p>
-          {demoAccount && <Badge tone="gold">Akun demo</Badge>}
         </div>
       </div>
       <nav className="account-menu" aria-label="Navigasi akun">
@@ -152,15 +147,15 @@ function CustomerProfileForm({ user }) {
       >
         <header>
           <h2 id="account-address-title">
-            <MapPin size={18} aria-hidden="true" /> Alamat pengiriman
+            <MapPin size={18} aria-hidden="true" /> Alamat tersimpan
           </h2>
           <p>
-            Alamat ini akan terisi otomatis saat kamu memilih pengiriman di
-            checkout.
+            Alamat ini tersimpan di akunmu. Pesanan baru diambil langsung di
+            toko.
           </p>
         </header>
         <div className="field">
-          <label htmlFor="profile-address">Alamat pengiriman</label>
+          <label htmlFor="profile-address">Alamat tersimpan</label>
           <textarea
             key={user.shippingAddress ?? ''}
             id="profile-address"
@@ -200,7 +195,7 @@ export function Profile() {
       </nav>
       <header className="account-intro">
         <h1 data-scroll-reveal>Akun saya</h1>
-        <p>Kelola informasi pribadi dan alamat pengiriman untuk pesananmu.</p>
+        <p>Kelola informasi pribadi dan alamat yang tersimpan di akunmu.</p>
       </header>
       <div className="account-layout">
         <AccountSidebar user={user} signOut={signOut} />

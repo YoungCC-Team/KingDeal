@@ -53,7 +53,7 @@ export function CustomerRegister() {
       })
     } catch {
       setError('root', {
-        message: 'Registrasi demo memerlukan localhost atau HTTPS.',
+        message: 'Pendaftaran memerlukan koneksi HTTPS atau localhost.',
       })
     }
   }
@@ -61,7 +61,7 @@ export function CustomerRegister() {
   return (
     <section className="auth-form" aria-labelledby="register-title">
       <h1 id="register-title">Daftar akun pelanggan</h1>
-      <p>Isi data fiktif dan buat kata sandi khusus untuk demo ini.</p>
+      <p>Isi data fiktif dan buat kata sandi untuk akun KingDeal.</p>
       <form
         className="auth-fields"
         onSubmit={handleSubmit(createAccount)}
@@ -83,10 +83,10 @@ export function CustomerRegister() {
           ))}
         </div>
         <details className="auth-terms">
-          <summary>Syarat dan ketentuan demo</summary>
+          <summary>Syarat dan ketentuan</summary>
           <p>
-            Gunakan identitas fiktif. Pesanan dan pembayaran bersifat simulasi,
-            dan akun disimpan di browser ini.
+            Gunakan identitas fiktif. Akun dan data pesanan disimpan di browser
+            ini.
           </p>
         </details>
         <label className="auth-checkbox">
@@ -96,7 +96,7 @@ export function CustomerRegister() {
             aria-describedby={errors.agreement ? 'agreement-error' : undefined}
             {...register('agreement')}
           />
-          Saya menyetujui syarat dan ketentuan demo.
+          Saya menyetujui syarat dan ketentuan.
         </label>
         {errors.agreement && (
           <p id="agreement-error" className="field-error">

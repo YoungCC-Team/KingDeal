@@ -32,7 +32,7 @@ export const checkoutSchema = z
     (entry) => entry.method === 'pickup' || entry.shippingAddress.length >= 10,
     {
       path: ['shippingAddress'],
-      message: 'Masukkan alamat pengiriman demo minimal 10 karakter.',
+      message: 'Masukkan alamat pengiriman minimal 10 karakter.',
     },
   )
   .refine(
@@ -236,6 +236,9 @@ export function buildCustomerCart(data, customerId) {
 
   return items.map((item) => {
     const { product, error } = productPurchase(data, item)
+    const available =
+      product ?? productPurchase(data, { ...item, quantity: 1 }).product
+    const totalQuantity = quantityByProduct.get(item.productId)
     const mode = priceMode(wholesale, item.productId)
     const basePrice = product?.[mode + 'Price'] ?? 0
     const offer = item.negotiationId
@@ -247,6 +250,10 @@ export function buildCustomerCart(data, customerId) {
     return {
       ...item,
       mode,
+      quantityLimit: Math.max(
+        0,
+        (available?.stock ?? 0) - totalQuantity + item.quantity,
+      ),
       basePrice: offer?.basePrice ?? basePrice,
       retailPrice: product?.retailPrice ?? 0,
       variantName: product?.variants.find(({ id }) => id === item.variantId)
@@ -269,7 +276,7 @@ export function buildCustomerCart(data, customerId) {
             ? 'Masa berlaku harga kesepakatan berakhir. Hapus baris ini untuk memilih harga yang tersedia.'
             : 'Harga kesepakatan sudah tidak berlaku. Hapus baris ini dan pilih harga yang tersedia.'
           : null) ||
-        (quantityByProduct.get(item.productId) > product?.stock
+        (totalQuantity > product?.stock
           ? 'Jumlah di keranjang melebihi stok.'
           : null),
     }

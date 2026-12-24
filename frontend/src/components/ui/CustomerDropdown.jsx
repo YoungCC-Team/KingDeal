@@ -116,6 +116,7 @@ export function CustomerDropdown({
           role="combobox"
           aria-labelledby={id + '-label'}
           aria-expanded={open}
+          data-has-selection={selected >= 0 || undefined}
           aria-controls={open ? id + '-choices' : undefined}
           aria-activedescendant={active >= 0 ? optionId(active) : undefined}
           aria-invalid={error ? true : undefined}

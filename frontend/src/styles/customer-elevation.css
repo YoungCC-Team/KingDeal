@@ -1,0 +1,134 @@
+.shop-main {
+  --choice-surface: #fffaf6;
+  --choice-raised: #fffdf9;
+  --choice-selected: #f3e2d8;
+  --choice-edge: #e5d3cc;
+  --choice-shadow: 0 1px 3px #53293b0c;
+  --choice-lift: 0 4px 11px #53293b16;
+  --choice-layered:
+    inset 0 1px 0 #fffaf3, 0 2px 4px #53293b12, 0 6px 14px #53293b14;
+  --choice-pressed: inset 0 1px 3px #53293b14, 0 1px 3px #53293b0a;
+  --choice-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.shop-main .customer-dropdown-list [role='option'],
+.shop-main .customer-dropdown-trigger {
+  border: 1px solid transparent;
+  background: var(--choice-surface);
+  color: var(--color-ink);
+  box-shadow: var(--choice-shadow);
+  transition:
+    translate 240ms var(--choice-ease),
+    box-shadow 240ms var(--choice-ease),
+    background-color 240ms var(--choice-ease);
+}
+
+.shop-main .customer-dropdown-list [aria-selected='true'],
+.shop-main
+  .customer-dropdown-trigger[data-has-selection='true']:not(
+    [aria-invalid='true']
+  ) {
+  background: var(--choice-selected);
+  color: var(--color-burgundy-deep);
+  box-shadow: var(--choice-layered);
+}
+
+.shop-main .customer-dropdown-trigger[aria-invalid='true'] {
+  border-color: #9b2821;
+}
+
+.shop-main .customer-dropdown-list {
+  gap: 0.3rem;
+  border-color: var(--choice-edge);
+  background: #f8efe9;
+  box-shadow: 0 12px 26px #53293b20;
+}
+
+.shop-main .customer-dropdown-list [role='option'] {
+  min-height: 44px;
+}
+
+.shop-main
+  .customer-dropdown:has(.customer-dropdown-trigger:focus-visible)
+  [data-active='true'] {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: -2px;
+}
+
+.shop-main
+  :is(
+    .home-rail .product-card,
+    .catalog-products .product-card,
+    .home-category
+  ) {
+  transition:
+    translate 240ms var(--choice-ease),
+    box-shadow 240ms var(--choice-ease);
+}
+
+.shop-main
+  :is(.catalog-products .product-card, .home-rail .product-card)
+  h3
+  a:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  .shop-main
+    .customer-dropdown-list
+    [role='option']:hover:not([aria-selected='true'], :active),
+  .shop-main
+    .customer-dropdown-trigger:hover:not([aria-invalid='true'], :active) {
+    background: var(--choice-raised);
+    box-shadow: var(--choice-lift);
+  }
+
+  .shop-main
+    .customer-dropdown-trigger[data-has-selection='true']:hover:not(
+      [aria-invalid='true'],
+      :active
+    ) {
+    background: var(--choice-selected);
+    box-shadow: var(--choice-layered);
+  }
+
+  .shop-main
+    :is(
+      .customer-dropdown-trigger,
+      .customer-dropdown-list [role='option'],
+      .home-rail .product-card,
+      .catalog-products .product-card,
+      .home-category
+    ):hover {
+    translate: 0 -2px;
+  }
+}
+
+.shop-main
+  :is(
+    .customer-dropdown-trigger,
+    .customer-dropdown-list [role='option']
+  ):active {
+  translate: 0 1px;
+  box-shadow: var(--choice-pressed);
+}
+
+.shop-main
+  :is(
+    :is(.home-rail, .catalog-products) .product-card:has(a:active),
+    .home-category:active
+  ) {
+  translate: 0 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-main
+    :is(
+      .customer-dropdown-trigger,
+      .customer-dropdown-list [role='option'],
+      .product-card,
+      .home-category
+    ) {
+    translate: none !important;
+  }
+}

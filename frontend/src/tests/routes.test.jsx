@@ -644,8 +644,8 @@ describe('admin data pages', () => {
 
 describe('public storefront and protected portals', () => {
   it.each([
-    ['/', '/customer/catalog', 'Katalog aksesori'],
-    ['/customer', '/customer/catalog', 'Katalog aksesori'],
+    ['/', '/customer/home', 'Detail kecil, pesona besar.'],
+    ['/customer', '/customer/home', 'Detail kecil, pesona besar.'],
     ['/customer/catalog', '/customer/catalog', 'Katalog aksesori'],
     [
       '/customer/products/gelang-titanium',
@@ -685,7 +685,9 @@ describe('public storefront and protected portals', () => {
       identifier: 'pelanggan@example.test',
     })
     expect(
-      await screen.findByRole('heading', { name: 'Koleksi aksesori KingDeal' }),
+      await screen.findByRole('heading', {
+        name: 'Detail kecil, pesona besar.',
+      }),
     ).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/customer/home')
     const nav = screen.getByRole('navigation', { name: 'Menu pelanggan' })
@@ -822,7 +824,9 @@ describe('public storefront and protected portals', () => {
       password: credentials.password,
     })
     expect(
-      await screen.findByRole('heading', { name: 'Koleksi aksesori KingDeal' }),
+      await screen.findByRole('heading', {
+        name: 'Detail kecil, pesona besar.',
+      }),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Akun', exact: true }))
     const username = await screen.findByLabelText('Nama pengguna')

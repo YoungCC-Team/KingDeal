@@ -1,0 +1,306 @@
+.shop-main .customer-notifications {
+  --inbox-space: clamp(0.85rem, 2vw, 1.35rem);
+  padding-block-start: clamp(0.625rem, 1.25vw, 1.25rem);
+}
+
+.customer-notifications .breadcrumb {
+  margin-bottom: clamp(0.65rem, 1.1vw, 1rem);
+}
+
+.customer-notifications-intro h1 {
+  font-size: clamp(1.65rem, 4.2vw, 3.25rem);
+  line-height: 1.08;
+}
+
+.customer-notifications-intro p {
+  max-width: 62ch;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.customer-notifications-toolbar,
+.customer-notifications-groups,
+.customer-notifications .empty-state {
+  max-width: 64rem;
+}
+
+.customer-notifications-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-block: var(--inbox-space);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.customer-notifications-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.55rem, 1.8vw, 1.45rem);
+}
+
+.customer-notifications-filters a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.35rem;
+  padding-inline: 0.16rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.customer-notifications-filters a:is(:hover, [aria-current='page']) {
+  color: var(--color-burgundy);
+}
+
+.customer-notifications-filters a[aria-current='page'] {
+  border-bottom-color: var(--color-burgundy);
+  font-weight: 600;
+}
+
+.customer-notifications-count {
+  display: inline-grid;
+  min-width: 1.45rem;
+  min-height: 1.45rem;
+  place-items: center;
+  padding: 0.1rem 0.28rem;
+  border-radius: 999px;
+  background: var(--color-tint);
+  color: var(--color-burgundy-deep);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-main .customer-notifications .customer-notifications-read-all {
+  min-height: 44px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-ivory);
+  color: var(--color-burgundy-deep);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.shop-main
+  .customer-notifications
+  .customer-notifications-read-all:hover:not(:disabled) {
+  background: var(--color-tint);
+}
+
+.customer-notifications-groups {
+  display: grid;
+  gap: var(--inbox-space);
+}
+
+.customer-notifications-groups h2 {
+  margin-bottom: 0.45rem;
+  color: var(--color-muted);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.customer-notifications-inbox {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface);
+  list-style: none;
+}
+
+.customer-notice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.25rem clamp(0.55rem, 1.65vw, 1rem);
+  min-width: 0;
+  padding: 0.7rem var(--inbox-space);
+  transition: background-color 220ms ease-in-out;
+}
+
+.customer-notice + .customer-notice {
+  border-top: 1px solid var(--color-line);
+}
+
+.customer-notice:first-child {
+  border-start-start-radius: 7px;
+  border-start-end-radius: 7px;
+}
+
+.customer-notice:last-child {
+  border-end-start-radius: 7px;
+  border-end-end-radius: 7px;
+}
+
+.customer-notice[data-unread='true'] {
+  background: #faf0e7;
+}
+
+@media (hover: hover) {
+  .customer-notice:hover {
+    background: #faf4ee;
+  }
+
+  .customer-notice[data-unread='true']:hover {
+    background: #f7eadf;
+  }
+}
+
+.customer-notice-icon {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  place-items: center;
+  border-radius: 8px;
+  background: #f2e4d8;
+  color: var(--color-burgundy);
+}
+
+.customer-notice-icon[data-tone='green'] {
+  background: #e5efe6;
+  color: #255c3d;
+}
+
+.customer-notice-icon[data-tone='amber'] {
+  background: #f5e7ce;
+  color: #785019;
+}
+
+.customer-notice-icon[data-tone='rose'] {
+  background: #f5e2e3;
+  color: #883643;
+}
+
+.customer-notice-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+}
+
+.customer-notice-heading h3 {
+  margin: 0;
+  font-size: 0.91rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.customer-notice-dot {
+  flex: 0 0 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: var(--color-burgundy);
+}
+
+.customer-notice-copy p,
+.customer-notice-meta time {
+  color: var(--color-muted);
+  font-size: 0.79rem;
+  overflow-wrap: anywhere;
+}
+
+.customer-notice-copy p {
+  margin-top: 0.2rem;
+}
+
+.customer-notice-meta {
+  display: grid;
+  min-width: 0;
+  justify-items: end;
+  gap: 0.1rem;
+}
+
+.customer-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.7rem;
+}
+
+.customer-notice-actions :is(a, button) {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.3rem;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.customer-notice-actions .customer-notice-link {
+  color: var(--color-burgundy);
+  font-weight: 600;
+}
+
+.customer-notice-mark {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.customer-notice-actions :is(a, button):hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.customer-notifications .empty-state {
+  justify-items: start;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+@media (min-width: 900px) {
+  .customer-notice {
+    align-items: center;
+  }
+
+  .customer-notice-meta {
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 0.8rem;
+  }
+}
+
+@media (max-width: 660px) {
+  .customer-notifications-toolbar {
+    align-items: flex-start;
+    border-bottom: 0;
+  }
+
+  .customer-notifications-filters {
+    width: 100%;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .customer-notice {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .customer-notice-meta {
+    grid-column: 2;
+    justify-items: start;
+  }
+}
+
+@media (max-width: 390px) {
+  .customer-notifications-filters a {
+    padding-inline: 0;
+    font-size: 0.8rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-notice {
+    transition: none;
+  }
+}

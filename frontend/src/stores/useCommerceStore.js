@@ -6,9 +6,13 @@ import {
   profilePhotoSchema,
   wholesaleRulesSchema,
 } from '../data/models'
+import { fillMissingCatalogImages } from '../data/catalogSeed'
 import { migrateDemoData } from '../data/migrateDemoData'
 import { createDemoData } from '../data/seed'
-import { processOrder } from '../services/adminOrders'
+import {
+  processOrder,
+  simulateCustomerOrderPayment,
+} from '../services/adminOrders'
 import {
   adjustInventory,
   advanceDefect,
@@ -68,7 +72,13 @@ const storage = {
           ? demoDataSchema.safeParse(saved?.state).data
           : migrateDemoData(saved?.state, version)
       if (state) {
-        const restored = { state, version: STORAGE_VERSION }
+        const restored = {
+          state: {
+            ...state,
+            products: fillMissingCatalogImages(state.products),
+          },
+          version: STORAGE_VERSION,
+        }
         if (version !== STORAGE_VERSION) storage.setItem(key, restored)
         return restored
       }
@@ -352,6 +362,23 @@ export const useCommerceStore = create(
             (data, user) => prepareCheckout(data, user, input),
             'Pesanan belum tersimpan. Periksa penyimpanan browser.',
           ),
+        simulateOrderPayment: async (id, signal) => {
+          const pay = () =>
+            signal?.aborted
+              ? { error: 'Simulasi pembayaran ditutup.' }
+              : roleAction(
+                  ROLES.CUSTOMER,
+                  (data, user) => simulateCustomerOrderPayment(data, user, id),
+                  'Pembayaran belum tersimpan. Periksa penyimpanan browser dan coba lagi.',
+                )
+          return globalThis.navigator?.locks
+            ? globalThis.navigator.locks.request(
+                'kingdeal-order-payment',
+                { signal },
+                pay,
+              )
+            : pay()
+        },
         processOrder: (id, action, details) =>
           stockAction((data, admin) =>
             processOrder(data, admin.id, id, action, details),

@@ -1,8 +1,9 @@
-import { ShoppingBag } from 'lucide-react'
+import { Menu, ShoppingBag, UserRound, X } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useSearchParams } from 'react-router-dom'
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { BrandLogo } from '../common/Brand'
+import { CustomerGlassFilter } from './CustomerGlassFilter'
 import { Button } from '../ui/controls'
 import { SearchBar } from '../../features/catalog/SearchBar'
 import {
@@ -16,6 +17,16 @@ import { customerReturnState } from '../../features/auth/customerReturn'
 import { useCustomerSignOut } from '../../features/auth/useCustomerSignOut'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { useGuestCart } from '../../features/cart/guestCart'
+import {
+  useCustomerNavHover,
+  useCustomerScrollReveal,
+  useFloatingCustomerHeader,
+} from '../../features/catalog/useCustomerMotion'
+import { useCustomerGlassContrast } from '../../features/catalog/useCustomerGlassContrast'
+import '../../styles/customer-responsive.css'
+import '../../styles/customer-motion.css'
+import '../../styles/customer-glass.css'
+import '../../styles/customer-elevation.css'
 
 const links = [
   [CUSTOMER_HOME_PATH, 'Beranda'],
@@ -32,7 +43,19 @@ const accountLinks = [
 export function CustomerLayout() {
   const [params] = useSearchParams()
   const location = useLocation()
-  const { pathname } = location
+  const { key, pathname } = location
+  const overHero = pathname.replace(/\/$/, '') === CUSTOMER_HOME_PATH
+  const header = useRef(null)
+  const glassPanel = useRef(null)
+  const main = useRef(null)
+  useFloatingCustomerHeader(header)
+  useCustomerScrollReveal(main, pathname)
+  useCustomerGlassContrast(header, main, overHero)
+  const [menuLocation, setMenuLocation] = useState(null)
+  const menuOpen = menuLocation === key
+  const menuTrigger = useRef(null)
+  const menuPanel = useRef(null)
+  useCustomerNavHover(menuPanel)
   const productNavPath = pathname.startsWith('/customer/products/')
     ? productListingPath(params)
     : null
@@ -51,6 +74,34 @@ export function CustomerLayout() {
     guestItems.reduce((count, item) => count + item.quantity, 0),
   )
   const signOut = useCustomerSignOut()
+  useEffect(() => {
+    if (!menuOpen) return
+    menuPanel.current?.querySelector('a')?.focus({ preventScroll: true })
+
+    function closeOutside(event) {
+      if (
+        !menuPanel.current?.contains(event.target) &&
+        !menuTrigger.current?.contains(event.target)
+      ) {
+        setMenuLocation(null)
+      }
+    }
+
+    function closeOnEscape(event) {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      setMenuLocation(null)
+      menuTrigger.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('focusin', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('focusin', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [menuOpen])
   const expire = useCommerceStore((state) => state.expireMyOffers)
   useEffect(() => {
     if (!customerId) return
@@ -68,19 +119,50 @@ export function CustomerLayout() {
       <a href="#main-content" className="skip-link">
         Lewati ke konten
       </a>
-      <header className="shop-header">
-        <div className="container shop-header-top">
+      <header
+        className="shop-header"
+        ref={header}
+        data-overlay-hero={overHero || undefined}
+      >
+        <div
+          className="container shop-header-top"
+          ref={glassPanel}
+          data-menu-open={menuOpen}
+        >
+          <button
+            ref={menuTrigger}
+            type="button"
+            className="shop-menu-toggle"
+            aria-label={
+              menuOpen ? 'Tutup menu pelanggan' : 'Buka menu pelanggan'
+            }
+            aria-controls="shop-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuLocation(menuOpen ? null : key)}
+          >
+            {menuOpen ? (
+              <X size={21} aria-hidden="true" />
+            ) : (
+              <Menu size={21} aria-hidden="true" />
+            )}
+          </button>
           <BrandLogo
             to={CUSTOMER_HOME_PATH}
             label="KingDeal, beranda"
             showWordmark
           />
-          <nav className="shop-nav" aria-label="Menu pelanggan">
+          <nav
+            ref={menuPanel}
+            id="shop-navigation"
+            className="shop-nav"
+            aria-label="Menu pelanggan"
+          >
             {(customerId ? [...links, ...accountLinks] : links).map(
               ([to, label]) => (
                 <NavLink
                   key={to}
                   to={to}
+                  onClick={() => setMenuLocation(null)}
                   className={({ isActive }) =>
                     isActive || to === productNavPath ? 'active' : undefined
                   }
@@ -91,6 +173,27 @@ export function CustomerLayout() {
                     : ''}
                 </NavLink>
               ),
+            )}
+            {customerId ? (
+              <Button
+                className="shop-nav-session"
+                variant="quiet"
+                onClick={() => {
+                  setMenuLocation(null)
+                  signOut()
+                }}
+              >
+                Keluar dari akun
+              </Button>
+            ) : (
+              <NavLink
+                className="shop-nav-session"
+                to="/register"
+                state={customerReturnState(location)}
+                onClick={() => setMenuLocation(null)}
+              >
+                Daftar
+              </NavLink>
             )}
           </nav>
           <div className="shop-header-actions">
@@ -114,9 +217,23 @@ export function CustomerLayout() {
               )}
             </Button>
             {customerId ? (
-              <Button variant="secondary" onClick={signOut}>
-                Keluar
-              </Button>
+              <>
+                <Button
+                  to="/customer/profile"
+                  variant="quiet"
+                  className="shop-mobile-account"
+                  aria-label="Buka akun pelanggan"
+                >
+                  <UserRound size={20} aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="shop-desktop-signout"
+                  onClick={signOut}
+                >
+                  Keluar
+                </Button>
+              </>
             ) : (
               <Button
                 to="/login"
@@ -128,8 +245,9 @@ export function CustomerLayout() {
             )}
           </div>
         </div>
+        <CustomerGlassFilter panelRef={glassPanel} />
       </header>
-      <main id="main-content" tabIndex="-1">
+      <main ref={main} className="shop-main" id="main-content" tabIndex="-1">
         <Suspense
           fallback={
             <p className="container inner-page" role="status">

@@ -98,13 +98,3 @@
 .customer-dropdown-list [role='option'] svg {
   flex-shrink: 0;
 }
-
-.catalog-toolbar .customer-dropdown {
-  min-width: 10.3rem;
-}
-
-@media (max-width: 600px) {
-  .catalog-toolbar .customer-dropdown {
-    min-width: 0;
-  }
-}

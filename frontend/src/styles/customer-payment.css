@@ -1,0 +1,172 @@
+﻿.dialog.customer-payment-dialog {
+  width: min(29rem, calc(100% - 1.25rem));
+  max-height: calc(100dvh - 1.25rem);
+  padding: clamp(0.9rem, 3vw, 1.35rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-ivory);
+  box-shadow: var(--shadow-panel);
+  overflow-wrap: anywhere;
+  animation: customer-payment-open 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.customer-payment-dialog::backdrop {
+  background: #36021055;
+  backdrop-filter: none;
+}
+
+.customer-payment-dialog .dialog-heading h2 {
+  font-size: clamp(1rem, 4vw, 1.3rem);
+}
+
+.customer-payment-dialog .dialog-heading .button {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.customer-payment-disclaimer,
+.customer-payment-instructions,
+.customer-payment-copy-status,
+.customer-payment-success p {
+  font-size: 0.82rem;
+}
+
+.customer-payment-qr,
+.customer-payment-transfer {
+  margin-block: 0.85rem;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.customer-payment-qr {
+  position: relative;
+  display: grid;
+  width: 9rem;
+  height: 9rem;
+  margin-inline: auto;
+  place-items: center;
+  color: var(--color-burgundy-deep);
+}
+
+.customer-payment-qr span {
+  position: absolute;
+  inset-inline: 0;
+  padding: 0.3rem 0;
+  background: var(--color-burgundy);
+  color: var(--color-ivory);
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+.customer-payment-transfer {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.customer-payment-transfer code {
+  font-size: 0.9rem;
+  font-weight: 600;
+  user-select: all;
+}
+
+.customer-payment-transfer .button {
+  justify-self: start;
+  min-height: 44px;
+  margin-top: 0.3rem;
+  border-color: var(--color-line);
+  border-radius: 8px;
+}
+
+.customer-payment-values {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0.85rem 0;
+  padding-block: 0.65rem;
+  border-block: 1px solid var(--color-line);
+  font-size: 0.85rem;
+}
+
+.customer-payment-values > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.65rem;
+}
+
+.customer-payment-values dt {
+  color: var(--color-muted);
+}
+
+.customer-payment-values dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.customer-payment-status {
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.customer-payment-instructions {
+  margin-top: 0.35rem;
+}
+
+.customer-payment-dialog .customer-payment-action,
+.customer-orders .order-payment .order-pay-continue {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 0.85rem;
+  border: 1px solid var(--color-burgundy);
+  border-radius: 8px;
+  background: var(--color-burgundy);
+  color: var(--color-ivory);
+  box-shadow: none;
+}
+
+.customer-payment-action svg {
+  animation: customer-payment-spin 850ms linear infinite;
+}
+
+.customer-payment-success {
+  display: grid;
+  justify-items: center;
+  gap: 0.45rem;
+  padding: 0.9rem 0.35rem 1.2rem;
+  text-align: center;
+}
+
+.customer-payment-success span {
+  display: grid;
+  width: 3.5rem;
+  height: 3.5rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-tint);
+  color: var(--color-burgundy);
+  animation: customer-payment-open 340ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes customer-payment-open {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.975);
+  }
+}
+
+@keyframes customer-payment-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog.customer-payment-dialog,
+  .customer-payment-success span,
+  .customer-payment-action svg {
+    animation: none;
+  }
+}

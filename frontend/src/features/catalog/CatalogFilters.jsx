@@ -1,6 +1,28 @@
 ﻿import { Form, Link } from 'react-router-dom'
-import { Button, Input } from '../../components/ui/controls'
+import { Button } from '../../components/ui/controls'
 import { CATALOG_PATH } from './catalogQuery'
+
+function CatalogPriceInput({ id, label, name, example, value }) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <div className="catalog-price-input">
+        <span className="catalog-price-prefix" aria-hidden="true">
+          Rp
+        </span>
+        <input
+          id={id}
+          name={name}
+          type="number"
+          inputMode="numeric"
+          min="0"
+          placeholder={example}
+          defaultValue={value ?? ''}
+        />
+      </div>
+    </div>
+  )
+}
 
 export function CatalogFilters({
   categories,
@@ -43,21 +65,19 @@ export function CatalogFilters({
       <fieldset>
         <legend>Harga (Rp)</legend>
         <div className="catalog-price-fields">
-          <Input
+          <CatalogPriceInput
             id={prefix + '-min'}
             label="Minimum"
             name="min"
-            type="number"
-            min="0"
-            defaultValue={filters.minPrice ?? ''}
+            example="5000"
+            value={filters.minPrice}
           />
-          <Input
+          <CatalogPriceInput
             id={prefix + '-max'}
             label="Maksimum"
             name="max"
-            type="number"
-            min="0"
-            defaultValue={filters.maxPrice ?? ''}
+            example="50000"
+            value={filters.maxPrice}
           />
         </div>
       </fieldset>

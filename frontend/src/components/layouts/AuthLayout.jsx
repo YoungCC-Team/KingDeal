@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
+import { Link, Outlet } from 'react-router-dom'
 import { BrandLogo } from '../common/Brand'
 import '../../styles/auth-layout.css'
 
@@ -16,7 +17,12 @@ export function AuthLayout() {
           </p>
         </aside>
         <div className="auth-page-panel">
-          <BrandLogo to="/customer/catalog" label="King Aksesoris, katalog" />
+          <div className="auth-page-brand">
+            <BrandLogo to="/customer/catalog" label="King Aksesoris, katalog" />
+            <Link to="/customer/catalog" className="auth-back-link">
+              <ArrowLeft size={17} aria-hidden="true" /> Kembali ke katalog
+            </Link>
+          </div>
           <div className="auth-page-content">
             <Outlet />
           </div>

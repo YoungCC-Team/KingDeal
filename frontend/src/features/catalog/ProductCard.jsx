@@ -7,11 +7,15 @@ import { formatRupiah } from '../../utils/format'
 import { categoryIcons } from './categoryIcons'
 import { catalogPrice } from './catalogQuery'
 
-export function ProductMedia({ product, category }) {
+export function ProductMedia({ product, category, reveal }) {
   const [failedImage, setFailedImage] = useState(null)
   const Icon = categoryIcons[category?.icon] ?? Package
   return (
-    <div className="product-media" data-category={category?.slug}>
+    <div
+      className="product-media"
+      data-category={category?.slug}
+      data-scroll-reveal={reveal ? '' : undefined}
+    >
       {product.image && product.image !== failedImage ? (
         <img
           src={product.image}
@@ -44,7 +48,11 @@ export function ProductCard({
     ...(fromHome ? { from: 'home' } : {}),
   })
   return (
-    <article className="product-card">
+    <article
+      className="product-card"
+      data-scroll-reveal
+      data-scroll-reveal-key={fromHome ? undefined : product.id}
+    >
       <ProductMedia product={product} category={category} />
       <div className="product-content">
         <p className="eyebrow">{category?.name}</p>

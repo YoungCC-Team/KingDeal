@@ -26,6 +26,40 @@ afterEach(() => {
   sessionStorage.clear()
 })
 
+it('fills missing demo photos while keeping admin photos and saved browser data', async () => {
+  const state = createDemoData()
+  const productsWithDefaults = state.products
+  expect(productsWithDefaults).toHaveLength(40)
+  for (const { id, image } of productsWithDefaults) {
+    expect(image).toBe('/images/products/' + id + '.webp')
+  }
+  const savedPhotos = new Map([
+    ['jepit-korea', '/images/products/admin-korea.webp'],
+    ['jepit-mutiara', 'data:image/webp;base64,UklGRg=='],
+  ])
+  state.products = productsWithDefaults.map((product) => ({
+    ...product,
+    image: savedPhotos.get(product.id) ?? null,
+  }))
+  const saved = JSON.stringify({ version: STORAGE_VERSION, state })
+  localStorage.setItem(STORAGE_KEY, saved)
+
+  await useCommerceStore.persist.rehydrate()
+
+  const restored = useCommerceStore.getState()
+  expect(restored.products).toEqual(
+    productsWithDefaults.map((product) =>
+      savedPhotos.has(product.id)
+        ? { ...product, image: savedPhotos.get(product.id) }
+        : product,
+    ),
+  )
+  expect(restored.users).toEqual(state.users)
+  expect(restored.orders).toEqual(state.orders)
+  expect(restored.negotiations).toEqual(state.negotiations)
+  expect(localStorage.getItem(STORAGE_KEY)).toBe(saved)
+})
+
 it('restores remembered sessions and clears a session without deleting accounts or orders', async () => {
   const { signInPortal, signOut } = useCommerceStore.getState()
   expect(await signInPortal({ ...customer, remember: true })).toBe(true)

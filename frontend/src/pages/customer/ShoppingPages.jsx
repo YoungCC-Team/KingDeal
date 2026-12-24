@@ -1,22 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { CreditCard, Truck } from 'lucide-react'
+import { Banknote, Landmark, QrCode, Truck } from 'lucide-react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DataTable } from '../../components/common/DataTable'
 import { EmptyState } from '../../components/common/EmptyState'
 import { Badge, Button, Card, Input } from '../../components/ui/controls'
-import {
-  orderStatusTone,
-  paymentStatusTone,
-} from '../../components/ui/statusTones'
 import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
-import {
-  ORDER_STATUS_LABELS,
-  PAYMENT_METHOD_LABELS,
-  PAYMENT_STATUS_LABELS,
-  ROLES,
-} from '../../constants/commerce'
+import { PAYMENT_METHOD_LABELS, ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { ProductMedia } from '../../features/catalog/ProductCard'
@@ -24,18 +15,17 @@ import { summarizeCart, wholesaleStatus } from '../../services/cartPricing'
 import {
   buildCustomerCart,
   checkoutSchema,
-  customerRecords,
-  newestFirst,
-  orderTotal,
   shippingFee,
 } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-import { formatDate, formatRupiah } from '../../utils/format'
+import { formatRupiah } from '../../utils/format'
+import '../../styles/customer-checkout.css'
+export { CustomerOrders, CustomerOrderDetail } from './CustomerOrders'
 
 function ShoppingPage({ title, children }) {
   return (
     <div className="container inner-page">
-      <h1>{title}</h1>
+      <h1 data-scroll-reveal>{title}</h1>
       <div className="shopping-section">{children}</div>
     </div>
   )
@@ -72,9 +62,6 @@ function useMyCart() {
     wholesaleRules,
   }
 }
-
-const cartSubtotal = (cart) =>
-  cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
 export function CustomerCart() {
   const { cart, pendingGuestCart, products, categories, wholesaleRules } =
@@ -236,7 +223,7 @@ export function CustomerCart() {
           </p>
           <DataTable caption="Keranjang saya" columns={columns} rows={cart} />
           <div className="shopping-total">
-            <dl className="detail-prices">
+            <dl className="detail-prices" data-scroll-reveal>
               <div>
                 <dt>Jumlah barang</dt>
                 <dd>{summary.quantity}</dd>
@@ -279,9 +266,15 @@ export function CustomerCart() {
   )
 }
 
+const checkoutMethods = [
+  ['cash', Banknote, 'Bayar saat mengambil pesanan.'],
+  ['transfer', Landmark, 'Salin nomor virtual account demo.'],
+  ['ewallet', QrCode, 'Buka QR demo lalu simulasikan pembayaran.'],
+]
+
 export function CustomerCheckout() {
   const user = usePortalUser(ROLES.CUSTOMER)
-  const { cart, pendingGuestCart } = useMyCart()
+  const { cart, pendingGuestCart, products } = useMyCart()
   const checkout = useCommerceStore((state) => state.checkout)
   const navigate = useNavigate()
   const {
@@ -291,7 +284,7 @@ export function CustomerCheckout() {
     getValues,
     setValue,
     control,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(checkoutSchema),
     defaultValues: {
@@ -301,10 +294,11 @@ export function CustomerCheckout() {
     },
   })
   const method = useWatch({ control, name: 'method' })
-  const paymentMethods =
-    method === 'pickup'
-      ? ['cash', 'transfer', 'ewallet']
-      : ['transfer', 'ewallet']
+  const paymentMethod = useWatch({ control, name: 'paymentMethod' })
+  const methods =
+    method === 'pickup' ? checkoutMethods : checkoutMethods.slice(1)
+  const subtotal = summarizeCart(cart).subtotal
+  const shipping = shippingFee(method)
 
   function placeOrder(input) {
     const result = checkout(input)
@@ -312,12 +306,29 @@ export function CustomerCheckout() {
       setError('root', { message: result.error })
       return
     }
-    toast.success('Pesanan demo berhasil dibuat.')
-    navigate('/customer/orders/' + result.orderId, { replace: true })
+    if (input.paymentMethod === 'cash')
+      toast.success('Pesanan demo berhasil dibuat.')
+    navigate('/customer/orders/' + result.orderId, {
+      replace: true,
+      state: input.paymentMethod === 'cash' ? null : { checkoutPayment: true },
+    })
   }
 
   return (
-    <ShoppingPage title="Checkout">
+    <div className="container inner-page customer-checkout">
+      <nav className="breadcrumb" aria-label="Jejak navigasi">
+        <Link to="/customer/home">Beranda</Link>
+        <span aria-hidden="true">/</span>
+        <Link to="/customer/cart">Keranjang</Link>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">Checkout</span>
+      </nav>
+      <header className="checkout-intro">
+        <h1 data-scroll-reveal>Checkout</h1>
+        <p>
+          Periksa barang pesanan dan pilih cara penerimaan serta pembayaran.
+        </p>
+      </header>
       {pendingGuestCart.length > 0 ||
       !cart.length ||
       cart.some(({ error }) => error) ? (
@@ -328,230 +339,161 @@ export function CustomerCheckout() {
           action="Buka keranjang"
         />
       ) : (
-        <Card className="dashboard-card checkout-card">
-          <div>
-            <h2>Informasi pembeli</h2>
-            <p>
-              {user.name} · {user.email}
-              {user.phone && ' · ' + user.phone}
-            </p>
-          </div>
-          <p>
-            {cart.some(({ priceChanged }) => priceChanged) &&
-              'Harga di keranjang telah diperbarui. Periksa total sebelum membuat pesanan. '}
-            Pesanan menunggu konfirmasi admin. Pembayaran dicatat sebagai
-            simulasi.
-          </p>
-          <form className="auth-fields" onSubmit={handleSubmit(placeOrder)}>
-            <Controller
-              name="method"
-              control={control}
-              render={({ field, fieldState }) => (
-                <CustomerDropdown
-                  {...field}
-                  id="checkout-method"
-                  label="Metode penerimaan"
-                  icon={Truck}
-                  error={fieldState.error?.message}
-                  options={[
-                    ['pickup', 'Ambil di toko'],
-                    ['shipping', 'Kirim ke alamat demo'],
-                  ]}
-                  onChange={(value) => {
-                    field.onChange(value)
-                    if (
-                      value === 'shipping' &&
-                      getValues('paymentMethod') === 'cash'
-                    )
-                      setValue('paymentMethod', 'transfer')
-                  }}
-                />
-              )}
-            />
-            {method === 'shipping' && (
-              <Input
-                id="checkout-address"
-                label="Alamat pengiriman demo"
-                error={errors.shippingAddress?.message}
-                {...register('shippingAddress')}
+        <form className="checkout-layout" onSubmit={handleSubmit(placeOrder)}>
+          <div className="checkout-fields">
+            <section
+              className="checkout-panel checkout-buyer"
+              aria-labelledby="checkout-buyer-title"
+              data-scroll-reveal
+            >
+              <h2 id="checkout-buyer-title">Informasi pembeli</h2>
+              <strong>{user.name}</strong>
+              <p>{user.email}</p>
+              {user.phone && <p>{user.phone}</p>}
+            </section>
+            <section
+              className="checkout-panel checkout-fields"
+              aria-labelledby="checkout-receipt-title"
+            >
+              <h2 id="checkout-receipt-title">Penerimaan</h2>
+              <Controller
+                name="method"
+                control={control}
+                render={({ field, fieldState }) => (
+                  <CustomerDropdown
+                    {...field}
+                    id="checkout-method"
+                    label="Metode penerimaan"
+                    icon={Truck}
+                    error={fieldState.error?.message}
+                    options={[
+                      ['pickup', 'Ambil di toko'],
+                      ['shipping', 'Kirim ke alamat demo'],
+                    ]}
+                    onChange={(value) => {
+                      field.onChange(value)
+                      if (
+                        value === 'shipping' &&
+                        getValues('paymentMethod') === 'cash'
+                      )
+                        setValue('paymentMethod', 'transfer')
+                    }}
+                  />
+                )}
               />
-            )}
-            <Controller
-              name="paymentMethod"
-              control={control}
-              render={({ field, fieldState }) => (
-                <CustomerDropdown
-                  {...field}
-                  id="checkout-payment"
-                  label="Metode pembayaran demo"
-                  icon={CreditCard}
-                  error={fieldState.error?.message}
-                  options={paymentMethods.map((value) => [
-                    value,
-                    PAYMENT_METHOD_LABELS[value],
-                  ])}
+              {method === 'shipping' && (
+                <Input
+                  id="checkout-address"
+                  label="Alamat pengiriman demo"
+                  error={errors.shippingAddress?.message}
+                  {...register('shippingAddress')}
                 />
               )}
-            />
+            </section>
+            <fieldset
+              className="checkout-panel checkout-methods"
+              aria-describedby={
+                errors.paymentMethod ? 'checkout-payment-error' : undefined
+              }
+            >
+              <legend className="sr-only">Metode pembayaran</legend>
+              <h2 aria-hidden="true">Metode pembayaran</h2>
+              {methods.map(([value, Icon, description]) => (
+                <label className="checkout-payment-choice" key={value}>
+                  <input
+                    type="radio"
+                    value={value}
+                    aria-labelledby={'checkout-payment-label-' + value}
+                    aria-describedby={'checkout-payment-description-' + value}
+                    {...register('paymentMethod')}
+                  />
+                  <Icon size={20} aria-hidden="true" />
+                  <span>
+                    <strong id={'checkout-payment-label-' + value}>
+                      {PAYMENT_METHOD_LABELS[value]}
+                    </strong>
+                    <small id={'checkout-payment-description-' + value}>
+                      {description}
+                    </small>
+                  </span>
+                </label>
+              ))}
+              {errors.paymentMethod && (
+                <p className="field-error" id="checkout-payment-error">
+                  {errors.paymentMethod.message}
+                </p>
+              )}
+            </fieldset>
+          </div>
+
+          <section
+            className="checkout-panel checkout-summary"
+            aria-labelledby="checkout-summary-title"
+          >
+            <h2 id="checkout-summary-title">Ringkasan pesanan</h2>
+            <ul className="checkout-items">
+              {cart.map((item) => (
+                <li key={item.id}>
+                  <ProductMedia
+                    product={{
+                      name: item.name,
+                      image: products.find(({ id }) => id === item.productId)
+                        ?.image,
+                    }}
+                  />
+                  <div className="checkout-item-description">
+                    <strong>{item.name}</strong>
+                    {item.variantName && <small>{item.variantName}</small>}
+                    <small>
+                      {item.quantity} × {formatRupiah(item.price)}
+                    </small>
+                  </div>
+                  <strong className="checkout-line-total">
+                    {formatRupiah(item.price * item.quantity)}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+            <dl className="checkout-totals">
+              <div>
+                <dt>Subtotal</dt>
+                <dd>{formatRupiah(subtotal)}</dd>
+              </div>
+              <div>
+                <dt>Biaya pengiriman</dt>
+                <dd>{formatRupiah(shipping)}</dd>
+              </div>
+              <div className="checkout-grand-total">
+                <dt>Total pembayaran</dt>
+                <dd>{formatRupiah(subtotal + shipping)}</dd>
+              </div>
+            </dl>
+            {cart.some(({ priceChanged }) => priceChanged) && (
+              <p role="status">
+                Harga di keranjang telah diperbarui. Periksa total sebelum
+                membuat pesanan.
+              </p>
+            )}
             {errors.root && (
               <p className="field-error" role="alert">
                 {errors.root.message}
               </p>
             )}
-            <ul className="auth-fields">
-              {cart.map((item) => (
-                <li key={item.id}>
-                  {item.quantity} × {item.name}
-                  {item.variantName && ' · ' + item.variantName} ·{' '}
-                  {formatRupiah(item.price * item.quantity)}
-                </li>
-              ))}
-            </ul>
-            <dl className="detail-prices">
-              <div>
-                <dt>Subtotal</dt>
-                <dd>{formatRupiah(cartSubtotal(cart))}</dd>
-              </div>
-              <div>
-                <dt>Pengiriman</dt>
-                <dd>{formatRupiah(shippingFee(method))}</dd>
-              </div>
-              <div>
-                <dt>Total</dt>
-                <dd>
-                  {formatRupiah(cartSubtotal(cart) + shippingFee(method))}
-                </dd>
-              </div>
-            </dl>
-            <Button type="submit" variant="gold">
-              Buat pesanan demo
+            <Button
+              className="checkout-submit"
+              type="submit"
+              disabled={isSubmitting}
+            >
+              {paymentMethod === 'cash'
+                ? 'Buat pesanan demo'
+                : 'Lanjutkan ke pembayaran'}
             </Button>
-          </form>
-        </Card>
+            <p className="checkout-order-note">
+              Pesanan menunggu konfirmasi toko setelah dibuat.
+            </p>
+          </section>
+        </form>
       )}
-    </ShoppingPage>
-  )
-}
-
-const orderColumns = [
-  {
-    key: 'id',
-    label: 'Nomor pesanan',
-    render: (order) => (
-      <Link to={'/customer/orders/' + order.id}>{order.id}</Link>
-    ),
-  },
-  {
-    key: 'createdAt',
-    label: 'Tanggal',
-    render: (order) => formatDate(order.createdAt),
-  },
-  {
-    key: 'status',
-    label: 'Status',
-    render: (order) => (
-      <Badge tone={orderStatusTone[order.status]}>
-        {ORDER_STATUS_LABELS[order.status]}
-      </Badge>
-    ),
-  },
-  {
-    key: 'total',
-    label: 'Total',
-    render: (order) => formatRupiah(orderTotal(order)),
-  },
-]
-
-export function CustomerOrders() {
-  const user = usePortalUser(ROLES.CUSTOMER)
-  const orders = useCommerceStore((state) => state.orders)
-  const own = customerRecords(orders, user.id).toSorted(newestFirst)
-  return (
-    <ShoppingPage title="Pesanan saya">
-      {own.length ? (
-        <Card className="dashboard-card">
-          <DataTable
-            caption="Riwayat pesanan saya"
-            rows={own}
-            columns={orderColumns}
-          />
-        </Card>
-      ) : (
-        <EmptyState
-          title="Belum ada pesanan"
-          description="Pesananmu akan muncul setelah checkout."
-          to="/customer/catalog"
-          action="Buka katalog"
-        />
-      )}
-    </ShoppingPage>
-  )
-}
-
-export function CustomerOrderDetail() {
-  const { id } = useParams()
-  const user = usePortalUser(ROLES.CUSTOMER)
-  const order = useCommerceStore((state) =>
-    state.orders.find(
-      (entry) => entry.id === id && entry.customerId === user.id,
-    ),
-  )
-  if (!order)
-    return (
-      <ShoppingPage title="Pesanan tidak ditemukan">
-        <Button to="/customer/orders" variant="secondary">
-          Kembali ke pesanan saya
-        </Button>
-      </ShoppingPage>
-    )
-  const columns = [
-    {
-      key: 'name',
-      label: 'Produk',
-      render: ({ name, variantName }) =>
-        name + (variantName ? ' · ' + variantName : ''),
-    },
-    { key: 'quantity', label: 'Jumlah' },
-    {
-      key: 'unitPrice',
-      label: 'Harga satuan',
-      render: (item) => formatRupiah(item.unitPrice),
-    },
-  ]
-  return (
-    <ShoppingPage title="Detail pesanan">
-      <Card className="dashboard-card">
-        <div className="section-header">
-          <h2>{order.id}</h2>
-          <Badge tone={orderStatusTone[order.status]}>
-            {ORDER_STATUS_LABELS[order.status]}
-          </Badge>
-        </div>
-        <p>
-          {order.invoiceNumber && order.invoiceNumber + ' · '}
-          <Badge tone={paymentStatusTone[order.paymentStatus]}>
-            {PAYMENT_STATUS_LABELS[order.paymentStatus]}
-          </Badge>
-        </p>
-        {order.status === 'pending' && (
-          <p>Pesanan berhasil dibuat dan sedang menunggu konfirmasi admin.</p>
-        )}
-        <p>
-          {formatDate(order.createdAt)} ·{' '}
-          {order.method === 'pickup' ? 'Ambil di toko' : 'Pengiriman demo'}
-        </p>
-        <DataTable
-          caption="Produk dalam pesanan"
-          rows={order.items}
-          columns={columns}
-        />
-        <div className="shopping-total">
-          <strong>Total {formatRupiah(orderTotal(order))}</strong>
-          <Button to="/customer/orders" variant="secondary">
-            Kembali ke daftar
-          </Button>
-        </div>
-      </Card>
-    </ShoppingPage>
+    </div>
   )
 }

@@ -414,6 +414,57 @@ const categoryDescriptions = {
   hijab: 'Pelengkap hijab untuk penggunaan harian maupun acara.',
 }
 
+// AI-generated illustrations for the prototype catalog.
+const defaultCatalogImages = new Map([
+  ['jepit-mini', '/images/products/jepit-mini.webp'],
+  ['jepit-korea', '/images/products/jepit-korea.webp'],
+  ['jepit-mutiara', '/images/products/jepit-mutiara.webp'],
+  ['jepit-pita', '/images/products/jepit-pita.webp'],
+  ['jepit-jedai', '/images/products/jepit-jedai.webp'],
+  ['scrunchie-satin', '/images/products/scrunchie-satin.webp'],
+  ['ikat-rambut-sport', '/images/products/ikat-rambut-sport.webp'],
+  ['bando-polos', '/images/products/bando-polos.webp'],
+  ['sisir-lipat', '/images/products/sisir-lipat.webp'],
+  ['jepit-lidi', '/images/products/jepit-lidi.webp'],
+  ['karet-bunga', '/images/products/karet-bunga.webp'],
+  ['gelang-titanium', '/images/products/gelang-titanium.webp'],
+  ['gelang-manik', '/images/products/gelang-manik.webp'],
+  ['anting-hoop-kecil', '/images/products/anting-hoop-kecil.webp'],
+  ['anting-mutiara', '/images/products/anting-mutiara.webp'],
+  ['cincin-polos', '/images/products/cincin-polos.webp'],
+  ['kalung-inisial', '/images/products/kalung-inisial.webp'],
+  ['kalung-rantai', '/images/products/kalung-rantai.webp'],
+  ['gelang-kaki-manik', '/images/products/gelang-kaki-manik.webp'],
+  ['anting-stud-bintang', '/images/products/anting-stud-bintang.webp'],
+  ['gelang-persahabatan', '/images/products/gelang-persahabatan.webp'],
+  ['cermin-saku', '/images/products/cermin-saku.webp'],
+  ['pouch-serut', '/images/products/pouch-serut.webp'],
+  ['sikat-mini', '/images/products/sikat-mini.webp'],
+  ['stiker-dekorasi', '/images/products/stiker-dekorasi.webp'],
+  ['dompet-koin', '/images/products/dompet-koin.webp'],
+  ['pin-enamel', '/images/products/pin-enamel.webp'],
+  ['sarung-kartu', '/images/products/sarung-kartu.webp'],
+  ['tas-kanvas', '/images/products/tas-kanvas.webp'],
+  ['gantungan-pita', '/images/products/gantungan-pita.webp'],
+  ['strap-hp-manik', '/images/products/strap-hp-manik.webp'],
+  ['tali-hp-silang', '/images/products/tali-hp-silang.webp'],
+  ['gantungan-beruang', '/images/products/gantungan-beruang.webp'],
+  ['cincin-penyangga-hp', '/images/products/cincin-penyangga-hp.webp'],
+  ['label-tas', '/images/products/label-tas.webp'],
+  ['bros-bunga', '/images/products/bros-bunga.webp'],
+  ['magnet-hijab', '/images/products/magnet-hijab.webp'],
+  ['pin-hijab-mutiara', '/images/products/pin-hijab-mutiara.webp'],
+  ['peniti-hijab', '/images/products/peniti-hijab.webp'],
+  ['bros-hijab-daun', '/images/products/bros-hijab-daun.webp'],
+])
+
+export function fillMissingCatalogImages(products) {
+  return products.map((product) => {
+    const image = defaultCatalogImages.get(product.id)
+    return product.image === null && image ? { ...product, image } : product
+  })
+}
+
 export function createDemoCatalog(createdAt) {
   const categories = categoryDefinitions.map(([id, name, icon]) => ({
     id,
@@ -459,7 +510,7 @@ export function createDemoCatalog(createdAt) {
         name,
       })),
       unit,
-      image: null,
+      image: defaultCatalogImages.get(id) ?? null,
       costPrice,
       retailPrice,
       wholesalePrice,

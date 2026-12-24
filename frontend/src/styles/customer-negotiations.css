@@ -1,0 +1,337 @@
+﻿.shop-main .customer-negotiations {
+  --negotiation-space: clamp(0.9rem, 2vw, 1.4rem);
+  padding-block-start: clamp(0.625rem, 1.25vw, 1.25rem);
+}
+
+.customer-negotiations .breadcrumb {
+  margin-bottom: clamp(0.65rem, 1.1vw, 1rem);
+}
+
+.negotiations-intro h1 {
+  font-size: clamp(1.65rem, 4.2vw, 3.25rem);
+  line-height: 1.08;
+}
+
+.negotiations-intro p {
+  max-width: 60ch;
+  margin-top: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.negotiation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(0.45rem, 1.5vw, 0.95rem);
+  max-width: 64rem;
+  margin: var(--negotiation-space) 0 0;
+}
+
+.negotiation-summary > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 0.3rem 0.45rem;
+  padding: clamp(0.55rem, 1.6vw, 1.1rem);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+
+.negotiation-summary svg {
+  color: var(--color-burgundy);
+}
+
+.negotiation-summary dt {
+  color: var(--color-muted);
+  font-size: 0.82rem;
+}
+
+.negotiation-summary dd {
+  grid-column: 2;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: clamp(0.92rem, 2.3vw, 1.35rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.negotiation-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(0.8rem, 2vw, 1.7rem);
+  max-width: 64rem;
+  margin-top: var(--negotiation-space);
+  border-bottom: 1px solid var(--color-line);
+}
+
+.negotiation-filters a {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  padding-inline: 0.16rem;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.negotiation-filters a:is(:hover, [aria-current='page']) {
+  color: var(--color-burgundy);
+}
+
+.negotiation-filters a[aria-current='page'] {
+  border-bottom-color: var(--color-burgundy);
+  font-weight: 600;
+}
+
+.customer-negotiations .offer-list {
+  max-width: 64rem;
+  gap: clamp(0.7rem, 1.5vw, 0.95rem);
+  margin-top: var(--negotiation-space);
+}
+
+.negotiation-entry {
+  min-width: 0;
+  padding: var(--negotiation-space);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-panel);
+  background: var(--color-surface);
+}
+
+.negotiation-entry-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.4rem clamp(0.65rem, 1.5vw, 1rem);
+}
+
+.negotiation-entry-header .product-media {
+  width: clamp(3rem, 8vw, 4.6rem);
+  min-height: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.negotiation-entry-header .product-media img {
+  object-fit: contain;
+}
+
+.negotiation-entry-header .product-media span {
+  display: none;
+}
+
+.negotiation-entry-header .product-media svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.negotiation-identity h2 {
+  font-size: clamp(1.02rem, 1.85vw, 1.35rem);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.negotiation-category,
+.negotiation-quantity,
+.negotiation-entry-status time,
+.negotiation-prices dt,
+.negotiation-prices small,
+.negotiation-notes {
+  color: var(--color-muted);
+  font-size: 0.79rem;
+}
+
+.negotiation-category,
+.negotiation-quantity {
+  overflow-wrap: anywhere;
+}
+
+.negotiation-category {
+  margin-bottom: 0.15rem;
+}
+
+.negotiation-quantity {
+  margin-top: 0.22rem;
+}
+
+.negotiation-entry-status {
+  display: grid;
+  justify-items: end;
+  gap: 0.28rem;
+}
+
+.negotiation-entry-status .badge {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.negotiation-prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem clamp(0.85rem, 2.5vw, 2rem);
+  margin: 0.85rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.negotiation-prices > div {
+  min-width: 0;
+}
+
+.negotiation-prices dd {
+  margin: 0.12rem 0 0;
+  color: var(--color-ink);
+  font-size: 0.93rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.negotiation-prices s,
+.negotiation-prices small {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.negotiation-prices .negotiation-total dd,
+.negotiation-saving {
+  color: var(--color-burgundy);
+}
+
+.negotiation-saving {
+  margin-top: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.negotiation-notes {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+}
+
+.negotiation-timer {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.negotiation-timer svg {
+  flex: none;
+  color: var(--color-burgundy);
+}
+
+.negotiation-actions:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--color-line);
+}
+
+.customer-negotiations .offer-list .button {
+  --negotiation-fill: var(--color-ivory);
+  --negotiation-hover: var(--color-tint);
+  --negotiation-edge: var(--color-line);
+  --negotiation-text: var(--color-burgundy-deep);
+  min-height: 44px;
+  padding: 0.55rem 0.8rem;
+  border-color: var(--negotiation-edge);
+  border-radius: 8px;
+  background: var(--negotiation-fill);
+  color: var(--negotiation-text);
+  box-shadow: none;
+  backdrop-filter: none;
+  text-align: center;
+  transition:
+    background-color 180ms ease-in-out,
+    color 180ms ease-in-out;
+}
+
+.customer-negotiations .offer-list .button--primary {
+  --negotiation-fill: var(--color-burgundy);
+  --negotiation-hover: var(--color-burgundy-deep);
+  --negotiation-edge: transparent;
+  --negotiation-text: var(--color-ivory);
+}
+
+.customer-negotiations .offer-list .button--quiet {
+  --negotiation-fill: transparent;
+  --negotiation-edge: transparent;
+}
+
+.customer-negotiations
+  .offer-list
+  .button:is(:hover, :active):not(:disabled, [aria-disabled='true']) {
+  border-color: var(--negotiation-edge);
+  background: var(--negotiation-hover);
+  color: var(--negotiation-text);
+  backdrop-filter: none;
+}
+
+.customer-negotiations .empty-state {
+  justify-items: start;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  text-align: start;
+}
+
+@media (max-width: 767px) {
+  .negotiation-filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0.3rem 0.3rem 0.35rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+
+  .negotiation-filters a {
+    flex: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .negotiation-summary > div {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(2.4em, auto) auto;
+    align-items: start;
+  }
+
+  .negotiation-summary dd {
+    grid-column: 1;
+  }
+
+  .negotiation-entry-header {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .negotiation-entry-status {
+    display: flex;
+    grid-column: 2;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.28rem 0.55rem;
+  }
+
+  .negotiation-prices > div {
+    flex: 1 1 8rem;
+  }
+
+  .negotiation-actions .button {
+    flex: 1 1 auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-negotiations .offer-list .button {
+    transition: none;
+  }
+}

@@ -17,6 +17,7 @@ import {
 } from '../../features/catalog/catalogQuery'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatRupiah } from '../../utils/format'
+import '../../styles/customer-catalog.css'
 
 export function Catalog() {
   const [params, setParams] = useSearchParams()
@@ -69,7 +70,11 @@ export function Catalog() {
         <span aria-hidden="true">/</span>
         <span aria-current="page">Katalog</span>
       </nav>
-      <section className="catalog-intro" aria-labelledby="catalog-title">
+      <section
+        className="catalog-intro"
+        aria-labelledby="catalog-title"
+        data-scroll-reveal
+      >
         <div>
           <p className="eyebrow">Koleksi King Aksesoris</p>
           <h1 id="catalog-title">Katalog aksesori</h1>
@@ -94,13 +99,6 @@ export function Catalog() {
         </aside>
         <section className="catalog-results" aria-label="Hasil katalog">
           <div className="catalog-toolbar">
-            <Button
-              className="catalog-mobile-filter"
-              variant="secondary"
-              onClick={() => setMobileFilters(true)}
-            >
-              <SlidersHorizontal size={17} aria-hidden="true" /> Filter
-            </Button>
             <p className="result-count" aria-live="polite">
               {visible.length} produk
             </p>
@@ -118,6 +116,14 @@ export function Catalog() {
                 Grosir
               </Link>
             </nav>
+            <Button
+              className="catalog-mobile-filter"
+              aria-haspopup="dialog"
+              variant="secondary"
+              onClick={() => setMobileFilters(true)}
+            >
+              <SlidersHorizontal size={17} aria-hidden="true" /> Filter
+            </Button>
             <CustomerDropdown
               id="catalog-sort"
               label="Urutkan"
@@ -143,7 +149,10 @@ export function Catalog() {
             </ul>
           )}
           {visible.length > 0 ? (
-            <div className="product-grid catalog-products">
+            <div
+              className="product-grid catalog-products"
+              data-scroll-reveal-grid
+            >
               {visible.map((product) => (
                 <ProductCard
                   key={product.id}
@@ -172,7 +181,11 @@ export function Catalog() {
         </section>
       </div>
       {mobileFilters && (
-        <Dialog title="Filter produk" onClose={() => setMobileFilters(false)}>
+        <Dialog
+          title="Filter produk"
+          className="catalog-filter-sheet"
+          onClose={() => setMobileFilters(false)}
+        >
           <CatalogFilters
             key={filterKey}
             prefix="mobile-price"

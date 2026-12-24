@@ -50,6 +50,19 @@ const cancellationInput = z.object({
     .default([]),
 })
 
+const isSimulatedMethod = ({ paymentMethod }) =>
+  paymentMethod === 'transfer' || paymentMethod === 'ewallet'
+
+export function canSimulateOrderPayment(order) {
+  return (
+    isSimulatedMethod(order) &&
+    order.paymentStatus === 'pending' &&
+    (order.status === 'pending'
+      ? !order.stockDeducted
+      : order.stockDeducted && [...preparing, 'shipped'].includes(order.status))
+  )
+}
+
 export function orderActions(order) {
   const next = nextByMethod[order.method]?.[order.status]
   const paid = order.paymentStatus === 'paid'
@@ -70,7 +83,7 @@ export function orderActions(order) {
     canReject:
       order.status === 'pending' &&
       !order.stockDeducted &&
-      order.paymentStatus === 'pending',
+      (order.paymentStatus === 'pending' || (paid && isSimulatedMethod(order))),
     canCancel:
       preparing.includes(order.status) && order.paymentStatus !== 'refunded',
     canPrint: paid && order.status !== 'cancelled',
@@ -365,6 +378,86 @@ function readShipping(order, input, createdAt) {
   }
 }
 
+function recordOrderPayment(data, order, paidAt) {
+  if (data.transactions.some(({ orderId }) => orderId === order.id)) {
+    return { error: 'Transaksi pesanan ini sudah tercatat.' }
+  }
+  const totals = orderAmounts(order)
+  if (
+    !Object.values(totals).every(
+      (value) => value === null || Number.isSafeInteger(value),
+    )
+  ) {
+    return { error: 'Total pembayaran melebihi nilai yang didukung.' }
+  }
+  return {
+    payment: { paymentStatus: 'paid', paidAt },
+    transactions: [
+      ...data.transactions,
+      {
+        ...record('tx', paidAt),
+        orderId: order.id,
+        items: order.items,
+        status: 'confirmed',
+        productSubtotal: totals.subtotal,
+        shippingCost: totals.shipping,
+        totalPaid: totals.total,
+        paymentMethod: order.paymentMethod,
+      },
+    ],
+  }
+}
+
+export function simulateCustomerOrderPayment(data, customer, id) {
+  const order = data.orders.find(
+    ({ id: orderId, customerId }) =>
+      orderId === id && customerId === customer.id,
+  )
+  if (!order) return { error: 'Pesanan tidak ditemukan.' }
+  if (!canSimulateOrderPayment(order)) {
+    return { error: 'Pesanan ini sudah tidak dapat dibayar melalui simulasi.' }
+  }
+
+  const paidAt = new Date().toISOString()
+  const result = recordOrderPayment(data, order, paidAt)
+  if (result.error) return result
+
+  const changed = {
+    ...order,
+    ...result.payment,
+    events: [
+      ...(order.events ?? []),
+      {
+        ...record('order-event', paidAt),
+        type: 'paid',
+        actor: 'customer',
+        actorId: customer.id,
+        actorName: customer.name,
+        beforeStatus: order.status,
+        status: order.status,
+        beforePayment: order.paymentStatus,
+        paymentStatus: 'paid',
+      },
+    ],
+  }
+  return {
+    patch: {
+      orders: data.orders.map((row) => (row.id === id ? changed : row)),
+      transactions: result.transactions,
+      notifications: [
+        ...data.notifications,
+        {
+          ...record('notice', paidAt),
+          userId: customer.id,
+          orderId: id,
+          message: 'Pembayaran simulasi pesanan ' + id + ' berhasil.',
+          href: customerOrderLink(id),
+        },
+      ],
+    },
+  }
+}
+
 export function processOrder(data, adminId, id, action, details) {
   const order = data.orders.find((row) => row.id === id)
   if (!order) return { error: 'Pesanan tidak ditemukan.' }
@@ -417,31 +510,11 @@ export function processOrder(data, adminId, id, action, details) {
           ' siap diambil. Tunjukkan nomor pesanan saat pengambilan.',
       }[next] ?? 'Pesanan ' + id + ' · ' + ORDER_STATUS_LABELS[next] + '.'
   } else if (action === 'pay' && canPay) {
-    if (data.transactions.some(({ orderId }) => orderId === id))
-      return { error: 'Transaksi pesanan ini sudah tercatat.' }
-    const totals = orderAmounts(order)
-    if (
-      !Object.values(totals).every(
-        (value) => value === null || Number.isSafeInteger(value),
-      )
-    )
-      return { error: 'Total pembayaran melebihi nilai yang didukung.' }
-    changed.paymentStatus = 'paid'
-    changed.paidAt = createdAt
+    const result = recordOrderPayment(data, order, createdAt)
+    if (result.error) return result
+    Object.assign(changed, result.payment)
+    patch.transactions = result.transactions
     eventType = 'paid'
-    patch.transactions = [
-      ...data.transactions,
-      {
-        ...record('tx', createdAt),
-        orderId: id,
-        items: order.items,
-        status: 'confirmed',
-        productSubtotal: totals.subtotal,
-        shippingCost: totals.shipping,
-        totalPaid: totals.total,
-        paymentMethod: order.paymentMethod,
-      },
-    ]
     message = 'Pembayaran simulasi pesanan ' + id + ' dikonfirmasi.'
   } else if (
     (action === 'cancel' && canCancel) ||

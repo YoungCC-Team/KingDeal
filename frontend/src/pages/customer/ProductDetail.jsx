@@ -19,6 +19,7 @@ import { previewPurchaseMode } from '../../services/customerCommerce'
 import { isAvailableProduct } from '../../services/productPricing'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatRupiah } from '../../utils/format'
+import '../../styles/customer-product-detail.css'
 
 export function ProductDetail({ showOffer = false }) {
   const { id } = useParams()
@@ -139,7 +140,7 @@ function ProductDetailView({ id, params, showOffer }) {
   }
 
   return (
-    <div className="container inner-page">
+    <div className="container inner-page product-detail-page">
       <nav className="breadcrumb" aria-label="Jejak navigasi">
         <Link to={CUSTOMER_HOME_PATH}>Beranda</Link>
         {!fromHome && (
@@ -157,34 +158,36 @@ function ProductDetailView({ id, params, showOffer }) {
       </nav>
       {product ? (
         <article className="product-detail">
-          <ProductMedia product={product} category={category} />
+          <ProductMedia product={product} category={category} reveal />
           <div>
-            <p className="eyebrow">
-              {category?.name} · {product.sku}
-            </p>
-            <h1>{product.name}</h1>
-            {!showOffer && (
-              <>
-                <p>{product.description}</p>
-                <dl className="detail-prices">
-                  <div>
-                    <dt>Harga eceran</dt>
-                    <dd>{formatRupiah(product.retailPrice)}</dd>
-                  </div>
-                  {product.unit === 'pcs' && (
+            <div className="product-detail-summary" data-scroll-reveal>
+              <p className="eyebrow">
+                {category?.name} · {product.sku}
+              </p>
+              <h1>{product.name}</h1>
+              {!showOffer && (
+                <>
+                  <p>{product.description}</p>
+                  <dl className="detail-prices">
                     <div>
-                      <dt>Harga grosir · min. {minimum} pcs campuran</dt>
-                      <dd>{formatRupiah(product.wholesalePrice)}</dd>
+                      <dt>Harga eceran</dt>
+                      <dd>{formatRupiah(product.retailPrice)}</dd>
                     </div>
-                  )}
-                </dl>
-              </>
-            )}
-            <Badge tone={product.stock ? 'green' : 'red'}>
-              {product.stock
-                ? product.stock + ' ' + product.unit + ' tersedia'
-                : 'Stok habis'}
-            </Badge>
+                    {product.unit === 'pcs' && (
+                      <div>
+                        <dt>Harga grosir · min. {minimum} pcs campuran</dt>
+                        <dd>{formatRupiah(product.wholesalePrice)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                </>
+              )}
+              <Badge tone={product.stock ? 'green' : 'red'}>
+                {product.stock
+                  ? product.stock + ' ' + product.unit + ' tersedia'
+                  : 'Stok habis'}
+              </Badge>
+            </div>
             {product.stock > 0 && (!showOffer || canOffer) && (
               <form
                 key={productPath + showOffer + initialMode}
@@ -203,7 +206,7 @@ function ProductDetailView({ id, params, showOffer }) {
                     </p>
                   </div>
                 )}
-                <div className="auth-register-grid">
+                <div className="auth-register-grid product-detail-purchase-fields">
                   {product.variants.length > 0 && (
                     <CustomerDropdown
                       id="product-variant"
@@ -229,7 +232,7 @@ function ProductDetailView({ id, params, showOffer }) {
                     required
                   />
                 </div>
-                <p role="status">
+                <p className="product-detail-unit-price" role="status">
                   Harga {mode === 'wholesale' ? 'grosir' : 'eceran'}{' '}
                   <strong>{formatRupiah(basePrice)}</strong> per {product.unit}
                 </p>
@@ -268,18 +271,18 @@ function ProductDetailView({ id, params, showOffer }) {
                     )}
                   </>
                 )}
-                <div className="profile-actions">
+                <div className="profile-actions product-detail-actions">
                   {showOffer ? (
                     <Button
                       type="submit"
-                      variant="gold"
+                      variant="primary"
                       disabled={session?.remaining === 0}
                     >
                       Kirim tawaran
                     </Button>
                   ) : (
                     <>
-                      <Button type="submit" variant="gold">
+                      <Button type="submit" variant="primary">
                         Tambah ke keranjang
                       </Button>
                       <Button
@@ -295,6 +298,7 @@ function ProductDetailView({ id, params, showOffer }) {
                     <Button
                       to={productPath + '/offer?' + offerParams}
                       variant="secondary"
+                      className="product-detail-bargain"
                     >
                       Ajukan penawaran
                     </Button>

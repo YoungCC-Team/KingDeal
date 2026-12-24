@@ -1,4 +1,4 @@
-﻿import { Bell } from 'lucide-react'
+import { Bell } from 'lucide-react'
 import { Fragment } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge, Button, Card } from '../components/ui/controls'
@@ -7,8 +7,17 @@ import { usePortalUser } from '../features/auth/usePortalUser'
 import { newestFirst } from '../services/customerCommerce'
 import { useCommerceStore } from '../stores/useCommerceStore'
 import { formatDate } from '../utils/format'
+import { CustomerNotifications } from './customer/CustomerNotifications'
 
 export function Notifications({ role }) {
+  return role === ROLES.CUSTOMER ? (
+    <CustomerNotifications />
+  ) : (
+    <PortalNotifications role={role} />
+  )
+}
+
+function PortalNotifications({ role }) {
   const { id } = usePortalUser(role)
   const notices = useCommerceStore((state) => state.notifications)
   const markRead = useCommerceStore((state) => state.markNotificationsRead)

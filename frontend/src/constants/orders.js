@@ -35,10 +35,8 @@ export const ORDER_EVENT_LABELS = {
 }
 
 export const ORDER_ACTION_LABELS = {
-  confirmed: 'Konfirmasi Pesanan',
+  confirmed: 'Proses Pesanan',
   pay: 'Konfirmasi Pembayaran',
-  processing: 'Proses Pesanan',
-  shipped: 'Kirim Pesanan',
   ready_for_pickup: 'Tandai Siap Diambil',
   completed: 'Selesaikan Pesanan',
   reject: 'Tolak Pesanan',

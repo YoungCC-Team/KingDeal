@@ -1,10 +1,11 @@
-import { Link } from 'react-router-dom'
+﻿import { Link } from 'react-router-dom'
 
 export function StatCard({
   icon: Icon,
   label,
   value,
   highlighted,
+  tone,
   to,
   details,
   comparison,
@@ -12,7 +13,9 @@ export function StatCard({
   const Container = to ? Link : 'div'
   return (
     <Container
-      className={'card stat-card' + (highlighted ? ' stat-card--gold' : '')}
+      className="card stat-card"
+      data-tone={tone}
+      data-selected={highlighted || undefined}
       to={to}
     >
       <p>{label}</p>

@@ -1,4 +1,5 @@
-﻿import { Link } from 'react-router-dom'
+﻿import { Search } from 'lucide-react'
+import { Link } from 'react-router-dom'
 
 export function Button({
   children,
@@ -27,12 +28,16 @@ export function Input({
   label,
   error,
   trailingControl,
+  searchActionLabel,
+  showSearchLabel = false,
   className = '',
   ...props
 }) {
+  const isSearch = props.type === 'search'
   const input = (
     <input
       id={id}
+      placeholder={isSearch ? label : undefined}
       aria-invalid={error ? true : undefined}
       aria-describedby={error ? id + '-error' : undefined}
       {...props}
@@ -41,8 +46,34 @@ export function Input({
 
   return (
     <div className={'field ' + className}>
-      <label htmlFor={id}>{label}</label>
-      {trailingControl ? (
+      <label
+        htmlFor={id}
+        className={isSearch && !showSearchLabel ? 'sr-only' : undefined}
+      >
+        {label}
+      </label>
+      {isSearch ? (
+        <div className="search-field-control">
+          {input}
+          {searchActionLabel ? (
+            <button
+              type="submit"
+              className="search-field-icon"
+              aria-label={searchActionLabel}
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
+          ) : (
+            <label
+              htmlFor={id}
+              className="search-field-icon"
+              aria-hidden="true"
+            >
+              <Search size={18} />
+            </label>
+          )}
+        </div>
+      ) : trailingControl ? (
         <div className="field-input-with-control">
           {input}
           {trailingControl}
@@ -70,8 +101,12 @@ export function Select({ id, label, children, ...props }) {
   )
 }
 
-export function Card({ children, className = '' }) {
-  return <div className={'card ' + className}>{children}</div>
+export function Card({ children, className = '', tone }) {
+  return (
+    <div className={'card ' + className} data-tone={tone}>
+      {children}
+    </div>
+  )
 }
 
 export function Badge({ children, tone = 'neutral' }) {

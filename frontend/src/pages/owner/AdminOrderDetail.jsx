@@ -3,10 +3,8 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DataTable } from '../../components/common/DataTable'
 import { Badge, Button } from '../../components/ui/controls'
-import {
-  orderStatusTone,
-  paymentStatusTone,
-} from '../../components/ui/statusTones'
+import { OrderStatusBadge } from '../../components/ui/OrderStatusBadge'
+import { paymentStatusTone } from '../../components/ui/statusTones'
 import { Dialog } from '../../components/ui/Dialog'
 import { PAYMENT_METHOD_LABELS } from '../../constants/commerce'
 import {
@@ -169,6 +167,7 @@ function OrderItems({ order }) {
     <section className="admin-detail-block order-item-panel">
       <h3>Produk dalam pesanan</h3>
       <DataTable
+        presentation="admin"
         caption="Barang dalam pesanan admin"
         columns={columns}
         rows={order.items}
@@ -211,11 +210,15 @@ function OrderItems({ order }) {
   )
 }
 
-function OrderPayment({ order }) {
+function OrderPayment({ order, transaction }) {
   const totals = orderAmounts(order)
   const profit = salesTotals(order.items)
   const paid = order.paymentStatus === 'paid'
   const cancelled = order.status === 'cancelled'
+  const paidAt =
+    order.paymentStatus !== 'pending'
+      ? (order.paidAt ?? transaction?.createdAt)
+      : undefined
   return (
     <section className="admin-detail-block">
       <h3>Pembayaran</h3>
@@ -229,7 +232,9 @@ function OrderPayment({ order }) {
                 ]
               : []),
             ['Subtotal produk', money(totals.subtotal)],
-            ['Ongkos kirim', money(totals.shipping)],
+            ...(totals.shipping > 0
+              ? [['Ongkos kirim', money(totals.shipping)]]
+              : []),
             ['Total pembayaran', money(totals.total), true],
           ]}
         />
@@ -237,7 +242,7 @@ function OrderPayment({ order }) {
           values={[
             ['Metode pembayaran', PAYMENT_METHOD_LABELS[order.paymentMethod]],
             ['Status pembayaran', orderPaymentLabels[order.paymentStatus]],
-            ...(order.paidAt ? [['Waktu pembayaran', date(order.paidAt)]] : []),
+            ...(paidAt ? [['Waktu pembayaran', date(paidAt)]] : []),
             ...(order.paymentReference
               ? [['Referensi pembayaran', order.paymentReference]]
               : []),
@@ -311,23 +316,20 @@ function OrderCancellation({ order }) {
             return (
               <li key={productId + (reportId ?? '-returned')}>
                 {item?.name ?? productId} · {quantity} {item?.unit} ·{' '}
-                <Link
-                  to={
-                    reportId
-                      ? '/admin/defective-products?report=' +
-                        encodeURIComponent(reportId)
-                      : inventoryLocation(
-                          productId,
-                          'history',
-                          undefined,
-                          order.id,
-                        )
-                  }
-                >
-                  {reportId
-                    ? 'Catatan Barang Cacat'
-                    : 'Lihat Pengembalian Stok'}
-                </Link>
+                {reportId ? (
+                  'Tidak dikembalikan ke stok'
+                ) : (
+                  <Link
+                    to={inventoryLocation(
+                      productId,
+                      'history',
+                      undefined,
+                      order.id,
+                    )}
+                  >
+                    Lihat Pengembalian Stok
+                  </Link>
+                )}
               </li>
             )
           })}
@@ -382,9 +384,12 @@ function OrderTimeline({ order }) {
 
 export function AdminOrderDetail({ order, initialAction, onClose }) {
   const process = useCommerceStore((state) => state.processOrder)
-  const hasReceipt = useCommerceStore((state) =>
-    state.transactions.some(
-      ({ orderId, status }) => orderId === order.id && status === 'confirmed',
+  const transaction = useCommerceStore((state) =>
+    state.transactions.find(
+      ({ orderId, status }) =>
+        orderId === order.id &&
+        status ===
+          (order.paymentStatus === 'refunded' ? 'refunded' : 'confirmed'),
     ),
   )
   const available = availableOrderActions(order)
@@ -416,6 +421,7 @@ export function AdminOrderDetail({ order, initialAction, onClose }) {
   return (
     <Dialog
       title="Detail pesanan admin"
+      titleClassName="admin-page-title"
       onClose={onClose}
       className="admin-editor admin-order-detail"
     >
@@ -439,9 +445,7 @@ export function AdminOrderDetail({ order, initialAction, onClose }) {
               aria-label="Status pesanan dan pembayaran"
               role="group"
             >
-              <Badge tone={orderStatusTone[order.status]}>
-                {orderStatusLabels[order.status]}
-              </Badge>
+              <OrderStatusBadge status={order.status} />
               <Badge tone={paymentStatusTone[order.paymentStatus]}>
                 {orderPaymentLabels[order.paymentStatus]}
               </Badge>
@@ -456,7 +460,7 @@ export function AdminOrderDetail({ order, initialAction, onClose }) {
                 order={order}
                 onAction={selectAction}
                 skip={primary}
-                hasReceipt={hasReceipt}
+                hasReceipt={transaction?.status === 'confirmed'}
                 hasCancellationLink={order.status === 'cancelled'}
               />
             </div>
@@ -468,7 +472,7 @@ export function AdminOrderDetail({ order, initialAction, onClose }) {
           <CustomerInformation order={order} />
           <ShipmentInformation order={order} />
         </div>
-        <OrderPayment order={order} />
+        <OrderPayment order={order} transaction={transaction} />
         <OrderTimeline order={order} />
       </div>
     </Dialog>

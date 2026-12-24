@@ -1,4 +1,4 @@
-import { z } from 'zod'
+﻿import { z } from 'zod'
 import { DEFAULT_BARGAINING_TERMS, ROLES } from '../constants/commerce'
 import { legacyCategoryIds } from '../data/catalogSeed'
 import { Category, NegotiationSettings, Product } from '../data/models'
@@ -117,9 +117,10 @@ export function nextProductSku(products) {
 }
 
 function initialPriceRules(price, cost) {
+  const minimum = Math.max(cost, Math.floor(price * 0.94), 1)
   return {
-    minimumPrice: Math.max(cost, Math.floor(price * 0.85), 1),
-    autoAcceptPrice: Math.max(cost, Math.floor(price * 0.94), 1),
+    minimumPrice: minimum,
+    autoAcceptPrice: minimum,
   }
 }
 
@@ -241,7 +242,7 @@ export function saveCatalogBargainingRules(data, productId, input) {
   if (!product) return { error: 'Produk tidak ditemukan.' }
   const parsed = bargainingRuleInput.safeParse(input)
   if (!parsed.success)
-    return { error: 'Periksa nominal minimum dan ambang penerimaan.' }
+    return { error: 'Periksa nominal harga minimum tawar.' }
   const current = data.negotiationSettings.find(
     (entry) => entry.productId === productId,
   )

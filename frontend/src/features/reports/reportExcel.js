@@ -61,7 +61,7 @@ export async function createReportExcel(report) {
   summary.addRow(['Periode (WIB)', report.period])
   const generated = summary.addRow(['Dibuat (WIB)'])
   writeValue(generated.getCell(2), report.generatedAt, 'datetime')
-  summary.addRow(['Sumber', 'Dihasilkan melalui KingDeal · Data Simulasi'])
+  summary.addRow(['Sumber', 'KingDeal'])
   summary.addRow([])
   if (report.filters.length)
     addPairs(

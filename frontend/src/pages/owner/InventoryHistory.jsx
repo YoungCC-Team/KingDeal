@@ -1,23 +1,25 @@
 import { Link } from 'react-router-dom'
+import { Eye } from 'lucide-react'
 import { Button } from '../../components/ui/controls'
 import { Dialog } from '../../components/ui/Dialog'
-import { defectReportLocation } from '../../services/defectReports'
 import {
   movementActivityDay,
   movementSource,
-  movementType,
   signedStock,
-  STOCK_MOVEMENT_LABELS,
+  STOCK_ACTIVITY_LABELS,
+  stockActivityType,
 } from '../../services/stockLedger'
 import { formatDate, formatDateTime } from '../../utils/format'
 import { formatJakartaDay } from '../../utils/jakartaDate'
 import { AdminTable } from './AdminDataPage'
+import { OrderValues } from './OrderValues'
+import { AdminTableAction } from './AdminControls'
 
 const sourceLabels = {
   manual: 'Pencatatan manual',
   product: 'Pembuatan produk',
   order: 'Pesanan',
-  defect: 'Barang cacat',
+  defect: 'Riwayat stok',
   system: 'Sistem',
 }
 const stockAmount = (value, unit) =>
@@ -30,12 +32,6 @@ function MovementReference({ row }) {
     return (
       <Link to={'/admin/orders?' + new URLSearchParams({ order: row.orderId })}>
         {row.orderId}
-      </Link>
-    )
-  if (row.defectiveProductId)
-    return (
-      <Link to={defectReportLocation(row.defectiveProductId)}>
-        {row.defectiveProductId}
       </Link>
     )
   return row.supplierName || sourceLabels[movementSource(row)]
@@ -58,62 +54,58 @@ const columns = [
   },
   {
     key: 'productName',
-    label: 'Produk dan SKU',
-    render: (row) => (
-      <>
-        <strong>{row.productName}</strong>
-        <small className="admin-stock-caption">{row.sku ?? '—'}</small>
-      </>
-    ),
+    label: 'Produk',
+    render: (row) => <strong>{row.productName}</strong>,
   },
   {
     key: 'type',
     label: 'Jenis aktivitas',
-    render: (row) => STOCK_MOVEMENT_LABELS[movementType(row)],
+    render: (row) => STOCK_ACTIVITY_LABELS[stockActivityType(row)],
   },
   {
-    key: 'stockBefore',
-    label: 'Stok sebelum',
-    align: 'end',
-    render: (row) => stockAmount(row.stockBefore, row.unit),
-  },
-  {
-    key: 'quantityChange',
+    key: 'stock',
     label: 'Perubahan stok',
     align: 'end',
-    render: (row) => stockAmount(signedStock(row.quantityChange), row.unit),
-  },
-  {
-    key: 'stockAfter',
-    label: 'Stok sesudah',
-    align: 'end',
-    render: (row) => stockAmount(row.stockAfter, row.unit),
+    render: (row) => (
+      <OrderValues
+        values={[
+          ['Sebelum', stockAmount(row.stockBefore, row.unit)],
+          ['Perubahan', stockAmount(signedStock(row.quantityChange), row.unit)],
+          ['Sesudah', stockAmount(row.stockAfter, row.unit)],
+        ]}
+      />
+    ),
   },
   {
     key: 'reference',
     label: 'Referensi',
     render: (row) => <MovementReference row={row} />,
   },
-  { key: 'note', label: 'Catatan', render: (row) => row.note || row.reason },
+  {
+    key: 'note',
+    label: 'Catatan',
+    render: (row) =>
+      stockActivityType(row) === 'historical' ? '—' : row.note || row.reason,
+  },
 ]
 
 export function InventoryHistory({ rows, onDetail, paginationKey, children }) {
   const actions = {
     key: 'action',
     label: 'Aksi',
+    type: 'actions',
     render: (row) => (
-      <Button
-        variant="secondary"
+      <AdminTableAction
+        icon={Eye}
         onClick={() => onDetail(row.id)}
-        aria-label={'Detail pergerakan ' + row.productName + ' ' + row.id}
-      >
-        Detail
-      </Button>
+        label={'Detail pergerakan ' + row.productName + ' ' + row.id}
+      />
     ),
   }
   return (
     <AdminTable
       title="Riwayat pergerakan stok"
+      separateToolbar
       rows={rows}
       columns={[...columns, actions]}
       empty="Tidak ada pergerakan stok untuk filter ini."
@@ -126,9 +118,11 @@ export function InventoryHistory({ rows, onDetail, paginationKey, children }) {
 }
 
 export function InventoryMovementDetail({ row, onClose }) {
+  const type = stockActivityType(row)
   return (
     <Dialog
       title="Detail pergerakan stok"
+      titleClassName="admin-page-title"
       onClose={onClose}
       className="admin-editor"
     >
@@ -136,9 +130,7 @@ export function InventoryMovementDetail({ row, onClose }) {
         <div className="admin-detail-banner">
           <div>
             <strong>{row.productName}</strong>
-            <p>
-              {row.sku ?? '—'} · {STOCK_MOVEMENT_LABELS[movementType(row)]}
-            </p>
+            <p>{STOCK_ACTIVITY_LABELS[type]}</p>
           </div>
         </div>
         <dl className="admin-metrics" aria-label="Perubahan saldo stok">
@@ -186,7 +178,7 @@ export function InventoryMovementDetail({ row, onClose }) {
             </div>
             <div>
               <dt>Alasan</dt>
-              <dd>{row.reason || '—'}</dd>
+              <dd>{type === 'historical' ? '—' : row.reason || '—'}</dd>
             </div>
             {row.supplierName && (
               <div>
@@ -196,12 +188,12 @@ export function InventoryMovementDetail({ row, onClose }) {
             )}
             <div>
               <dt>Catatan</dt>
-              <dd>{row.note || '—'}</dd>
+              <dd>{type === 'historical' ? '—' : row.note || '—'}</dd>
             </div>
           </dl>
           {row.legacyIdentity && (
             <p className="admin-form-note">
-              Riwayat lama dapat memakai nama dan SKU dari katalog saat ini.
+              Riwayat lama dapat memakai nama produk dari katalog saat ini.
               Satuan ditampilkan jika tercatat pada aktivitas.
             </p>
           )}

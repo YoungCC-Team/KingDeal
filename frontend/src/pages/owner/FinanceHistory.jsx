@@ -1,18 +1,96 @@
-import { AdminActionMenu, AdminToolbar } from './AdminControls'
+import { Eye } from 'lucide-react'
+import {
+  AdminActionMenu,
+  AdminTableAction,
+  AdminToolbar,
+} from './AdminControls'
+import { Link } from 'react-router-dom'
 import { Badge, Button, Input, Select } from '../../components/ui/controls'
 import { paymentStatusTone } from '../../components/ui/statusTones'
 import { PAYMENT_METHOD_LABELS } from '../../constants/commerce'
-import { SALE_METHODS } from '../../features/analytics/financeMetrics'
-import { formatDateTime, formatRupiah } from '../../utils/format'
+import { receiptData } from '../../features/analytics/orderReadModel'
+import { dayInRange } from '../../features/analytics/salesReport'
+import { transactionRecords } from '../../features/analytics/salesTransactions'
+import { formatDate, formatDateTime, formatRupiah } from '../../utils/format'
+import { formatJakartaDay } from '../../utils/jakartaDate'
 import { AdminTable } from './AdminDataPage'
 
 const statusLabels = { paid: 'Dibayar', refunded: 'Dikembalikan' }
-const onlyOptions = (labels) =>
-  Object.entries(labels).map(([id, label]) => ({ id, label }))
-const kindOptions = {
-  ...SALE_METHODS,
-  negotiation: 'Semua hasil negosiasi',
-  mixed: 'Campuran',
+
+const paymentColumns = [
+  {
+    key: 'orderId',
+    label: 'Pesanan',
+    render: ({ orderId }) => (
+      <Link to={'/admin/orders?' + new URLSearchParams({ order: orderId })}>
+        {orderId}
+      </Link>
+    ),
+  },
+  { key: 'customer', label: 'Pelanggan' },
+  {
+    key: 'paymentMethod',
+    label: 'Metode pembayaran',
+    render: ({ paymentMethod }) => PAYMENT_METHOD_LABELS[paymentMethod],
+  },
+  {
+    key: 'date',
+    label: 'Waktu pembayaran',
+    render: ({ date }) => <time dateTime={date}>{formatDateTime(date)}</time>,
+  },
+  {
+    key: 'total',
+    label: 'Jumlah dibayar',
+    align: 'end',
+    render: ({ total }) => formatRupiah(total),
+  },
+]
+
+export function PaymentsAwaitingConfirmation({ orders, transactions, range }) {
+  const pending = new Map(
+    orders
+      .filter(
+        ({ status, paymentStatus, paymentMethod }) =>
+          status === 'pending' &&
+          paymentStatus === 'paid' &&
+          ['ewallet', 'transfer'].includes(paymentMethod),
+      )
+      .map((order) => [order.id, order]),
+  )
+  if (!pending.size || range.invalid) return null
+
+  const rows = transactionRecords(
+    transactions.filter(({ orderId }) => pending.has(orderId)),
+  )
+    .flatMap(({ transaction }) => {
+      const payment = receiptData(pending.get(transaction.orderId), transaction)
+      if (!payment || !dayInRange(formatJakartaDay(payment.date), range))
+        return []
+      return [
+        {
+          ...payment,
+          id: transaction.id,
+          total: transaction.totalPaid ?? payment.total,
+        },
+      ]
+    })
+    .toSorted((a, b) => Date.parse(b.date) - Date.parse(a.date))
+  if (!rows.length) return null
+
+  return (
+    <AdminTable
+      title="Pembayaran sebelum konfirmasi"
+      rows={rows}
+      columns={paymentColumns}
+      resultLabel="pembayaran"
+      paginationKey={JSON.stringify(range)}
+    >
+      <p className="admin-form-note">
+        Pembayaran sudah tercatat. Penjualan masuk laporan setelah pesanan
+        dikonfirmasi.
+      </p>
+    </AdminTable>
+  )
 }
 
 function HistoryActions({ row, onDetail }) {
@@ -20,13 +98,11 @@ function HistoryActions({ row, onDetail }) {
     '/admin/orders?' + new URLSearchParams({ order: row.orderId })
   return (
     <div className="admin-row-actions">
-      <Button
-        variant="secondary"
+      <AdminTableAction
+        icon={Eye}
         onClick={() => onDetail(row.id)}
-        aria-label={'Lihat detail ' + row.id}
-      >
-        Lihat Detail
-      </Button>
+        label={'Lihat detail ' + row.id}
+      />
       <AdminActionMenu label={'Aksi transaksi ' + row.id}>
         {row.order && (
           <Button variant="quiet" to={orderLink}>
@@ -54,33 +130,34 @@ function HistoryActions({ row, onDetail }) {
 export function FinanceHistory({
   rows,
   filters,
-  categories,
   periodKey,
   onChange,
-  onReset,
   onDetail,
 }) {
   const columns = [
     {
-      key: 'id',
-      label: 'ID Transaksi',
-      render: ({ id }) => <strong className="finance-reference">{id}</strong>,
+      key: 'customer',
+      label: 'Pelanggan',
+      render: ({ customer, paidAt, refundedAt, status }) => {
+        const date = status === 'refunded' ? refundedAt : paidAt
+        return (
+          <div className="finance-recent-cell">
+            <strong>{customer}</strong>
+            {date ? (
+              <time dateTime={date}>{formatDate(date)}</time>
+            ) : (
+              <small>Tanggal belum tercatat</small>
+            )}
+          </div>
+        )
+      },
     },
     {
-      key: 'paidAt',
-      label: 'Tanggal',
-      render: ({ paidAt }) => formatDateTime(paidAt),
-    },
-    ...[
-      ['revenue', 'Omzet'],
-      ['costOfGoods', 'HPP'],
-      ['grossProfit', 'Laba'],
-    ].map(([key, label]) => ({
-      key,
-      label,
+      key: 'revenue',
+      label: 'Penjualan produk',
       align: 'end',
-      render: (row) => formatRupiah(row[key]),
-    })),
+      render: ({ revenue }) => formatRupiah(revenue),
+    },
     {
       key: 'status',
       label: 'Status',
@@ -91,23 +168,15 @@ export function FinanceHistory({
     {
       key: 'action',
       label: 'Aksi',
+      type: 'actions',
       render: (row) => <HistoryActions row={row} onDetail={onDetail} />,
     },
-  ]
-  const choices = [
-    ['method', 'Metode pembayaran', onlyOptions(PAYMENT_METHOD_LABELS)],
-    ['status', 'Status pembayaran', onlyOptions(statusLabels)],
-    ['kind', 'Jenis harga', onlyOptions(kindOptions)],
-    [
-      'category',
-      'Kategori produk',
-      categories.map(({ id, name }) => ({ id, label: name })),
-    ],
   ]
   return (
     <div id="transaksi-terkonfirmasi" tabIndex={-1}>
       <AdminTable
         title="Riwayat transaksi"
+        separateToolbar
         rows={rows}
         columns={columns}
         resultLabel="transaksi"
@@ -115,46 +184,34 @@ export function FinanceHistory({
         paginationKey={periodKey + JSON.stringify(filters)}
       >
         <AdminToolbar
-          count={choices.filter(([key]) => filters[key]).length}
-          onReset={onReset}
           search={
             <Input
               id="finance-query"
               type="search"
               name="query"
-              label="ID transaksi, ID pesanan, atau nama pelanggan"
+              label="Cari pelanggan atau ID"
+              placeholder="Cari transaksi..."
               value={filters.query}
               onChange={onChange}
             />
           }
-        >
-          {choices.map(([key, label, options]) => (
+          actions={
             <Select
-              key={key}
-              id={'finance-' + key}
-              name={key}
-              label={label}
-              value={filters[key]}
+              id="finance-status"
+              name="status"
+              label="Status pembayaran"
+              value={filters.status}
               onChange={onChange}
             >
-              <option value="">Semua</option>
-              {options.map(({ id, label }) => (
+              <option value="">Semua status</option>
+              {Object.entries(statusLabels).map(([id, label]) => (
                 <option key={id} value={id}>
                   {label}
                 </option>
               ))}
             </Select>
-          ))}
-        </AdminToolbar>
-        <p className="admin-form-note">
-          Periode mengikuti tanggal bayar atau refund.
-        </p>
-        {(filters.category || filters.kind) && (
-          <p className="admin-form-note">
-            Nilai pada tabel adalah subtotal item yang sesuai filter. Detail
-            menampilkan transaksi lengkap.
-          </p>
-        )}
+          }
+        />
       </AdminTable>
     </div>
   )

@@ -2,10 +2,9 @@ import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DataTable } from '../../components/common/DataTable'
-import { Badge, Button, Card } from '../../components/ui/controls'
+import { Badge, Card } from '../../components/ui/controls'
 import {
   negotiationSessionTone,
-  orderStatusTone,
   paymentStatusTone,
 } from '../../components/ui/statusTones'
 import {
@@ -13,69 +12,24 @@ import {
   SESSION_STATUS,
 } from '../../features/analytics/negotiationSessions'
 import { reportPeriodLink } from '../../features/analytics/salesReport'
-import { orderStatusLabels } from '../../features/analytics/orderReadModel'
-import { formatDateTime, formatRupiah } from '../../utils/format'
+import { formatDate, formatDateTime, formatRupiah } from '../../utils/format'
 import { ProductIdentity } from './AdminCatalogForms'
 
 const unitLabels = {
   pcs: 'Pcs',
   pack: 'Pack',
-  unknown: 'Satuan belum tercatat',
+  unknown: 'Tanpa satuan',
 }
-function PanelHeader({ title, meta, to, action }) {
+function PanelHeader({ title, to, action }) {
   return (
     <div className="dashboard-section-heading">
-      <div>
-        <h2>{title}</h2>
-        {meta && <p className="dashboard-meta">{meta}</p>}
-      </div>
+      <h2>{title}</h2>
       {to && (
         <Link to={to}>
           {action} <ArrowUpRight size={15} aria-hidden="true" />
         </Link>
       )}
     </div>
-  )
-}
-
-export function DashboardOrderQueue({ rows }) {
-  return (
-    <section className="admin-panel">
-      <PanelHeader
-        title="Pesanan Perlu Diproses"
-        meta="Saat ini"
-        to="/admin/orders"
-        action="Lihat Semua Pesanan"
-      />
-      {rows.length ? (
-        <ul className="dashboard-operational-list">
-          {rows.map(({ id, order, to, action, total }) => (
-            <li key={id}>
-              <div className="dashboard-operational-content">
-                <strong className="dashboard-order-id">{id}</strong>
-                <p>
-                  {order.customerName} · {order.items.length} item ·{' '}
-                  {formatRupiah(total)}
-                </p>
-                <time dateTime={order.createdAt}>
-                  {formatDateTime(order.createdAt)}
-                </time>
-              </div>
-              <div className="dashboard-operational-action">
-                <Badge tone={orderStatusTone[order.status]}>
-                  {orderStatusLabels[order.status]}
-                </Badge>
-                <Button to={to} variant="secondary">
-                  {action}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="admin-empty">Semua pesanan telah ditangani.</p>
-      )}
-    </section>
   )
 }
 
@@ -87,7 +41,7 @@ export function DashboardTopProducts({ sellers }) {
     <Card className="dashboard-card dashboard-best-sellers">
       <div className="dashboard-section-heading">
         <h2>Produk Terlaris</h2>
-        {selected && (
+        {options.length > 1 && (
           <div className="field">
             <label className="sr-only" htmlFor="dashboard-seller-unit">
               Satuan penjualan
@@ -106,10 +60,17 @@ export function DashboardTopProducts({ sellers }) {
           </div>
         )}
       </div>
+      {selected === 'unknown' && (
+        <p className="dashboard-seller-note">
+          Satuan belum tersimpan di transaksi ini.
+        </p>
+      )}
       {selected ? (
         <ul className="dashboard-operational-list dashboard-seller-list">
           {sellers[selected].map((product) => {
-            const identity = <ProductIdentity product={product} />
+            const identity = (
+              <ProductIdentity product={product} showPlaceholder={false} />
+            )
             return (
               <li key={product.id}>
                 <div
@@ -145,19 +106,36 @@ export function DashboardRecentTransactions({ rows, filters }) {
     {
       key: 'id',
       label: 'ID transaksi',
-      render: ({ id }) => (
-        <Link
-          className="dashboard-row-link"
-          to={reportPeriodLink('/admin/finance', filters, {
-            tab: 'history',
-            transaction: id,
-          })}
-        >
-          {id}
-        </Link>
+      render: ({ id, paidAt, refundedAt, status }) => {
+        const date = status === 'refunded' ? refundedAt : paidAt
+        return (
+          <>
+            <Link
+              className="dashboard-row-link"
+              title={id}
+              to={reportPeriodLink('/admin/finance', filters, {
+                tab: 'history',
+                transaction: id,
+              })}
+            >
+              {id}
+            </Link>
+            {date && (
+              <time className="admin-stock-caption" dateTime={date}>
+                {formatDate(date)}
+              </time>
+            )}
+          </>
+        )
+      },
+    },
+    {
+      key: 'customer',
+      label: 'Pelanggan',
+      render: ({ customer }) => (
+        <span className="admin-table-name">{customer}</span>
       ),
     },
-    { key: 'customer', label: 'Pelanggan' },
     {
       key: 'totalPaid',
       label: 'Total',
@@ -182,7 +160,13 @@ export function DashboardRecentTransactions({ rows, filters }) {
         action="Lihat Semua"
       />
       {rows.length ? (
-        <DataTable caption="Transaksi terbaru" columns={columns} rows={rows} />
+        <DataTable
+          caption="Transaksi terbaru"
+          columns={columns}
+          rows={rows}
+          presentation="admin"
+          paginated={false}
+        />
       ) : (
         <p className="dashboard-empty-state">
           Belum ada transaksi pada periode ini.
@@ -212,15 +196,29 @@ export function DashboardRecentOffers({ rows, filters }) {
                   {product.name}
                 </Link>
                 <time dateTime={last.createdAt}>
-                  {formatDateTime(last.createdAt)}
+                  <span className="dashboard-desktop-entry">
+                    {formatDateTime(last.createdAt)}
+                  </span>
+                  <span className="dashboard-mobile-entry">
+                    {formatDate(last.createdAt)}
+                  </span>
                 </time>
               </div>
               <div className="dashboard-offer-value">
                 <span>{formatRupiah(last.offerPrice)}</span>
                 <Badge tone={negotiationSessionTone[status]}>
-                  {status === 'waiting'
-                    ? 'Menunggu pelanggan'
-                    : SESSION_STATUS[status]}
+                  {status === 'waiting' ? (
+                    <>
+                      <span className="dashboard-desktop-entry">
+                        Menunggu pelanggan
+                      </span>
+                      <span className="dashboard-mobile-entry">
+                        Menunggu<span className="sr-only"> pelanggan</span>
+                      </span>
+                    </>
+                  ) : (
+                    SESSION_STATUS[status]
+                  )}
                 </Badge>
               </div>
             </li>

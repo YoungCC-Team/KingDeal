@@ -88,11 +88,12 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers())
 
 it.each([
-  [35000, 'rejected', {}],
-  [40000, 'counter_offered', { counterPrice: 45000 }],
-  [45000, 'counter_offered', { counterPrice: 47500 }],
+  [35000, 'counter_offered', { counterPrice: 50000 }],
+  [40000, 'counter_offered', { counterPrice: 50000 }],
+  [45000, 'counter_offered', { counterPrice: 50000 }],
   [50000, 'auto_accepted', { agreedPrice: 50000 }],
   [55000, 'auto_accepted', { agreedPrice: 55000 }],
+  [60000, 'auto_accepted', { agreedPrice: 60000 }],
 ])(
   'uses the configured price rules for a customer offer of %i',
   (amount, status, expected) => {
@@ -103,7 +104,7 @@ it.each([
 )
 
 it('invalid offers, missing variants and insufficient stock leave attempts unchanged', () => {
-  for (const value of [60000, 65000, 0, -1, 45000.5, undefined, '45000'])
+  for (const value of [60001, 65000, 0, -1, 45000.5, undefined, '45000'])
     expect(offer(value).error).toBeTruthy()
   expect(offer(45000, { quantity: 51 }).error).toMatch(/stok/i)
   expect(offer(45000, { variantId: 'invalid' }).error).toMatch(/Varian/)
@@ -148,7 +149,7 @@ it('persists the original cooldown, keeps the final counter actionable, and isol
   expect(store().answerOffer(counter.id, 'accept').error).toBeUndefined()
   expect(
     store().negotiations.find(({ id }) => id === counter.id),
-  ).toMatchObject({ agreedPrice: 47500, attempts: 3 })
+  ).toMatchObject({ agreedPrice: 50000, attempts: 3 })
   advance(29)
   expect(offer(55000).error).toMatch(/1 menit/)
   advance(1)
@@ -206,7 +207,7 @@ it('preserves an active counter across changes to global and product settings', 
   advance(2)
   expect(store().answerOffer(counter.id, 'accept').error).toBeUndefined()
   expect(latest()).toMatchObject({
-    agreedPrice: 47500,
+    agreedPrice: 50000,
     expiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
   })
   expect(store().answerOffer(counter.id, 'cart').error).toBeUndefined()
@@ -214,7 +215,7 @@ it('preserves an active counter across changes to global and product settings', 
   advance(20)
   expect(
     store().orders.find(({ id }) => id === result.orderId).items[0].unitPrice,
-  ).toBe(47500)
+  ).toBe(50000)
   expect(
     store().addToCart({ productId: product().id, quantity: 1, mode: 'retail' })
       .error,
@@ -242,7 +243,7 @@ it('uses only the wholesale rule at 12 eligible pcs, validates again at checkout
   expect(latest()).toMatchObject({ mode: 'retail' })
   expect(offer(38000, { quantity: 5 }).error).toBeUndefined()
   const quote = latest()
-  expect(quote).toMatchObject({ mode: 'wholesale', counterPrice: 39000 })
+  expect(quote).toMatchObject({ mode: 'wholesale', counterPrice: 40000 })
   expect(store().answerOffer(quote.id, 'accept').error).toBeUndefined()
   expect(store().answerOffer(quote.id, 'cart').error).toBeUndefined()
   const mixed = buildCustomerCart(store(), customerId)
@@ -332,7 +333,7 @@ it('simulates multiple attempts and a draft without changing commerce state or l
   }
   for (let count = 0; count < 10; count++) {
     const simulated = simulateBargaining({ ...scenario, offerPrice: 45000 })
-    expect(simulated).toMatchObject({ counterPrice: 47500, usedAttempt: true })
+    expect(simulated).toMatchObject({ counterPrice: 50000, usedAttempt: true })
     expect(
       dealProjection(
         simulated.cost,
@@ -341,16 +342,21 @@ it('simulates multiple attempts and a draft without changing commerce state or l
         simulated.quantity,
       ),
     ).toMatchObject({
-      revenue: 95000,
-      grossProfit: 35000,
-      margin: 35000 / 95000,
+      revenue: 100000,
+      grossProfit: 40000,
+      margin: 0.4,
     })
   }
-  expect(simulateBargaining({ ...scenario, offerPrice: 35000 }).status).toBe(
-    'rejected',
-  )
+  expect(simulateBargaining({ ...scenario, offerPrice: 35000 })).toMatchObject({
+    status: 'counter_offered',
+    counterPrice: 50000,
+  })
+  expect(simulateBargaining({ ...scenario, offerPrice: 60000 })).toMatchObject({
+    status: 'auto_accepted',
+    agreedPrice: 60000,
+  })
   expect(
-    simulateBargaining({ ...scenario, offerPrice: 60000 }).usedAttempt,
+    simulateBargaining({ ...scenario, offerPrice: 60001 }).usedAttempt,
   ).toBe(false)
   expect(
     simulateBargaining({ ...scenario, offerPrice: 45000, attempts: 3 }).status,
@@ -370,7 +376,7 @@ it('simulates multiple attempts and a draft without changing commerce state or l
       otherPcs: 10,
       offerPrice: 38000,
     }).counterPrice,
-  ).toBe(39000)
+  ).toBe(40000)
   expect(
     simulateBargaining({
       ...scenario,
@@ -383,10 +389,9 @@ it('simulates multiple attempts and a draft without changing commerce state or l
   ).toBe(45000)
   for (let amount = 39999; amount < 60000; amount += 13) {
     const outcome = evaluateOffer(amount, 60000, 30000, prices.retail)
-    if (outcome.status !== 'rejected')
-      expect(
-        outcome.agreedPrice ?? outcome.counterPrice,
-      ).toBeGreaterThanOrEqual(40000)
+    expect(outcome.agreedPrice ?? outcome.counterPrice).toBeGreaterThanOrEqual(
+      50000,
+    )
   }
   expect(store()).toBe(prior)
 })

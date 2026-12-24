@@ -1,6 +1,6 @@
 import { reportDateRange } from '../analytics/salesReport'
 import { formatDate } from '../../utils/format'
-import { buildDefectsReport, buildNegotiationReport } from './activityReports'
+import { buildNegotiationReport } from './activityReports'
 import { buildInventoryReport } from './inventoryReport'
 import {
   reportDefaults,
@@ -14,8 +14,6 @@ const builders = {
   sales: buildSalesReport,
   profit: buildProfitReport,
   inventory: buildInventoryReport,
-  defects: (data, filters, range, now) =>
-    buildDefectsReport(data, filters, now),
   negotiation: buildNegotiationReport,
 }
 

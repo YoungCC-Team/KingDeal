@@ -1,12 +1,7 @@
-import {
-  ChevronDown,
-  Ellipsis,
-  Info,
-  Search,
-  SlidersHorizontal,
-} from 'lucide-react'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { ChevronDown, Ellipsis, Info, SlidersHorizontal } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Button } from '../../components/ui/controls'
+import { useRupiahInput } from '../../components/ui/useRupiahInput'
 
 export function AdminPeriodSelect({ label, children, ...props }) {
   return (
@@ -20,11 +15,12 @@ export function AdminPeriodSelect({ label, children, ...props }) {
 
 export function AdminToolbar({
   search,
+  fields,
   children,
   count = 0,
   onReset,
   actions,
-  footer,
+  submit,
 }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -36,57 +32,53 @@ export function AdminToolbar({
 
   return (
     <div className="admin-toolbar">
+      {fields && <div className="admin-filter-fields">{fields}</div>}
       <div className="admin-toolbar-row">
-        {search && (
-          <div className="admin-toolbar-search">
-            {search}
-            <Search size={16} aria-hidden="true" />
+        {search && <div className="admin-toolbar-search">{search}</div>}
+        {(children || actions) && (
+          <div className="admin-toolbar-actions">
+            {children && (
+              <Button
+                ref={trigger}
+                variant="secondary"
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen((value) => !value)}
+              >
+                <SlidersHorizontal size={16} aria-hidden="true" /> Filter
+                {count > 0 ? ' (' + count + ')' : ''}
+              </Button>
+            )}
+            {actions}
           </div>
         )}
-        <div className="admin-toolbar-actions">
-          {children && (
-            <Button
-              id={id + '-trigger'}
-              variant="secondary"
-              aria-expanded={open}
-              aria-controls={id}
-              onClick={(event) => {
-                trigger.current = event.currentTarget
-                setOpen((value) => !value)
-              }}
-            >
-              <SlidersHorizontal size={16} aria-hidden="true" /> Filter
-              {count > 0 ? ' (' + count + ')' : ''}
-            </Button>
-          )}
-          {actions}
-        </div>
       </div>
       {children && (
         <div
-          id={id}
-          hidden={!open}
+          hidden={!open && !submit}
           className="admin-filter-panel"
-          aria-labelledby={id + '-trigger'}
           onKeyDown={(event) => {
-            if (event.key === 'Escape') {
+            if (open && event.key === 'Escape') {
               event.stopPropagation()
               close()
             }
           }}
         >
-          <div className="admin-data-filters">{children}</div>
-          <div className="admin-row-actions admin-filter-actions">
-            {onReset && (
+          <div id={id} className="admin-filter-fields" hidden={!open}>
+            {children}
+          </div>
+          <div className="admin-filter-actions">
+            {open && onReset && (
               <Button variant="quiet" onClick={onReset}>
                 Reset Filter
               </Button>
             )}
-            {footer ?? (
-              <Button variant="secondary" onClick={close}>
-                Selesai
-              </Button>
-            )}
+            {submit ??
+              (open && (
+                <Button variant="secondary" onClick={close}>
+                  Selesai
+                </Button>
+              ))}
           </div>
         </div>
       )}
@@ -94,8 +86,85 @@ export function AdminToolbar({
   )
 }
 
-export function AdminActionMenu({ id, label, text, children }) {
+export function AdminActionMenu({
+  id,
+  label,
+  text,
+  variant = 'secondary',
+  children,
+}) {
   const details = useRef(null)
+  const options = useRef(null)
+
+  useEffect(() => {
+    const menu = details.current
+    const panel = options.current
+    const tableScroll = menu.closest('.admin-table .table-scroll')
+    if (!tableScroll || typeof panel.showPopover !== 'function') return
+
+    const summary = menu.querySelector('summary')
+    const gap = 6
+    const edge = 8
+
+    function positionPanel() {
+      const anchor = summary.getBoundingClientRect()
+      const scroll = tableScroll.getBoundingClientRect()
+      if (
+        anchor.right <= scroll.left ||
+        anchor.left >= scroll.right ||
+        anchor.bottom <= 0 ||
+        anchor.top >= window.innerHeight
+      ) {
+        menu.open = false
+        return
+      }
+      const below = window.innerHeight - anchor.bottom - gap - edge
+      const above = anchor.top - gap - edge
+      panel.style.removeProperty('max-block-size')
+      const openAbove = panel.offsetHeight > below && above > below
+      const available = openAbove ? above : below
+      panel.style.maxBlockSize =
+        'min(18rem, 45vh, ' + Math.max(0, available) + 'px)'
+      const left = Math.min(
+        anchor.right - panel.offsetWidth,
+        window.innerWidth - panel.offsetWidth - edge,
+      )
+      panel.style.left = Math.max(edge, left) + 'px'
+      panel.style.top =
+        (openAbove
+          ? anchor.top - gap - panel.offsetHeight
+          : anchor.bottom + gap) + 'px'
+    }
+
+    function stopPositioning() {
+      window.removeEventListener('scroll', positionPanel, true)
+      window.removeEventListener('resize', positionPanel)
+    }
+
+    function syncPopover() {
+      if (menu.open) {
+        if (!panel.matches(':popover-open')) panel.showPopover()
+        positionPanel()
+        window.addEventListener('scroll', positionPanel, {
+          capture: true,
+          passive: true,
+        })
+        window.addEventListener('resize', positionPanel)
+      } else {
+        if (panel.matches(':popover-open')) panel.hidePopover()
+        panel.style.removeProperty('max-block-size')
+        stopPositioning()
+      }
+    }
+
+    panel.setAttribute('popover', 'manual')
+    menu.addEventListener('toggle', syncPopover)
+    return () => {
+      menu.removeEventListener('toggle', syncPopover)
+      stopPositioning()
+    }
+  }, [])
+
   const close = () => {
     details.current.open = false
     details.current.querySelector('summary')?.focus()
@@ -118,7 +187,7 @@ export function AdminActionMenu({ id, label, text, children }) {
     >
       <summary
         id={id}
-        className="button button--secondary"
+        className={'button button--' + variant}
         aria-label={label}
         title={label}
       >
@@ -136,6 +205,7 @@ export function AdminActionMenu({ id, label, text, children }) {
         )}
       </summary>
       <div
+        ref={options}
         className="admin-action-options"
         onClick={(event) => {
           const action = event.target.closest('a,button')
@@ -145,6 +215,20 @@ export function AdminActionMenu({ id, label, text, children }) {
         {children}
       </div>
     </details>
+  )
+}
+
+export function AdminTableAction({ icon: Icon, label, ...props }) {
+  return (
+    <Button
+      variant="quiet"
+      className="admin-table-action"
+      aria-label={label}
+      title={label}
+      {...props}
+    >
+      <Icon size={16} aria-hidden="true" />
+    </Button>
   )
 }
 
@@ -160,77 +244,31 @@ export function AdminInfo({ label, children }) {
   )
 }
 
-const groupInteger = (value) => value.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-const normalizeAmount = (value) =>
-  value.replace(/^Rp\s*/i, '').replace(/[.\s]/g, '')
-
 export function AdminCurrencyInput({
   id,
   label,
   error,
   value,
   onValueChange,
+  visuallyRequired,
   ...props
 }) {
-  const input = useRef(null)
-  const caret = useRef(null)
-  const [, commitCaret] = useState(0)
-  const digits = String(value ?? '')
-  const display = /^\d+$/.test(digits) ? groupInteger(digits) : digits
-
-  useLayoutEffect(() => {
-    const element = input.current
-    const position = caret.current
-    if (!element || position === null || document.activeElement !== element)
-      return
-    if (position === 0) element.setSelectionRange(0, 0)
-    else {
-      let seen = 0
-      let index = 0
-      while (index < element.value.length && seen < position) {
-        if (element.value[index] !== '.') seen++
-        index++
-      }
-      element.setSelectionRange(index, index)
-    }
-    caret.current = null
-  })
-
-  function update(event) {
-    const field = event.target
-    input.current = field
-    let amount = normalizeAmount(field.value)
-    let position = normalizeAmount(
-      field.value.slice(0, field.selectionStart),
-    ).length
-    if (!/^\d*$/.test(amount)) return
-    const inputType = event.nativeEvent?.inputType
-    if (
-      amount === digits &&
-      /^deleteContent(Backward|Forward)$/.test(inputType ?? '')
-    ) {
-      const removed =
-        inputType === 'deleteContentBackward' ? position - 1 : position
-      if (removed >= 0 && removed < amount.length) {
-        amount = amount.slice(0, removed) + amount.slice(removed + 1)
-        position = removed
-      }
-    }
-    caret.current = position
-    onValueChange(amount)
-    commitCaret((tick) => tick + 1)
-  }
+  const amountInput = useRupiahInput(value, onValueChange)
 
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label
+        htmlFor={id}
+        className={visuallyRequired ? 'admin-required-label' : undefined}
+      >
+        {label}
+      </label>
       <div className="admin-currency-input">
         <input
+          placeholder="0"
           {...props}
           id={id}
-          inputMode="numeric"
-          value={display}
-          onChange={update}
+          {...amountInput}
           aria-invalid={error ? true : undefined}
           aria-describedby={
             [error && id + '-error', props['aria-describedby']]

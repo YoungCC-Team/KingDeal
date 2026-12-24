@@ -152,8 +152,7 @@ export function createReportPdf(report, logo) {
     doc.setFontSize(8).setTextColor(91, 72, 74)
     doc.line(pad, height - 12, width - pad, height - 12)
     doc.text(
-      'Dihasilkan melalui KingDeal  |  Data Simulasi  |  ' +
-        formatDateTime(report.generatedAt),
+      'Dihasilkan melalui KingDeal  |  ' + formatDateTime(report.generatedAt),
       pad,
       height - 7,
     )

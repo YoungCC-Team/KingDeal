@@ -1,9 +1,13 @@
+import { AdminActionMenu, AdminToolbar } from './AdminControls'
 import {
-  AdminActionMenu,
-  AdminPeriodSelect,
-  AdminToolbar,
-} from './AdminControls'
-import { Archive, CircleDollarSign, ClipboardList, Plus } from 'lucide-react'
+  Archive,
+  CircleDollarSign,
+  ClipboardList,
+  Eye,
+  Pencil,
+  Plus,
+  X,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { StatCard } from '../../components/common/StatCard'
@@ -191,10 +195,11 @@ export function AdminDefects() {
     {
       key: 'actions',
       label: 'Aksi',
+      type: 'actions',
       render: (row) => (
         <AdminActionMenu label={'Aksi laporan ' + row.id}>
           <Button variant="quiet" onClick={() => showDetail(row.id)}>
-            Lihat Detail
+            <Eye size={16} aria-hidden="true" /> Lihat Detail
           </Button>
           {defectStatus(row) === 'recorded' && (
             <>
@@ -202,15 +207,16 @@ export function AdminDefects() {
                 variant="quiet"
                 onClick={() => setEditor({ action: 'edit', reportId: row.id })}
               >
-                Edit Laporan
+                <Pencil size={16} aria-hidden="true" /> Edit Laporan
               </Button>
               <Button
                 variant="quiet"
+                className="admin-table-delete"
                 onClick={() =>
                   setEditor({ action: 'cancel', reportId: row.id })
                 }
               >
-                Batalkan Laporan
+                <X size={16} aria-hidden="true" /> Batalkan Laporan
               </Button>
             </>
           )}
@@ -337,7 +343,7 @@ export function AdminDefects() {
             <option value="recorded">Dicatat</option>
             <option value="cancelled">Dibatalkan</option>
           </Select>
-          <AdminPeriodSelect
+          <Select
             id="defect-filter-period"
             name="period"
             label="Periode laporan"
@@ -349,9 +355,9 @@ export function AdminDefects() {
                 {label}
               </option>
             ))}
-          </AdminPeriodSelect>
+          </Select>
           {filters.period === 'custom' && (
-            <>
+            <div className="admin-filter-fields admin-filter-range">
               <Input
                 id="defect-filter-start"
                 name="start"
@@ -368,7 +374,7 @@ export function AdminDefects() {
                 value={filters.end}
                 onChange={update}
               />
-            </>
+            </div>
           )}
         </AdminToolbar>
         {invalidDates && (

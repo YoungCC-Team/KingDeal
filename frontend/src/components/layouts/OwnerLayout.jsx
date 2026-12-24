@@ -10,6 +10,7 @@ import {
   Tags,
   UserRound,
 } from 'lucide-react'
+import { useSyncExternalStore } from 'react'
 import { Button } from '../ui/controls'
 import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
@@ -18,6 +19,9 @@ import { BrandLogo, BrandWordmark } from '../common/Brand'
 import { OwnerHeaderActions } from './OwnerHeaderActions'
 import { PortalLayout } from './PortalLayout'
 import '../../styles/admin.css'
+import '../../styles/admin-typography.css'
+import '../../styles/admin-forms.css'
+import '../../styles/admin-tables.css'
 
 const ownerNavigation = [
   ['Ringkasan', [['/admin/dashboard', 'Dasbor', LayoutDashboard]]],
@@ -40,13 +44,29 @@ const ownerNavigation = [
   ],
   ['Akun', [['/admin/account', 'Pengaturan akun', UserRound]]],
 ]
+
+function subscribeToScroll(onScroll) {
+  window.addEventListener('scroll', onScroll, { passive: true })
+  return () => window.removeEventListener('scroll', onScroll)
+}
+
+const shouldCompactNavbar = () => window.scrollY >= 32
+
 export function OwnerLayout() {
   const user = usePortalUser(ROLES.ADMIN)
   const signOut = useCommerceStore((state) => state.signOut)
+  const compactNavbar = useSyncExternalStore(
+    subscribeToScroll,
+    shouldCompactNavbar,
+  )
 
   return (
     <PortalLayout
-      className="owner-portal"
+      className={
+        compactNavbar
+          ? 'owner-portal owner-portal--compact-navbar'
+          : 'owner-portal'
+      }
       renderSidebarBrand={(onNavigate) => (
         <div className="portal-sidebar-brand">
           <BrandLogo

@@ -1,9 +1,4 @@
 import {
-  defectRows,
-  defectSummary,
-  filterDefects,
-} from '../analytics/defectMetrics'
-import {
   financeRows,
   saleMethod,
   SALE_METHODS,
@@ -172,7 +167,7 @@ export function buildSalesReport(data, filters, range) {
   }
 }
 
-export function buildProfitReport(data, filters, range, now) {
+export function buildProfitReport(data, filters, range) {
   const payments = reportSales(data, filters, range)
   const lines = payments.flatMap((payment) =>
     payment.selected.map((item) => ({
@@ -210,28 +205,6 @@ export function buildProfitReport(data, filters, range, now) {
           : null,
     }
   })
-  const reports = defectRows(
-    data.defectiveProducts,
-    data.products,
-    data.inventoryMovements,
-    data.categories,
-  )
-  const defects = defectSummary(
-    filterDefects(
-      reports.filter(
-        ({ productId }) => !filters.product || filters.product === productId,
-      ),
-      { ...filters, query: '', status: '', type: '' },
-      now,
-    ),
-  )
-  const differentScope = Boolean(
-    filters.kind || filters.method || filters.query,
-  )
-  const afterLoss =
-    differentScope || totals.grossProfit === null || defects.unknownLoss
-      ? null
-      : totals.grossProfit - defects.loss
   const summary = [
     m('Total omzet', totals.revenue, 'money'),
     m('Total HPP', totals.costOfGoods, 'money'),
@@ -257,25 +230,10 @@ export function buildProfitReport(data, filters, range, now) {
         rows,
       ),
     ],
-    totals: [
-      ...summary,
-      m(
-        'Estimasi kerugian barang cacat',
-        defects.unknownLoss && defects.unknownLoss === defects.reports
-          ? null
-          : defects.loss,
-        'money',
-      ),
-      m('Laba kotor setelah estimasi kerugian', afterLoss, 'money'),
-    ],
+    totals: summary,
     notes: [
       'HPP memakai modal snapshot. Laba kotor adalah omzet produk dikurangi HPP. Margin total memakai laba kotor total dibagi omzet total.',
       'Perhitungan ini belum mencakup biaya operasional seperti sewa, listrik, dan gaji.',
-      ...(differentScope
-        ? [
-            'Estimasi barang cacat mengikuti periode, kategori, dan produk. Filter harga, metode, atau pencarian hanya berlaku untuk penjualan sehingga nilai setelah estimasi tidak dihitung.',
-          ]
-        : []),
       ...(totals.grossProfit <= 0 || totals.grossProfit === null
         ? [
             'Kontribusi laba tersedia jika laba kotor total positif dan modal lengkap.',
@@ -283,9 +241,7 @@ export function buildProfitReport(data, filters, range, now) {
         : []),
     ],
     warnings:
-      totals.missingCosts ||
-      defects.unknownLoss ||
-      lines.some(({ unit }) => !unit)
+      totals.missingCosts || lines.some(({ unit }) => !unit)
         ? [
             missingHistory,
             ...(totals.missingCosts
@@ -293,9 +249,6 @@ export function buildProfitReport(data, filters, range, now) {
                   totals.missingCosts +
                     ' item tanpa modal snapshot. HPP, laba dan margin yang terdampak belum dapat dihitung.',
                 ]
-              : []),
-            ...(defects.unknownLoss
-              ? [defects.unknownLoss + ' laporan cacat tanpa estimasi modal.']
               : []),
           ]
         : [],

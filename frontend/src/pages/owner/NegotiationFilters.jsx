@@ -3,12 +3,10 @@ import { bargainingModes } from '../../constants/commerce'
 
 import { reportPeriods } from '../../features/analytics/salesReport'
 
-import { AdminPeriodSelect } from './AdminControls'
-
 export function NegotiationPeriod({ scope, filters, onChange }) {
   return (
     <>
-      <AdminPeriodSelect
+      <Select
         id={scope + '-period'}
         name="period"
         label="Periode"
@@ -20,9 +18,9 @@ export function NegotiationPeriod({ scope, filters, onChange }) {
             {label}
           </option>
         ))}
-      </AdminPeriodSelect>
+      </Select>
       {filters.period === 'custom' && (
-        <>
+        <div className="admin-filter-fields admin-filter-range">
           <Input
             id={scope + '-start'}
             name="start"
@@ -39,7 +37,7 @@ export function NegotiationPeriod({ scope, filters, onChange }) {
             value={filters.end}
             onChange={onChange}
           />
-        </>
+        </div>
       )}
     </>
   )

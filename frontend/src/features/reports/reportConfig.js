@@ -1,8 +1,7 @@
 import { PAYMENT_METHOD_LABELS } from '../../constants/commerce'
-import { DAMAGE_CAUSES, DAMAGE_TYPES } from '../../constants/defects'
 import { RECEIPT_METHOD_LABELS } from '../../constants/orders'
 import {
-  STOCK_MOVEMENT_LABELS,
+  STOCK_ACTIVITY_LABELS,
   STOCK_STATUS_LABELS,
 } from '../../services/stockLedger'
 import { SALE_METHODS } from '../analytics/financeMetrics'
@@ -16,7 +15,6 @@ export const reportTypes = [
   ['sales', 'Penjualan'],
   ['profit', 'Keuntungan'],
   ['inventory', 'Stok'],
-  ['defects', 'Barang Cacat'],
   ['negotiation', 'Negosiasi'],
 ]
 export { reportPeriods } from '../analytics/salesReport'
@@ -100,27 +98,8 @@ export function reportFields(type, categories, products, filters) {
           unknown: 'Riwayat belum lengkap',
         }),
         ...(filters.view === 'movements'
-          ? [select('movement', 'Jenis pergerakan', STOCK_MOVEMENT_LABELS)]
+          ? [select('movement', 'Jenis pergerakan', STOCK_ACTIVITY_LABELS)]
           : []),
-      ]
-    case 'defects':
-      return [
-        ...catalog,
-        field(
-          'type',
-          'Jenis kerusakan',
-          [...DAMAGE_TYPES, 'Belum tercatat'].map((value) => [value, value]),
-        ),
-        field(
-          'cause',
-          'Penyebab kerusakan',
-          [...DAMAGE_CAUSES, 'Belum tercatat'].map((value) => [value, value]),
-        ),
-        select('status', 'Status laporan', {
-          recorded: 'Aktif',
-          cancelled: 'Dibatalkan',
-        }),
-        field('query', 'Cari SKU atau ID laporan'),
       ]
     default:
       return [

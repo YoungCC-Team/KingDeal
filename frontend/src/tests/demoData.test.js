@@ -93,6 +93,7 @@ describe('demonstration fixtures', () => {
       } else expect(movements).toHaveLength(0)
       for (const item of order.items) {
         expect(productById.get(item.productId).sku).toBe(item.sku)
+        expect(productById.get(item.productId).unit).toBe(item.unit)
         expect(item.unitPrice).toBeGreaterThanOrEqual(item.unitCost)
         if (order.stockDeducted)
           expect(movements).toContainEqual(

@@ -1,5 +1,11 @@
 import { AdminActionMenu, AdminToolbar } from './AdminControls'
-import { Archive, Boxes, CircleDollarSign, TriangleAlert } from 'lucide-react'
+import {
+  Archive,
+  Boxes,
+  CircleDollarSign,
+  Eye,
+  TriangleAlert,
+} from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { StatCard } from '../../components/common/StatCard'
@@ -8,17 +14,21 @@ import { stockStatusTone } from '../../components/ui/statusTones'
 import { Dialog } from '../../components/ui/Dialog'
 import { CATEGORY_STATUS_LABELS } from '../../constants/commerce'
 import {
+  reportDateRange,
+  reportPeriods,
+} from '../../features/analytics/salesReport'
+import {
   inventoryLocation,
   inventoryTotals,
   inventoryValue,
   minimumRestock,
   movementActivityDay,
-  movementType,
   needsRestock,
   signedStock,
   stockMovementTotals,
   stockStatus,
-  STOCK_MOVEMENT_LABELS,
+  STOCK_ACTIVITY_LABELS,
+  stockActivityType,
   STOCK_STATUS_LABELS,
 } from '../../services/stockLedger'
 import { useCommerceStore } from '../../stores/useCommerceStore'
@@ -38,16 +48,19 @@ const stockActions = [
   ['out', 'Stok Keluar'],
   ['adjustment', 'Stok Opname'],
 ]
+const historyPeriods = reportPeriods.filter(([period]) =>
+  ['today', 'yesterday', '7', '30', 'custom'].includes(period),
+)
 const activityTotals = [
   ['in', 'Total stok masuk'],
   ['out', 'Total stok keluar manual'],
   ['sale', 'Barang terjual'],
   ['return', 'Stok kembali dari pembatalan'],
-  ['defective', 'Barang cacat'],
+  ['historical', 'Penyesuaian historis'],
   ['adjustment', 'Total selisih opname'],
 ]
-const matchesSearch = (name, sku, query) =>
-  `${name} ${sku ?? ''}`.toLocaleLowerCase('id-ID').includes(query)
+const matchesSearch = (name, query) =>
+  name.toLocaleLowerCase('id-ID').includes(query)
 
 function StockBadge({ product }) {
   const status = stockStatus(product)
@@ -66,12 +79,14 @@ function InventoryProductDetail({
   const totals = stockMovementTotals(movements)
   const restock = minimumRestock(product)
   function totalFor(type) {
+    const amount = (counts) =>
+      type === 'historical' ? -counts.defective : counts[type]
     return (
       Array.from(totals)
-        .filter(([, counts]) => counts[type] !== 0)
+        .filter(([, counts]) => amount(counts) !== 0)
         .map(
           ([unit, counts]) =>
-            `${type === 'adjustment' ? signedStock(counts[type]) : counts[type]} ${unit ?? '(satuan lama tidak tercatat)'}`,
+            `${type === 'adjustment' || type === 'historical' ? signedStock(amount(counts)) : amount(counts)} ${unit ?? '(satuan lama tidak tercatat)'}`,
         )
         .join(' / ') || `0 ${product.unit}`
     )
@@ -79,13 +94,14 @@ function InventoryProductDetail({
   return (
     <Dialog
       title="Detail stok produk"
+      titleClassName="admin-page-title"
       className="admin-editor"
       onClose={onClose}
     >
       <div className="admin-detail">
         <div className="admin-detail-banner">
           <div>
-            <ProductIdentity product={product} showSku />
+            <ProductIdentity product={product} />
             <p>
               {product.category} · {product.unit}
             </p>
@@ -162,7 +178,7 @@ function InventoryProductDetail({
                 <li key={movement.id}>
                   <div>
                     <strong>
-                      {STOCK_MOVEMENT_LABELS[movementType(movement)]}
+                      {STOCK_ACTIVITY_LABELS[stockActivityType(movement)]}
                     </strong>
                     <p className="admin-form-note">
                       {formatDateTime(movement.createdAt)}
@@ -225,7 +241,6 @@ export function AdminInventory() {
   const view = params.get('view') === 'history' ? 'history' : 'list'
   const value = (key) => params.get(key) ?? ''
   const productId = value('product')
-  const defectId = value('defect')
   const orderId = value('order')
   const [editor, setEditor] = useState(null)
   const [detailId, setDetailId] = useState(null)
@@ -244,10 +259,9 @@ export function AdminInventory() {
       return {
         ...entry,
         productName: entry.productName ?? product?.name ?? entry.productId,
-        sku: entry.sku ?? product?.sku,
         categoryId: entry.categoryId ?? product?.categoryId,
         adminName: usersById.get(entry.adminId),
-        legacyIdentity: !entry.productName || !entry.sku || !entry.unit,
+        legacyIdentity: !entry.productName || !entry.unit,
       }
     })
   const historyByProduct = Map.groupBy(history, ({ productId }) => productId)
@@ -270,9 +284,19 @@ export function AdminInventory() {
   const order = value('sort')
   const from = value('from')
   const to = value('to')
+  const requestedPeriod = value('period')
+  const historyPeriod = historyPeriods.some(([key]) => key === requestedPeriod)
+    ? requestedPeriod
+    : from || to
+      ? 'custom'
+      : ''
+  const { start: historyStart, end: historyEnd } =
+    historyPeriod && historyPeriod !== 'custom'
+      ? reportDateRange({ period: historyPeriod })
+      : { start: from, end: to }
   const type = value('type')
   const direction = value('direction')
-  const invalidDates = from && to && from > to
+  const invalidDates = historyStart && historyEnd && historyStart > historyEnd
 
   const stockRows = inventory
     .filter(
@@ -285,7 +309,7 @@ export function AdminInventory() {
             : stockStatus(product) === filterStock)) &&
         (!unit || product.unit === unit) &&
         (!status || product.status === status) &&
-        matchesSearch(product.name, product.sku, query),
+        matchesSearch(product.name, query),
     )
     .sort((first, second) => {
       const byName = first.name.localeCompare(second.name, 'id-ID')
@@ -302,17 +326,16 @@ export function AdminInventory() {
         const day = movementActivityDay(entry)
         return (
           (!productId || entry.productId === productId) &&
-          (!defectId || entry.defectiveProductId === defectId) &&
           (!orderId || entry.orderId === orderId) &&
           (!categoryId || entry.categoryId === categoryId) &&
-          (!type || movementType(entry) === type) &&
-          (!from || day >= from) &&
-          (!to || day <= to) &&
+          (!type || stockActivityType(entry) === type) &&
+          (!historyStart || day >= historyStart) &&
+          (!historyEnd || day <= historyEnd) &&
           (!direction ||
             (direction === 'in'
               ? entry.quantityChange > 0
               : entry.quantityChange < 0)) &&
-          matchesSearch(entry.productName, entry.sku, query)
+          matchesSearch(entry.productName, query)
         )
       })
   const detail = inventory.find(({ id }) => id === detailId)
@@ -327,6 +350,17 @@ export function AdminInventory() {
     const next = new URLSearchParams(params)
     if (nextValue) next.set(key, nextValue)
     else next.delete(key)
+    setParams(next, { replace: true })
+  }
+
+  function changeHistoryPeriod(period) {
+    const next = new URLSearchParams(params)
+    if (period) next.set('period', period)
+    else next.delete('period')
+    if (period !== 'custom') {
+      next.delete('from')
+      next.delete('to')
+    }
     setParams(next, { replace: true })
   }
 
@@ -345,7 +379,8 @@ export function AdminInventory() {
   const searchInput = (
     <Input
       id={'inventory-search-' + view}
-      label="Cari produk atau SKU"
+      label="Cari nama produk"
+      placeholder="Cari produk..."
       className="admin-search"
       type="search"
       value={value('q')}
@@ -367,7 +402,7 @@ export function AdminInventory() {
     {
       key: 'name',
       label: 'Produk',
-      render: (product) => <ProductIdentity product={product} showSku />,
+      render: (product) => <ProductIdentity product={product} />,
     },
     {
       key: 'stock',
@@ -396,10 +431,11 @@ export function AdminInventory() {
     {
       key: 'actions',
       label: 'Aksi',
+      type: 'actions',
       render: (row) => (
         <AdminActionMenu label={'Aksi ' + row.name}>
           <Button variant="quiet" onClick={() => setDetailId(row.id)}>
-            Lihat Detail
+            <Eye size={16} aria-hidden="true" /> Lihat Detail
           </Button>
           {stockActions.map(([key, label]) => (
             <Button
@@ -424,16 +460,19 @@ export function AdminInventory() {
         <StatCard
           icon={Boxes}
           label="Total Jenis Produk"
+          tone="blue"
           value={totals.products}
         />
         <StatCard
           icon={CircleDollarSign}
           label="Nilai Persediaan"
+          tone="gold"
           value={formatRupiah(totals.value)}
         />
         <StatCard
           icon={TriangleAlert}
           label="Stok Menipis"
+          tone={totals.low > 0 ? stockStatusTone.low : stockStatusTone.safe}
           value={totals.low}
           highlighted={view === 'list' && filterStock === 'low'}
           to={inventoryLocation() + '?stock=low'}
@@ -441,6 +480,7 @@ export function AdminInventory() {
         <StatCard
           icon={Archive}
           label="Stok Habis"
+          tone={totals.empty > 0 ? stockStatusTone.empty : stockStatusTone.safe}
           value={totals.empty}
           highlighted={view === 'list' && filterStock === 'empty'}
           to={inventoryLocation() + '?stock=empty'}
@@ -465,6 +505,7 @@ export function AdminInventory() {
         {view === 'list' && (
           <AdminTable
             title="Stok per produk"
+            separateToolbar
             rows={stockRows}
             columns={columns}
             empty="Tidak ada produk untuk filter ini."
@@ -473,73 +514,20 @@ export function AdminInventory() {
           >
             <AdminToolbar
               search={searchInput}
-              count={
-                [
-                  categoryId,
-                  filterStock,
-                  unit,
-                  status,
-                  order,
-                  productId,
-                ].filter(Boolean).length
+              actions={
+                <>
+                  {categoryFilter}
+                  {(filterStock || unit || status || order || productId) && (
+                    <Button
+                      variant="quiet"
+                      onClick={() => openView(view, '')}
+                    >
+                      Reset Filter
+                    </Button>
+                  )}
+                </>
               }
-              onReset={() => openView(view, '')}
-            >
-              {categoryFilter}
-              <Select
-                id="inventory-stock-status"
-                label="Status stok"
-                value={filterStock}
-                onChange={(event) => filter('stock', event.target.value)}
-              >
-                <Options
-                  all="Semua status"
-                  entries={[
-                    ...Object.entries(STOCK_STATUS_LABELS),
-                    ['restock', 'Perlu restock (aktif)'],
-                  ]}
-                />
-              </Select>
-              <Select
-                id="inventory-unit"
-                label="Satuan"
-                value={unit}
-                onChange={(event) => filter('unit', event.target.value)}
-              >
-                <Options
-                  all="Semua satuan"
-                  entries={[
-                    ['pcs', 'Pcs'],
-                    ['pack', 'Pack'],
-                  ]}
-                />
-              </Select>
-              <Select
-                id="inventory-product-status"
-                label="Status produk"
-                value={status}
-                onChange={(event) => filter('status', event.target.value)}
-              >
-                <Options
-                  all="Semua status"
-                  entries={Object.entries(CATEGORY_STATUS_LABELS)}
-                />
-              </Select>
-              <Select
-                id="inventory-sort"
-                label="Urutkan"
-                value={order}
-                onChange={(event) => filter('sort', event.target.value)}
-              >
-                <Options
-                  all="Stok paling sedikit"
-                  entries={[
-                    ['stock-desc', 'Stok paling banyak'],
-                    ['name', 'Nama produk'],
-                  ]}
-                />
-              </Select>
-            </AdminToolbar>
+            />
             {productId && (
               <p className="admin-form-note">
                 Filter produk: {productsById.get(productId)?.name ?? productId}
@@ -566,45 +554,22 @@ export function AdminInventory() {
                 [
                   categoryId,
                   productId,
-                  from,
-                  to,
+                  historyPeriod === 'custom' ? from || to : historyPeriod,
                   type,
                   direction,
                   orderId,
-                  defectId,
                 ].filter(Boolean).length
               }
               onReset={() => openView(view, '')}
             >
-              {categoryFilter}
               <Select
-                id="admin-inventory-product"
-                label="Produk dalam riwayat"
-                value={productId}
-                onChange={(event) => filter('product', event.target.value)}
+                id="inventory-history-period"
+                label="Periode"
+                value={historyPeriod}
+                onChange={(event) => changeHistoryPeriod(event.target.value)}
               >
-                <Options
-                  all="Semua produk"
-                  entries={products.map(({ id, name, sku }) => [
-                    id,
-                    `${name} · ${sku}`,
-                  ])}
-                />
+                <Options all="Semua waktu" entries={historyPeriods} />
               </Select>
-              <Input
-                id="inventory-history-from"
-                label="Tanggal awal aktivitas"
-                type="date"
-                value={from}
-                onChange={(event) => filter('from', event.target.value)}
-              />
-              <Input
-                id="inventory-history-to"
-                label="Tanggal akhir aktivitas"
-                type="date"
-                value={to}
-                onChange={(event) => filter('to', event.target.value)}
-              />
               <Select
                 id="inventory-movement-type"
                 label="Jenis pergerakan"
@@ -613,24 +578,38 @@ export function AdminInventory() {
               >
                 <Options
                   all="Semua jenis"
-                  entries={Object.entries(STOCK_MOVEMENT_LABELS)}
+                  entries={Object.entries(STOCK_ACTIVITY_LABELS)}
                 />
               </Select>
-              <Select
-                id="inventory-movement-direction"
-                label="Arah pergerakan"
-                value={direction}
-                onChange={(event) => filter('direction', event.target.value)}
-              >
-                <Options
-                  all="Masuk dan keluar"
-                  entries={[
-                    ['in', 'Stok bertambah'],
-                    ['out', 'Stok berkurang'],
-                  ]}
-                />
-              </Select>
+              {historyPeriod === 'custom' && (
+                <div className="admin-filter-fields admin-filter-range">
+                  <Input
+                    id="inventory-history-from"
+                    label="Tanggal awal"
+                    type="date"
+                    value={from}
+                    onChange={(event) => filter('from', event.target.value)}
+                  />
+                  <Input
+                    id="inventory-history-to"
+                    label="Tanggal akhir"
+                    type="date"
+                    value={to}
+                    onChange={(event) => filter('to', event.target.value)}
+                  />
+                </div>
+              )}
             </AdminToolbar>
+            {productId && (
+              <div className="admin-row-actions">
+                <p className="admin-stock-caption">
+                  Riwayat {productsById.get(productId)?.name ?? productId}
+                </p>
+                <Button variant="quiet" onClick={() => filter('product', '')}>
+                  Lihat semua produk
+                </Button>
+              </div>
+            )}
             {invalidDates && (
               <p role="alert" className="field-error">
                 Tanggal awal tidak boleh melebihi tanggal akhir.
@@ -638,11 +617,6 @@ export function AdminInventory() {
             )}
             {orderId && (
               <p className="admin-stock-caption">Referensi pesanan {orderId}</p>
-            )}
-            {defectId && (
-              <p className="admin-form-note">
-                Referensi laporan barang cacat {defectId}
-              </p>
             )}
           </InventoryHistory>
         )}

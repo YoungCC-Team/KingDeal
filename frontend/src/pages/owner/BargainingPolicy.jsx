@@ -68,7 +68,7 @@ export function BargainingPolicy({ policy }) {
 
   return (
     <>
-      <Card className="admin-panel">
+      <Card className="admin-panel admin-form-panel">
         <form
           className="admin-editor-form"
           onSubmit={(event) => {
@@ -98,6 +98,11 @@ export function BargainingPolicy({ policy }) {
                 <Input
                   id={'bargaining-policy-' + key}
                   label={`${label} (${unit})`}
+                  trailingControl={
+                    <span className="admin-input-suffix" aria-hidden="true">
+                      {unit}
+                    </span>
+                  }
                   type="number"
                   step="1"
                   min="1"
@@ -137,13 +142,13 @@ export function BargainingPolicy({ policy }) {
               {error}
             </p>
           )}
-          <div className="admin-row-actions">
+          <div className="admin-form-actions">
             <Button
-              type="submit"
-              variant="gold"
-              disabled={!valid.success || !changed}
+              variant="secondary"
+              disabled={!canRestore && !changed}
+              onClick={() => setConfirmation('reset')}
             >
-              Simpan
+              Reset pengaturan
             </Button>
             <Button
               variant="secondary"
@@ -156,11 +161,11 @@ export function BargainingPolicy({ policy }) {
               Batal
             </Button>
             <Button
-              variant="secondary"
-              disabled={!canRestore && !changed}
-              onClick={() => setConfirmation('reset')}
+              type="submit"
+              variant="gold"
+              disabled={!valid.success || !changed}
             >
-              Reset pengaturan
+              Simpan
             </Button>
           </div>
         </form>

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { Button, Input } from '../../components/ui/controls'
+import { Button } from '../../components/ui/controls'
+import { AdminImageInput } from '../../components/ui/AdminImageInput'
 import { Dialog } from '../../components/ui/Dialog'
 import {
   MAX_DEFECT_PHOTO_LENGTH,
@@ -68,10 +69,10 @@ export function DefectEvidence({
               </Button>
               {onPhotos && (
                 <>
-                  <Input
+                  <AdminImageInput
                     id={'defect-replace-' + photo.id}
                     label={`Ganti foto ${index + 1}`}
-                    type="file"
+                    replacing
                     accept={fileTypes}
                     disabled={busy}
                     onChange={(event) => {
@@ -99,10 +100,9 @@ export function DefectEvidence({
       {onPhotos && (
         <>
           {photos.length < MAX_DEFECT_PHOTOS && (
-            <Input
+            <AdminImageInput
               id="defect-evidence"
               label="Tambah foto bukti (opsional)"
-              type="file"
               accept={fileTypes}
               multiple
               disabled={busy}

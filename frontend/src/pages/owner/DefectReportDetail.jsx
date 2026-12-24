@@ -75,6 +75,7 @@ export function DefectReportDetail({
   return (
     <Dialog
       title="Detail Laporan Barang Cacat"
+      titleClassName="admin-page-title"
       onClose={onClose}
       className="admin-editor"
     >

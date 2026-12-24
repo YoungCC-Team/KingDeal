@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { salesTotals } from '../features/analytics/dashboardMetrics'
+import { financeRows } from '../features/analytics/financeMetrics'
 import { indexNegotiations } from '../features/analytics/negotiationSessions'
 import {
   orderTimeline,
@@ -95,6 +96,16 @@ async function prepare(details) {
   return { id, productId }
 }
 
+async function prepareLegacyDelivery() {
+  const setup = await prepare({ paymentMethod: ship.paymentMethod })
+  useCommerceStore.setState({
+    orders: data().orders.map((entry) =>
+      entry.id === setup.id ? { ...entry, ...ship, shippingCost: 15000 } : entry,
+    ),
+  })
+  return setup
+}
+
 beforeEach(() => data().resetDemo())
 afterEach(() => vi.useRealTimers())
 
@@ -123,18 +134,17 @@ it('checks out, reserves, pays and completes pickup with one stock and one finan
     }),
   ])
   expect(proceeds(id).revenue).toBe(0)
-  success(id, 'processing')
   expect(orderActions(order(id)).next).toBe('ready_for_pickup')
   expect(act(id, 'shipped').error).toBeTruthy()
   success(id, 'ready_for_pickup')
   expect(act(id, 'completed').error).toMatch(/pembayaran/)
-  success(id, 'pay')
+  success(id, 'completed', { paymentReceived: true })
   expect(act(id, 'pay').error).toBeTruthy()
   const before = data().notifications.length
   await useCommerceStore.persist.rehydrate()
   expect(data().notifications).toHaveLength(before)
   expect(order(id)).toMatchObject({
-    status: 'ready_for_pickup',
+    status: 'completed',
     paymentStatus: 'paid',
   })
   expect(find(productId).stock).toBe(95)
@@ -152,18 +162,115 @@ it('checks out, reserves, pays and completes pickup with one stock and one finan
   expect(
     data().transactions.filter(({ orderId }) => orderId === id),
   ).toHaveLength(1)
-  success(id, 'completed')
   expect(act(id, 'completed').error).toBeTruthy()
   expect(proceeds(id).revenue).toBe(100000)
   expect(orderTimeline(order(id)).map(({ type }) => type)).toEqual([
     'created',
     'confirmed',
-    'processing',
     'ready_for_pickup',
     'paid',
     'completed',
   ])
 })
+
+it.each(['ewallet', 'transfer'])(
+  'handles a prepaid pending order through confirmation and refund (%s)',
+  async (paymentMethod) => {
+    const { id, productId } = await prepare({ paymentMethod })
+    expect(order(id)).toMatchObject({
+      status: 'pending',
+      paymentStatus: 'pending',
+    })
+    expect(transaction(id)).toBeUndefined()
+    expect(find(productId).stock).toBe(100)
+
+    // Represent the shared state written by a successful customer simulation.
+    const paidAt = new Date().toISOString()
+    const amounts = orderAmounts(order(id))
+    const payment = {
+      id: 'customer-payment-' + id,
+      createdAt: paidAt,
+      orderId: id,
+      items: order(id).items,
+      status: 'confirmed',
+      paymentMethod,
+      productSubtotal: amounts.subtotal,
+      shippingCost: amounts.shipping,
+      totalPaid: amounts.total,
+    }
+    useCommerceStore.setState({
+      orders: data().orders.map((row) =>
+        row.id === id ? { ...row, paymentStatus: 'paid', paidAt } : row,
+      ),
+      transactions: [...data().transactions, payment],
+    })
+    await useCommerceStore.persist.rehydrate()
+    expect(order(id)).toMatchObject({
+      status: 'pending',
+      paymentStatus: 'paid',
+      stockDeducted: false,
+    })
+    expect(receiptData(order(id), transaction(id))).toMatchObject({
+      date: paidAt,
+      total: 100000 + amounts.shipping,
+    })
+    expect(movements(id)).toHaveLength(0)
+    expect(orderActions(order(id)).canPay).toBe(false)
+    expect(act(id, 'pay').error).toBeTruthy()
+    const report = () =>
+      selectSales(
+        [transaction(id)],
+        data().products,
+        { period: 'all' },
+        new Date(),
+        data().orders,
+      )
+    expect(report()).toHaveLength(0)
+
+    success(id, 'confirmed', { paymentReceived: true })
+    expect(order(id)).toMatchObject({
+      status: 'confirmed',
+      paymentStatus: 'paid',
+    })
+    expect(find(productId).stock).toBe(95)
+    expect(movements(id)).toHaveLength(1)
+    expect(act(id, 'confirmed').error).toBeTruthy()
+    expect(act(id, 'pay').error).toBeTruthy()
+    expect(data().transactions.filter(({ orderId }) => orderId === id)).toEqual(
+      [payment],
+    )
+    expect(report()).toHaveLength(1)
+    const duplicate = { ...payment, id: 'duplicate-' + id }
+    expect(financeRows([payment, duplicate], data().orders)).toEqual([
+      expect.objectContaining({
+        totalPaid: amounts.total,
+        revenue: 100000,
+        grossProfit: 40000,
+        paymentMethod,
+      }),
+    ])
+
+    data().signOut()
+    await signIn(customer)
+    expect(order(id)).toMatchObject({
+      status: 'confirmed',
+      paymentStatus: 'paid',
+    })
+    await signIn(admin)
+    success(id, 'cancel', reason)
+    expect(transaction(id)).toMatchObject({
+      id: payment.id,
+      status: 'refunded',
+    })
+    expect(order(id)).toMatchObject({
+      status: 'cancelled',
+      paymentStatus: 'refunded',
+    })
+    expect(find(productId).stock).toBe(100)
+    expect(movements(id).map(({ type }) => type)).toEqual(['sale', 'return'])
+    expect(report()).toHaveLength(0)
+  },
+)
 
 it('rejects a multi-product reservation atomically, deduplicates notices, and requires a rejection reason', async () => {
   await signIn(admin)
@@ -303,65 +410,75 @@ it('returns only sellable units and links damaged units to the original movement
   expect(transaction(id).status).toBe('refunded')
 })
 
-it.each(['courier', 'self'])(
-  'enforces upfront payment and validates manual shipment with %s',
-  async (kind) => {
-    const { id, productId } = await prepare(ship)
-    expect(order(id)).toMatchObject({
-      shippingAddress: ship.shippingAddress,
-      deliveryNote: ship.deliveryNote,
-    })
-    success(id, 'confirmed')
-    expect(act(id, 'processing').error).toMatch(/pembayaran/)
-    success(id, 'pay')
-    expect(transaction(id)).toMatchObject({
-      shippingCost: 15000,
-      totalPaid: 115000,
-    })
-    expect(proceeds(id).revenue).toBe(100000)
-    success(id, 'processing')
-    expect(act(id, 'ready_for_pickup').error).toBeTruthy()
-    expect(
-      act(id, 'shipped', { kind, shippedAt: '2020-01-01T00:00:00.000Z' }).error,
-    ).toBeTruthy()
-    if (kind === 'courier')
-      expect(
-        act(id, 'shipped', { kind, shippedAt: new Date().toISOString() }).error,
-      ).toMatch(/resi/)
-    const shipment = {
-      kind,
-      shippedAt: new Date().toISOString(),
-      ...(kind === 'courier'
-        ? { carrier: 'Ekspedisi Uji', trackingNumber: 'SIM-101' }
-        : {}),
-    }
-    success(id, 'shipped', shipment)
-    expect(order(id)).toMatchObject({
-      status: 'shipped',
-      shippedAt: shipment.shippedAt,
-      shipping: { kind },
-    })
-    expect(act(id, 'cancel', reason).error).toBeTruthy()
-    success(id, 'completed')
-    expect(find(productId).stock).toBe(95)
-    const receipt = receiptData(order(id), transaction(id))
-    expect(receipt).toMatchObject({
-      subtotal: 100000,
-      shipping: 15000,
-      total: 115000,
-    })
-    expect(receipt.items[0]).not.toHaveProperty('unitCost')
-    expect(receipt).not.toHaveProperty('shippingAddress')
-  },
-)
+it('completes legacy delivery orders directly after confirmation and payment', async () => {
+  const { id, productId } = await prepareLegacyDelivery()
+  expect(order(id)).toMatchObject({
+    shippingAddress: ship.shippingAddress,
+    deliveryNote: ship.deliveryNote,
+  })
+  success(id, 'confirmed')
+  expect(orderActions(order(id)).next).toBe('completed')
+  expect(act(id, 'completed').error).toMatch(/pembayaran/)
+  expect(act(id, 'ready_for_pickup').error).toBeTruthy()
+  expect(act(id, 'shipped', { paymentReceived: true }).error).toBeTruthy()
+  expect(transaction(id)).toBeUndefined()
+  expect(order(id).paymentStatus).toBe('pending')
+
+  success(id, 'completed', { paymentReceived: true })
+  expect(order(id)).toMatchObject({
+    status: 'completed',
+    paymentStatus: 'paid',
+    completedAt: expect.any(String),
+  })
+  expect(
+    orderTimeline(order(id)).find(({ type }) => type === 'shipped'),
+  ).toBeUndefined()
+  expect(transaction(id)).toMatchObject({
+    shippingCost: 15000,
+    totalPaid: 115000,
+  })
+  expect(proceeds(id).revenue).toBe(100000)
+  expect(act(id, 'cancel', reason).error).toBeTruthy()
+  expect(find(productId).stock).toBe(95)
+  const receipt = receiptData(order(id), transaction(id))
+  expect(receipt).toMatchObject({
+    subtotal: 100000,
+    shipping: 15000,
+    total: 115000,
+  })
+  expect(receipt.items[0]).not.toHaveProperty('unitCost')
+  expect(receipt).not.toHaveProperty('shippingAddress')
+})
+
+it('completes previously shipped orders and preserves the recorded shipment', async () => {
+  const { id } = await prepareLegacyDelivery()
+  success(id, 'confirmed', { paymentReceived: true })
+  const shipment = {
+    shippedAt: new Date().toISOString(),
+    shipping: {
+      kind: 'courier',
+      carrier: 'Ekspedisi Uji',
+      trackingNumber: 'SIM-101',
+    },
+  }
+  useCommerceStore.setState({
+    orders: data().orders.map((entry) =>
+      entry.id === id ? { ...entry, ...shipment, status: 'shipped' } : entry,
+    ),
+  })
+  expect(orderActions(order(id)).next).toBe('completed')
+  success(id, 'completed')
+  expect(order(id)).toMatchObject({ ...shipment, status: 'completed' })
+  expect(
+    data().transactions.filter(({ orderId }) => orderId === id),
+  ).toHaveLength(1)
+})
 
 it('uses the same payment prerequisite for prepaid pickup without requiring shipment', async () => {
   const { id } = await prepare({ ...pickup, paymentMethod: 'ewallet' })
   success(id, 'confirmed')
-  expect(act(id, 'processing').error).toMatch(/pembayaran/)
-  success(id, 'pay')
-  success(id, 'processing')
-  success(id, 'ready_for_pickup')
+  expect(act(id, 'ready_for_pickup').error).toMatch(/pembayaran/)
+  success(id, 'ready_for_pickup', { paymentReceived: true })
   expect(act(id, 'shipped').error).toBeTruthy()
   success(id, 'completed')
   expect(order(id).shippingCost).toBe(0)

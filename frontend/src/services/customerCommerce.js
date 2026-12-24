@@ -20,31 +20,14 @@ const purchaseSchema = z.object({
   quantity: z.number().int().positive(),
   mode: modeSchema,
 })
-export const checkoutSchema = z
-  .object({
-    method: z.enum(['pickup', 'shipping']),
-    paymentMethod: z.enum(['transfer', 'cash', 'ewallet']),
-    shippingAddress: z.string().trim().max(200),
-    customerNote: z.string().trim().max(500).optional(),
-    deliveryNote: z.string().trim().max(500).optional(),
-  })
-  .refine(
-    (entry) => entry.method === 'pickup' || entry.shippingAddress.length >= 10,
-    {
-      path: ['shippingAddress'],
-      message: 'Masukkan alamat pengiriman minimal 10 karakter.',
-    },
-  )
-  .refine(
-    (entry) => entry.method !== 'shipping' || entry.paymentMethod !== 'cash',
-    {
-      path: ['paymentMethod'],
-      message:
-        'Bayar di toko hanya tersedia untuk pesanan yang diambil langsung.',
-    },
-  )
+export const checkoutSchema = z.object({
+  method: z
+    .literal('pickup', { error: 'Pesanan hanya tersedia untuk diambil di toko.' })
+    .default('pickup'),
+  paymentMethod: z.enum(['transfer', 'cash', 'ewallet']),
+  customerNote: z.string().trim().max(500).optional(),
+})
 
-export const shippingFee = (method) => (method === 'shipping' ? 15000 : 0)
 const timestamp = () => new Date().toISOString()
 function record(prefix, createdAt = timestamp()) {
   return { id: prefix + '-' + crypto.randomUUID(), createdAt }
@@ -328,7 +311,7 @@ export function prepareOffer(data, customerId, input) {
   if (!decision)
     return {
       error:
-        'Masukkan harga penawaran yang lebih rendah dari harga jual produk.',
+        'Harga tawaran tidak boleh melebihi harga jual produk.',
     }
 
   const createdAt = new Date(now).toISOString()
@@ -628,8 +611,7 @@ export function prepareCheckout(data, user, input) {
   if (!cart.length || cart.some(({ error }) => error))
     return { error: 'Periksa kembali isi dan stok keranjang.' }
 
-  const { method, paymentMethod, shippingAddress, customerNote, deliveryNote } =
-    validated.data
+  const { method, paymentMethod, customerNote } = validated.data
   const createdAt = timestamp()
   const identity = record('KD', createdAt)
   const order = {
@@ -644,11 +626,8 @@ export function prepareCheckout(data, user, input) {
     paymentMethod,
     paymentStatus: 'pending',
     stockDeducted: false,
-    shippingCost: shippingFee(method),
+    shippingCost: 0,
     ...(customerNote ? { customerNote } : {}),
-    ...(method === 'shipping'
-      ? { shippingAddress, ...(deliveryNote ? { deliveryNote } : {}) }
-      : {}),
     events: [
       {
         ...record('order-event', createdAt),

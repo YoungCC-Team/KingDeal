@@ -4,12 +4,10 @@ import { DEMO_USER_IDS } from '../data/seed'
 import {
   DEMO_ADMIN_CREDENTIALS,
   DEMO_CUSTOMER_PASSWORD,
-  LEGACY_CUSTOMER_DEMO_CODE,
 } from '../services/authService'
 import { STORAGE_KEY } from '../services/demoStorage'
 import {
   portalSession,
-  refreshPortalSessions,
   resolvePortalUser,
   setPortalSession,
 } from '../stores/portalSessions'
@@ -117,92 +115,49 @@ it('requires the current admin password and replaces demo credentials with a per
   ).toBe(true)
 })
 
-it('renames a customer and replaces both demo passwords with the new password', async () => {
-  const target = DEMO_USER_IDS.customer
-  await state().signInPortal({
-    identifier: 'customer',
-    password: DEMO_CUSTOMER_PASSWORD,
-  })
-  const oldSession = portalSession.getState()
-  const input = {
-    username: ' Pelanggan-Baru ',
-    active: true,
-    newPassword: 'PelangganUjiBaru123!',
-    confirmation: 'PelangganUjiBaru123!',
-  }
+it('only updates the signed-in admin even if the input names a customer ID', async () => {
+  const customerId = DEMO_USER_IDS.customer
+  const customer = () => state().users.find(({ id }) => id === customerId)
+  const before = customer()
   await state().signInPortal(original)
-  expect(
-    (
-      await state().saveCustomerAccount(target, {
-        ...input,
-        username: 'customer02',
-      })
-    ).error,
-  ).toMatch(/sudah digunakan/)
-  expect(
-    (await state().saveCustomerAccount(target, { ...input, confirmation: '' }))
-      .error,
-  ).toMatch(/harus sama/)
-  expect(await state().saveCustomerAccount(target, input)).toEqual({})
-  expect(localStorage.getItem(STORAGE_KEY)).not.toContain(input.newPassword)
 
-  await useCommerceStore.persist.rehydrate()
-  expect(resolvePortalUser(state().users, oldSession)).toBeUndefined()
-  state().signOut()
   expect(
-    await state().signInPortal({
-      identifier: 'pelanggan',
-      password: input.newPassword,
-    }),
-  ).toBe(false)
-  for (const password of [DEMO_CUSTOMER_PASSWORD, LEGACY_CUSTOMER_DEMO_CODE]) {
-    expect(
-      await state().signInPortal({ identifier: 'pelanggan-baru', password }),
-    ).toBe(false)
-  }
+    state().saveAccountProfile(ROLES.CUSTOMER, { username: 'nama-baru' }).error,
+  ).toMatch(/Masuk dengan akun pelanggan/)
   expect(
-    await state().signInPortal({
-      identifier: 'pelanggan-baru',
-      password: input.newPassword,
-      remember: true,
+    state().saveAccountProfile(ROLES.ADMIN, {
+      id: customerId,
+      username: 'nama-baru',
     }),
-  ).toBe(true)
-  portalSession.setState({ userId: null, sessionVersion: 0 })
-  refreshPortalSessions(null)
-  expect(resolvePortalUser(state().users, portalSession.getState())?.id).toBe(
-    target,
-  )
+  ).toEqual({})
+  expect(
+    await state().changeAdminPassword({ ...change, id: customerId }),
+  ).toEqual({})
+  expect(admin().username).toBe('nama-baru')
+  expect(admin().passwordHash).toBeDefined()
+  expect(customer()).toEqual(before)
 })
 
-it('blocks disabled customers and keeps their previous sessions invalid after reactivation', async () => {
-  const target = DEMO_USER_IDS.customer
+it('keeps previously disabled customers and their old sessions blocked', async () => {
+  const customerId = DEMO_USER_IDS.customer
   const credentials = {
     identifier: 'customer',
     password: DEMO_CUSTOMER_PASSWORD,
   }
   expect(await state().signInPortal(credentials)).toBe(true)
   const oldSession = portalSession.getState()
-  const input = { username: 'customer', active: false }
-  expect((await state().saveCustomerAccount(target, input)).error).toMatch(
-    /hanya untuk admin/,
-  )
 
-  await state().signInPortal(original)
-  expect(
-    (await state().saveCustomerAccount(DEMO_USER_IDS.admin, input)).error,
-  ).toMatch(/tidak ditemukan/)
-  expect(await state().saveCustomerAccount(target, input)).toEqual({})
+  useCommerceStore.setState(({ users }) => ({
+    users: users.map((user) =>
+      user.id === customerId
+        ? { ...user, disabledAt: '2026-01-01T00:00:00.000Z', sessionVersion: 1 }
+        : user,
+    ),
+  }))
   await useCommerceStore.persist.rehydrate()
   expect(await state().signInPortal(credentials)).toBe(false)
   expect(resolvePortalUser(state().users, oldSession)).toBeUndefined()
 
-  expect(
-    await state().saveCustomerAccount(target, { ...input, active: true }),
-  ).toEqual({})
-  setPortalSession(target, false, oldSession.sessionVersion)
+  setPortalSession(customerId, false, 1)
   expect(state().addToCart({}).error).toMatch(/Masuk dengan akun pelanggan/)
-  expect(await state().signInPortal(credentials)).toBe(true)
-  expect(resolvePortalUser(state().users, portalSession.getState())?.id).toBe(
-    target,
-  )
 })

@@ -327,7 +327,7 @@ it('resolves old pending negotiations with saved rules while keeping completed h
   const cases = [
     { id: 'old-accept' },
     { id: 'old-counter', offerPrice: 10000, counterPrice: 10750 },
-    { id: 'old-reject', offerPrice: 9000 },
+    { id: 'old-low-offer', offerPrice: 9000 },
     { id: 'old-expired', expiresAt: new Date(now - 1).toISOString() },
     { id: 'old-agreement', status: 'manually_accepted', agreedPrice: 9800 },
   ]
@@ -340,10 +340,10 @@ it('resolves old pending negotiations with saved rules while keeping completed h
     { status: 'auto_accepted', agreedPrice: 11000 },
     {
       status: 'counter_offered',
-      counterPrice: 10500,
+      counterPrice: 11000,
       expiresAt: pending.expiresAt,
     },
-    { status: 'rejected' },
+    { status: 'counter_offered', counterPrice: 11000 },
     { status: 'expired' },
     { status: 'manually_accepted', agreedPrice: 9800 },
   ])

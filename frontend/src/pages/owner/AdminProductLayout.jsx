@@ -7,9 +7,11 @@ import {
 } from 'react-router-dom'
 import { Button } from '../../components/ui/controls'
 import { inventoryLocation } from '../../services/stockLedger'
+import { AdminActionMenu } from './AdminControls'
 import { AdminDataPage } from './AdminDataPage'
 import { AdminTabs } from './AdminTabs'
 
+const productsPath = '/admin/products'
 const stockPath = inventoryLocation()
 const tabs = [
   ['list', 'Daftar Produk'],
@@ -20,22 +22,43 @@ export function AdminProductLayout() {
   const stock = Boolean(useMatch(stockPath))
   const active = stock ? 'stock' : 'list'
   const navigate = useNavigate()
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
 
-  function openEditor() {
-    const next = new URLSearchParams(params)
-    next.set('action', stock ? 'in' : 'create')
-    setParams(next, { replace: true })
+  function openEditor(action) {
+    const addingStock = action === 'in'
+    const currentTab = addingStock === stock
+    const search = new URLSearchParams(currentTab ? params : undefined)
+    search.set('action', action)
+    navigate(
+      {
+        pathname: addingStock ? stockPath : productsPath,
+        search: '?' + search.toString(),
+      },
+      { replace: currentTab },
+    )
   }
 
   return (
     <AdminDataPage
       title="Produk"
       actions={
-        <Button variant="gold" onClick={openEditor}>
-          <Plus size={17} aria-hidden="true" />
-          {stock ? 'Stok Masuk' : 'Tambah produk'}
-        </Button>
+        <AdminActionMenu
+          id="product-add"
+          label="Tambah"
+          variant="gold"
+          text={
+            <>
+              <Plus size={17} aria-hidden="true" /> Tambah
+            </>
+          }
+        >
+          <Button variant="quiet" onClick={() => openEditor('create')}>
+            Produk baru
+          </Button>
+          <Button variant="quiet" onClick={() => openEditor('in')}>
+            Tambah stok
+          </Button>
+        </AdminActionMenu>
       }
     >
       <AdminTabs
@@ -43,9 +66,7 @@ export function AdminProductLayout() {
         label="Kelola produk"
         tabs={tabs}
         active={active}
-        onChange={(tab) =>
-          navigate(tab === 'stock' ? stockPath : '/admin/products')
-        }
+        onChange={(tab) => navigate(tab === 'stock' ? stockPath : productsPath)}
       />
       {tabs.map(([tab]) => (
         <div

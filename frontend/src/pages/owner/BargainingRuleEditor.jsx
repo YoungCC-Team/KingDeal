@@ -1,5 +1,5 @@
-import { AdminCurrencyInput, AdminInfo } from './AdminControls'
-import { useState } from 'react'
+import { AdminCurrencyInput } from './AdminControls'
+import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Badge, Button } from '../../components/ui/controls'
 import { Dialog } from '../../components/ui/Dialog'
@@ -12,14 +12,15 @@ import {
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatPercent, formatRupiah } from '../../utils/format'
 import { FormActions, ProductIdentity } from './AdminCatalogForms'
+import { BargainingRangeFields } from './BargainingRangeFields'
+import { BargainingSimulation } from './BargainingSimulation'
 
 function RuleProjection({ product, mode, rules }) {
   const cost = product.costPrice
   const base = product[mode + 'Price']
   const normal = unitProfit(cost, base)
-  const minimum = unitProfit(cost, rules.minimumPrice)
-  const automatic = unitProfit(cost, rules.autoAcceptPrice)
-  const discount = minimum && base - rules.minimumPrice
+  const minimum = unitProfit(cost, rules.autoAcceptPrice)
+  const discount = minimum && base - rules.autoAcceptPrice
   return (
     <dl className="admin-totals" aria-label="Estimasi keuntungan per satuan">
       <div>
@@ -39,10 +40,6 @@ function RuleProjection({ product, mode, rules }) {
         <dd>{minimum ? formatPercent(minimum.margin, 2) : '—'}</dd>
       </div>
       <div>
-        <dt>Laba di ambang otomatis</dt>
-        <dd>{automatic ? formatRupiah(automatic.grossProfit) : '—'}</dd>
-      </div>
-      <div>
         <dt>Potongan maksimum</dt>
         <dd>
           {minimum && discount >= 0
@@ -57,13 +54,27 @@ function RuleProjection({ product, mode, rules }) {
 export function BargainingRuleEditor({
   product,
   rules,
+  categories,
+  policy,
+  initialMode,
   onClose,
-  onSimulate,
   readOnly,
 }) {
   const save = useCommerceStore((state) => state.saveBargainingRules)
-  const [form, setForm] = useState(rules)
+  const [form, setForm] = useState(() => ({
+    ...rules,
+    ...Object.fromEntries(
+      bargainingModes.map(([mode]) => [
+        mode,
+        { ...rules[mode], minimumPrice: rules[mode].autoAcceptPrice },
+      ]),
+    ),
+  }))
   const [error, setError] = useState('')
+  const [testing, setTesting] = useState(false)
+  const testPanel = useRef(null)
+  const testTrigger = useRef(null)
+  const returnFocus = useRef(false)
   const modes = supportsWholesale(product)
     ? bargainingModes
     : bargainingModes.slice(0, 1)
@@ -71,6 +82,28 @@ export function BargainingRuleEditor({
     ? {}
     : productPriceErrors(product, { ...form, enabled: true })
   const valid = Object.keys(errors).length === 0
+
+  useEffect(() => {
+    if (testing) {
+      const panel = testPanel.current
+      panel.closest('dialog').scrollTop = 0
+      panel.focus({ preventScroll: true })
+    } else if (returnFocus.current) {
+      testTrigger.current?.focus()
+      returnFocus.current = false
+    }
+  }, [testing])
+
+  function closeTest() {
+    returnFocus.current = true
+    setTesting(false)
+  }
+
+  function handleTestKeys(event) {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    closeTest()
+  }
 
   function submit(event) {
     event.preventDefault()
@@ -91,131 +124,148 @@ export function BargainingRuleEditor({
 
   return (
     <Dialog
-      title={readOnly ? 'Detail Aturan Tawar' : 'Edit Aturan Tawar'}
-      className="admin-editor"
-      onClose={onClose}
+      title={
+        testing
+          ? 'Uji Aturan Tawar'
+          : readOnly
+            ? 'Detail Aturan Tawar'
+            : 'Edit Aturan Tawar'
+      }
+      titleClassName={testing ? undefined : 'admin-page-title'}
+      className={
+        testing ? 'admin-editor bargaining-test-dialog' : 'admin-editor'
+      }
+      onClose={testing ? closeTest : onClose}
+      onKeyDown={testing ? handleTestKeys : undefined}
     >
-      <form className="admin-editor-form" onSubmit={submit}>
-        <div className="admin-detail-banner">
-          <ProductIdentity product={product} showSku />
-          <Badge tone={form.enabled ? 'gold' : 'neutral'}>
-            {form.enabled ? 'Bisa Ditawar' : 'Harga Tetap'}
-          </Badge>
+      {testing ? (
+        <div ref={testPanel} tabIndex={-1}>
+          <BargainingSimulation
+            product={product}
+            rules={form}
+            categories={categories}
+            policy={policy}
+            initialMode={initialMode}
+          />
         </div>
-        <dl className="admin-metrics" aria-label="Harga produk">
-          <div>
-            <dt>Kategori</dt>
-            <dd>{product.category}</dd>
+      ) : (
+        <form className="admin-editor-form" onSubmit={submit}>
+          <div className="admin-detail-banner">
+            <ProductIdentity product={product} showSku />
+            <Badge tone={form.enabled ? 'gold' : 'neutral'}>
+              {form.enabled ? 'Bisa Ditawar' : 'Harga Tetap'}
+            </Badge>
           </div>
-          <div>
-            <dt>Satuan</dt>
-            <dd>{product.unit}</dd>
-          </div>
-          <div>
-            <dt>Harga modal</dt>
-            <dd>{formatRupiah(product.costPrice)}</dd>
-          </div>
-          {modes.map(([mode, label]) => (
-            <div key={mode}>
-              <dt>Harga {label.toLowerCase()}</dt>
-              <dd>{formatRupiah(product[mode + 'Price'])}</dd>
+          <dl className="admin-metrics" aria-label="Harga produk">
+            <div>
+              <dt>Kategori</dt>
+              <dd>{product.category}</dd>
             </div>
-          ))}
-        </dl>
-        {!readOnly && (
-          <label className="admin-checkbox">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={form.enabled}
-              onChange={(event) =>
-                setForm({ ...form, enabled: event.target.checked })
+            <div>
+              <dt>Satuan</dt>
+              <dd>{product.unit}</dd>
+            </div>
+            <div>
+              <dt>Harga modal</dt>
+              <dd>{formatRupiah(product.costPrice)}</dd>
+            </div>
+          </dl>
+          {!readOnly && (
+            <label className="admin-checkbox">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={form.enabled}
+                onChange={(event) =>
+                  setForm({ ...form, enabled: event.target.checked })
+                }
+              />{' '}
+              Izinkan Produk Ditawar
+            </label>
+          )}
+          <p className="admin-form-note">
+            Batas atas mengikuti harga jual produk. Tawaran di bawah minimum
+            dibalas dengan harga minimum.
+          </p>
+          <div className="admin-two-columns">
+            {modes.map(([mode, label]) => {
+              const minimum = form[mode].autoAcceptPrice
+              const base = product[mode + 'Price']
+              function update(value) {
+                const amount = Number(value)
+                setForm({
+                  ...form,
+                  [mode]: { minimumPrice: amount, autoAcceptPrice: amount },
+                })
               }
-            />{' '}
-            Izinkan Produk Ditawar
-          </label>
-        )}
-        <div className="admin-two-columns">
-          {modes.map(([mode, label]) => {
-            const term = form[mode]
-            const base = product[mode + 'Price']
-            function update(key, value) {
-              setForm({
-                ...form,
-                [mode]: { ...term, [key]: Number(value) },
-              })
-            }
-            return (
-              <fieldset key={mode} className="admin-form-section">
-                <legend>Harga {label.toLowerCase()}</legend>
-                <AdminCurrencyInput
-                  id={`bargaining-${mode}-minimum`}
-                  required
-                  readOnly={readOnly}
-                  label={`Harga Minimum ${label}`}
-                  value={term.minimumPrice || ''}
-                  onValueChange={(value) => update('minimumPrice', value)}
-                  error={errors[mode + '-minimum']}
-                />
-                <AdminInfo label="harga minimum">
-                  Harga terendah yang diizinkan saat menawar.
-                </AdminInfo>
-                {term.minimumPrice === product.costPrice && (
-                  <p className="admin-form-note">
-                    Harga minimum ini menghasilkan laba kotor Rp0.
-                  </p>
-                )}
-                {term.minimumPrice === base && (
-                  <p className="admin-form-note">
-                    Harga minimum sama dengan harga jual. Ruang potongan harga
-                    Rp0.
-                  </p>
-                )}
-                <AdminCurrencyInput
-                  id={`bargaining-${mode}-auto`}
-                  required
-                  readOnly={readOnly}
-                  label={`Harga Terima Otomatis ${label}`}
-                  value={term.autoAcceptPrice || ''}
-                  onValueChange={(value) => update('autoAcceptPrice', value)}
-                  error={errors[mode + '-auto']}
-                />
-                <AdminInfo label="harga terima otomatis">
-                  Tawaran yang mencapai batas ini langsung diterima jika di
-                  bawah harga jual.
-                </AdminInfo>
-                <details className="admin-disclosure">
-                  <summary>Lihat estimasi laba</summary>
-                  <RuleProjection product={product} mode={mode} rules={term} />
-                </details>
-              </fieldset>
-            )
-          })}
-        </div>
-        {readOnly ? (
-          <div className="dialog-actions">
-            <Button variant="secondary" onClick={onClose}>
-              Tutup
-            </Button>
+              return (
+                <fieldset key={mode} className="admin-form-section">
+                  <legend>Harga {label.toLowerCase()}</legend>
+                  <BargainingRangeFields
+                    id={'bargaining-' + mode}
+                    cost={product.costPrice}
+                    minimum={minimum}
+                    maximum={base}
+                  >
+                    <AdminCurrencyInput
+                      id={`bargaining-${mode}-minimum`}
+                      required
+                      readOnly={readOnly}
+                      label={`Harga minimum tawar ${label}`}
+                      value={minimum || ''}
+                      onValueChange={update}
+                      error={errors[mode + '-minimum']}
+                    />
+                  </BargainingRangeFields>
+                  {minimum === product.costPrice && (
+                    <p className="admin-form-note">
+                      Harga minimum ini menghasilkan laba kotor Rp0.
+                    </p>
+                  )}
+                  {minimum === base && (
+                    <p className="admin-form-note">
+                      Harga minimum sama dengan harga jual. Ruang potongan harga
+                      Rp0.
+                    </p>
+                  )}
+                  <details className="admin-disclosure">
+                    <summary>Lihat estimasi laba</summary>
+                    <RuleProjection
+                      product={product}
+                      mode={mode}
+                      rules={form[mode]}
+                    />
+                  </details>
+                </fieldset>
+              )
+            })}
           </div>
-        ) : (
-          <>
-            <Button
-              variant="secondary"
-              disabled={!valid}
-              onClick={() => onSimulate(form)}
-            >
-              Simulasikan Rancangan
-            </Button>
+          {readOnly ? (
+            <div className="dialog-actions">
+              <Button variant="secondary" onClick={onClose}>
+                Tutup
+              </Button>
+            </div>
+          ) : (
             <FormActions
               error={error}
               onClose={onClose}
               submitLabel="Simpan Aturan"
               submitDisabled={!valid}
-            />
-          </>
-        )}
-      </form>
+            >
+              <Button
+                ref={testTrigger}
+                variant="quiet"
+                className="admin-small-action"
+                disabled={!valid}
+                onClick={() => setTesting(true)}
+              >
+                Uji Aturan
+              </Button>
+            </FormActions>
+          )}
+        </form>
+      )}
     </Dialog>
   )
 }

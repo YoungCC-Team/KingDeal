@@ -1,0 +1,646 @@
+.owner-portal .field {
+  --dropdown-radius: 14px;
+  --dropdown-option-radius: 7px;
+  --dropdown-font-size: 0.875rem;
+  --dropdown-shadow: 0 12px 28px #36021018;
+}
+
+.owner-portal .field select:not([multiple], [size]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-outline);
+  border-radius: var(--dropdown-radius);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  text-align: start;
+  font-size: var(--dropdown-font-size);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.owner-portal .field select:enabled:hover {
+  border-color: var(--color-burgundy);
+}
+
+.owner-portal .field select:enabled {
+  cursor: pointer;
+}
+
+.owner-portal .field select[aria-invalid='true'] {
+  border-color: #ab382c;
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .owner-portal .field select:not([multiple], [size]), .owner-portal .field select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+
+  .owner-portal .field select:not([multiple], [size]):open {
+    border-color: var(--color-burgundy);
+  }
+
+  .owner-portal .field select:not([multiple], [size])::picker-icon {
+    content: '';
+    align-self: center;
+    flex: none;
+    inline-size: 7px;
+    block-size: 7px;
+    margin-inline: auto 3px;
+    border-inline-end: 1.5px solid var(--color-burgundy);
+    border-block-end: 1.5px solid var(--color-burgundy);
+    rotate: 45deg;
+    translate: 0 -2px;
+  }
+
+  .owner-portal .field select:not([multiple], [size]):open::picker-icon {
+    rotate: 225deg;
+    translate: 0 1px;
+  }
+
+  .owner-portal .field select:not([multiple], [size])::picker(select) {
+    inline-size: max-content;
+    min-inline-size: min(anchor-size(width, 12rem), calc(100dvw - 1.5rem));
+    max-inline-size: min(28rem, calc(100dvw - 1.5rem));
+    max-block-size: min(17rem, 52dvh);
+    margin-block: 5px;
+    padding: 0.3rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--dropdown-radius);
+    background: var(--color-surface);
+    color: var(--color-ink);
+    box-shadow: var(--dropdown-shadow);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-burgundy) transparent;
+    overscroll-behavior: contain;
+  }
+
+  .owner-portal .field select:not([multiple], [size]) option {
+    gap: 0.5rem;
+    min-block-size: 40px;
+    padding: 0.45rem 0.6rem;
+    border-radius: var(--dropdown-option-radius);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: var(--dropdown-font-size);
+    line-height: 1.4;
+  }
+
+  .owner-portal .field select:not([multiple], [size]) option:checked {
+    background: var(--color-tint);
+    color: var(--color-burgundy);
+    font-weight: 600;
+  }
+
+  .owner-portal .field
+    select:not([multiple], [size])
+    option:enabled:not(:checked):is(:hover, :focus-visible) {
+    background: var(--color-paper);
+  }
+
+  .owner-portal .field select:not([multiple], [size]) option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--color-burgundy);
+  }
+}
+
+@media (max-width: 600px) {
+  .owner-portal .field {
+    --dropdown-font-size: 1rem;
+  }
+}
+
+.owner-portal .portal-main {
+  --admin-input-height: 42px;
+  --admin-search-height: 40px;
+  --admin-input-radius: 8px;
+  --admin-input-inset: 12px;
+  --admin-form-inset: 24px;
+  --admin-form-row-gap: 16px;
+  --admin-form-column-gap: 20px;
+  --admin-form-section-gap: 24px;
+  --admin-form-action-gap: 10px;
+  --admin-form-action-height: 40px;
+  --admin-form-small-height: 34px;
+}
+
+.owner-portal .portal-main .field {
+  --dropdown-radius: var(--admin-input-radius);
+  gap: 6px;
+}
+.owner-portal
+  .portal-main
+  .field
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    select,
+    textarea,
+    .customer-dropdown-trigger
+  ) {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-inline: var(--admin-input-inset);
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--admin-input-radius);
+}
+.owner-portal
+  .portal-main
+  .field
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='file']),
+    select,
+    .customer-dropdown-trigger
+  ) {
+  min-block-size: var(--admin-input-height);
+  block-size: var(--admin-input-height);
+  padding-block: 0;
+}
+.owner-portal .portal-main .field textarea {
+  inline-size: 100%;
+  min-block-size: 100px;
+  padding-block: 9px;
+  border-color: var(--color-outline);
+  background: var(--color-surface);
+  resize: vertical;
+}
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .owner-portal .portal-main .field select:not([multiple], [size]) {
+    align-items: center;
+  }
+}
+.owner-portal
+  .portal-main
+  .field
+  :is(input, select, textarea):hover:not(
+    :disabled,
+    [readonly],
+    [aria-invalid='true'],
+    [type='search']
+  ) {
+  border-color: var(--color-burgundy);
+}
+.owner-portal .portal-main .field :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
+}
+.owner-portal
+  .portal-main
+  :is(form, .admin-filter-fields)
+  input:is([type='checkbox'], [type='radio']) {
+  flex: none;
+  inline-size: 16px;
+  min-inline-size: 16px;
+  block-size: 16px;
+  min-block-size: 16px;
+  padding: 0;
+  accent-color: var(--color-burgundy);
+}
+.owner-portal
+  .portal-main
+  .field:has(:required:not([readonly]))
+  > label:not(.sr-only)::after,
+.owner-portal .portal-main .field > .admin-required-label::after {
+  content: ' *' / '';
+  color: var(--color-burgundy);
+}
+.owner-portal .portal-main :is(.field, .admin-editor-form) .field-error {
+  overflow-wrap: anywhere;
+}
+.owner-portal .portal-main .field > :is(.field-error, .admin-form-note) {
+  margin-block-start: -2px;
+}
+.owner-portal .portal-main .admin-field-error {
+  margin-block-start: 4px;
+}
+
+.owner-portal .portal-main .field .search-field-control {
+  box-sizing: border-box;
+  block-size: var(--admin-search-height);
+}
+.owner-portal .portal-main .field .search-field-control > input {
+  block-size: 100%;
+  min-block-size: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.owner-portal .portal-main .field .search-field-control > input:focus-visible {
+  outline: none;
+}
+.owner-portal .portal-main .search-field-icon {
+  inline-size: 32px;
+  block-size: 32px;
+}
+.owner-portal .admin-stock-lookup {
+  display: grid;
+  gap: 8px;
+}
+.owner-portal .admin-stock-results {
+  max-block-size: min(11rem, 34dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--admin-input-radius);
+  background: var(--color-surface);
+}
+.owner-portal .admin-stock-results button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  inline-size: 100%;
+  min-block-size: 40px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  color: var(--color-ink);
+  font-size: var(--admin-type-body);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.owner-portal .admin-stock-results button:is(:hover, :focus-visible, :active) {
+  background: var(--color-paper);
+  color: var(--color-burgundy);
+  backdrop-filter: none;
+  outline-offset: -2px;
+}
+.owner-portal .admin-stock-search-empty {
+  color: var(--color-muted);
+  font-size: var(--admin-type-ui);
+}
+.owner-portal .portal-main .field .admin-currency-input input {
+  padding-inline-start: calc(var(--admin-input-inset) + 26px);
+  font-variant-numeric: tabular-nums;
+}
+.owner-portal .portal-main .admin-currency-prefix {
+  inset-inline-start: var(--admin-input-inset);
+}
+.owner-portal
+  .portal-main
+  .field
+  .field-input-with-control:has(.code-visibility)
+  input {
+  padding-inline-end: calc(var(--admin-input-inset) + 32px);
+}
+.owner-portal .portal-main .field .code-visibility {
+  inline-size: var(--admin-input-height);
+  border-radius: var(--admin-input-radius);
+}
+.owner-portal
+  .portal-main
+  .field
+  .field-input-with-control:has(.admin-input-suffix)
+  input {
+  padding-inline-end: 5rem;
+  font-variant-numeric: tabular-nums;
+}
+.owner-portal .portal-main .admin-input-suffix {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--admin-input-inset);
+  display: flex;
+  align-items: center;
+  color: var(--color-muted);
+  pointer-events: none;
+}
+.owner-portal .portal-main .admin-variant-field .field-input-with-control {
+  grid-template-columns: minmax(0, 1fr) var(--admin-input-height);
+}
+.owner-portal
+  .portal-main
+  .admin-variant-field
+  .field-input-with-control
+  > .button {
+  block-size: var(--admin-input-height);
+}
+
+.owner-portal .portal-main :is(.admin-editor-form, .report-filter-form) {
+  min-inline-size: 0;
+  gap: var(--admin-form-row-gap);
+}
+.owner-portal .portal-main .dialog .admin-editor-form {
+  gap: var(--admin-form-row-gap);
+}
+.owner-portal .portal-main .admin-editor-form:has(> .admin-form-section) {
+  row-gap: var(--admin-form-section-gap);
+}
+.owner-portal .portal-main .admin-form-section {
+  gap: var(--admin-form-row-gap);
+  padding-block-start: var(--admin-form-row-gap);
+}
+.owner-portal
+  .portal-main
+  :is(.admin-form-grid, .admin-filter-fields:not([hidden])) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--admin-form-row-gap) var(--admin-form-column-gap);
+  align-items: start;
+}
+.owner-portal
+  .portal-main
+  :is(.admin-form-grid, .admin-filter-fields)
+  > * {
+  min-inline-size: 0;
+}
+.owner-portal .portal-main .admin-form-grid > .admin-form-check {
+  min-block-size: calc(var(--admin-input-height) + 24px);
+  padding-block-start: 24px;
+}
+.owner-portal
+  .portal-main
+  :is(
+    .admin-form-panel,
+    .admin-settings-panel,
+    .admin-panel:has(> .admin-editor-form)
+  ) {
+  padding: var(--admin-form-inset);
+}
+.owner-portal .portal-main .admin-settings-panel {
+  max-inline-size: 520px;
+}
+.owner-portal .portal-main .admin-form-panel {
+  max-inline-size: 720px;
+}
+.owner-portal .portal-main .admin-toolbar {
+  --admin-search-height: var(--admin-form-action-height);
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--admin-form-row-gap);
+}
+.owner-portal
+  .portal-main
+  :is(.admin-toolbar-row, .admin-toolbar-actions, .admin-filter-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--admin-form-action-gap);
+}
+.owner-portal .portal-main .admin-toolbar-search {
+  flex: 1 1 min(100%, 11rem);
+  min-inline-size: 0;
+  max-inline-size: 22rem;
+}
+.owner-portal .portal-main .admin-toolbar-actions {
+  justify-content: flex-end;
+  min-inline-size: 0;
+  margin-inline-start: auto;
+}
+.owner-portal .portal-main .admin-toolbar-row:has(.admin-toolbar-actions > .field),
+.owner-portal .portal-main .admin-toolbar-actions:has(> .field) {
+  align-items: end;
+}
+.owner-portal .portal-main .admin-toolbar-actions > .field {
+  width: min(100%, 12rem);
+  min-inline-size: 0;
+}
+.owner-portal .portal-main .admin-toolbar-actions > .report-actions {
+  justify-content: flex-end;
+  gap: inherit;
+}
+.owner-portal .portal-main .admin-filter-panel:not([hidden]) {
+  display: grid;
+  gap: var(--admin-form-row-gap);
+  padding-block-start: var(--admin-form-row-gap);
+  border-block-start: 1px solid var(--color-line);
+}
+.owner-portal .portal-main .admin-filter-fields .field {
+  min-inline-size: 0;
+}
+.owner-portal .portal-main .admin-filter-fields .field > label {
+  overflow-wrap: anywhere;
+}
+.owner-portal .portal-main .admin-filter-fields .field > :is(select, input) {
+  inline-size: 100%;
+}
+.owner-portal .portal-main .admin-filter-range {
+  grid-column: 1 / -1;
+}
+.owner-portal .portal-main .admin-filter-actions {
+  justify-content: flex-end;
+}
+.owner-portal
+  .portal-main
+  :is(
+    .admin-toolbar-actions > .button,
+    .admin-toolbar-actions > .report-actions > .button,
+    .admin-toolbar-actions > .report-actions > .admin-action-menu > .button,
+    .admin-filter-actions > .button
+  ) {
+  min-height: var(--admin-form-action-height);
+  padding-inline: 12px;
+  border-radius: var(--admin-input-radius);
+  font-size: var(--admin-type-body);
+  font-weight: 500;
+}
+.owner-portal
+  .portal-main
+  .finance-period
+  > .admin-filter-fields:has(> .admin-filter-range) {
+  width: min(100%, 24rem);
+}
+.owner-portal
+  .portal-main
+  .finance-period
+  > .admin-filter-fields
+  > .field {
+  grid-column: 1 / -1;
+}
+.owner-portal .portal-main .admin-panel > h2:has(+ form.admin-editor-form),
+.owner-portal .portal-main .admin-settings-panel h2 {
+  font-size: var(--admin-type-card);
+}
+.owner-portal .portal-main .admin-panel > h2 + form.admin-editor-form {
+  margin-block-start: var(--admin-form-row-gap);
+}
+
+.owner-portal .portal-main .dialog:has(> form.admin-editor-form) {
+  --admin-modal-inset: var(--admin-form-inset);
+  max-block-size: 90dvh;
+  inline-size: min(var(--admin-form-modal-width, 560px), calc(100% - 24px));
+  border-radius: 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-outline) var(--color-surface);
+}
+.owner-portal
+  .portal-main
+  .dialog:is(.admin-product-editor, .admin-order-operation) {
+  --admin-form-modal-width: 720px;
+}
+.owner-portal
+  .portal-main
+  .dialog:is(
+    .admin-dialog-small,
+    .order-operation:not(.admin-order-operation)
+  ) {
+  --admin-form-modal-width: 432px;
+}
+.owner-portal
+  .portal-main
+  .dialog:has(> form.admin-editor-form)
+  > .dialog-heading {
+  padding: 12px var(--admin-modal-inset);
+}
+.owner-portal .portal-main .dialog > form.admin-editor-form {
+  margin-block: var(--admin-form-inset);
+}
+.owner-portal
+  .portal-main
+  .dialog:has(> form.admin-editor-form)
+  .dialog-heading
+  .button {
+  min-block-size: var(--admin-form-small-height);
+  inline-size: var(--admin-form-small-height);
+  padding: 0;
+  border-radius: var(--admin-input-radius);
+}
+.owner-portal
+  .portal-main
+  .dialog:has(> form.admin-editor-form)
+  :is(.dialog-heading, .dialog-actions)
+  svg,
+.owner-portal .portal-main .admin-form-actions svg {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+.owner-portal .portal-main .admin-editor-form .button {
+  min-height: var(--admin-form-small-height);
+  padding-inline: var(--admin-input-inset);
+  border-radius: var(--admin-input-radius);
+  font-size: var(--admin-type-ui);
+  font-weight: 500;
+}
+.owner-portal
+  .portal-main
+  :is(.admin-editor-form > .dialog-actions, .admin-form-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--admin-form-action-gap);
+  margin-block: 0;
+  padding-block: 8px 0;
+}
+.owner-portal .portal-main .dialog .admin-editor-form > .dialog-actions {
+  bottom: 0;
+  margin-block-end: -12px;
+  padding-block-end: 12px;
+}
+.owner-portal
+  .portal-main
+  :is(.admin-editor-form > .dialog-actions, .admin-form-actions)
+  > .button,
+.owner-portal .portal-main .admin-editor-form > .button[type='submit'] {
+  min-height: var(--admin-form-action-height);
+  padding-inline: 18px;
+  border-radius: var(--admin-input-radius);
+  font-size: var(--admin-type-body);
+  font-weight: 500;
+  gap: 8px;
+}
+.owner-portal .portal-main .admin-form-danger:not(:hover, :active) {
+  background: #9b2821;
+}
+.owner-portal .portal-main .admin-editor-form > .button[type='submit'] {
+  justify-self: end;
+  margin-block-start: 8px;
+}
+
+.owner-portal
+  .portal-main
+  :is(.admin-image-control, .profile-photo-control):has(.admin-file-picker) {
+  align-items: start;
+  gap: var(--admin-form-row-gap);
+}
+.owner-portal
+  .portal-main
+  :is(
+    .admin-image-control .admin-thumbnail,
+    .profile-photo-control .profile-avatar
+  ):has(+ :is(.admin-editor-form, .profile-photo-fields) .admin-file-picker) {
+  inline-size: 52px;
+  block-size: 52px;
+  flex-basis: 52px;
+}
+.owner-portal .portal-main .admin-file-picker {
+  position: relative;
+  display: grid;
+  min-inline-size: 0;
+}
+.owner-portal .portal-main .field .admin-file-picker > input[type='file'] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.owner-portal .portal-main .admin-file-picker > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-block-size: var(--admin-input-height);
+  padding-inline: var(--admin-input-inset);
+  border: 1px dashed var(--color-outline);
+  border-radius: 10px;
+  background: var(--color-surface);
+  pointer-events: none;
+}
+.owner-portal .portal-main .admin-file-picker:hover > span {
+  border-color: var(--color-burgundy);
+}
+.owner-portal .portal-main .admin-file-picker > input:focus-visible + span {
+  outline: 2px solid var(--color-burgundy);
+  outline-offset: 2px;
+}
+.owner-portal .portal-main .admin-file-picker > input:disabled + span {
+  background: var(--color-paper);
+  color: var(--color-muted);
+}
+.owner-portal
+  .portal-main
+  .admin-file-picker
+  > input[aria-invalid='true']
+  + span {
+  border-color: #ab382c;
+}
+
+@media (max-width: 660px) {
+  .owner-portal .portal-main {
+    --admin-form-inset: 16px;
+  }
+  .owner-portal
+    .portal-main
+    :is(.admin-form-grid, .admin-filter-fields:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .owner-portal .portal-main .admin-toolbar-search {
+    flex-basis: min(100%, 9rem);
+  }
+  .owner-portal .portal-main .admin-filter-actions > .button {
+    flex: 0 1 auto;
+    white-space: normal;
+    text-align: center;
+  }
+  .owner-portal .portal-main .admin-form-grid > .admin-form-check {
+    min-block-size: var(--admin-input-height);
+    padding-block-start: 0;
+  }
+  .owner-portal
+    .portal-main
+    :is(.admin-editor-form > .dialog-actions, .admin-form-actions)
+    > .button {
+    flex: 1 0 auto;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}

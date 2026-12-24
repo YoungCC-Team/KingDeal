@@ -28,7 +28,6 @@ import {
   authenticateDemoUser,
   createDemoCustomer,
   prepareAdminPasswordChange,
-  prepareCustomerPasswordReset,
   prepareUsername,
   registrationConflict,
 } from '../services/authService'
@@ -234,69 +233,6 @@ export const useCommerceStore = create(
                   user.id === activeAdmin.id
                     ? { ...user, passwordHash: change.passwordHash }
                     : user,
-                ),
-              },
-            }
-          })
-        },
-        async saveCustomerAccount(customerId, input) {
-          const initial = get()
-          const admin = currentUser(initial, ROLES.ADMIN)
-          if (!admin) return { error: 'Tindakan ini hanya untuk admin.' }
-          const target = initial.users.find(
-            ({ id, role }) => id === customerId && role === ROLES.CUSTOMER,
-          )
-          if (!target) return { error: 'Akun pelanggan tidak ditemukan.' }
-          if (typeof input.active !== 'boolean')
-            return { error: 'Pilih status akun yang valid.' }
-
-          const username = prepareUsername(
-            initial.users,
-            target,
-            input.username,
-          )
-          if (username.error) return username
-          const reset = await prepareCustomerPasswordReset(target, input)
-          if (reset.error) return reset
-
-          return adminAction((data, activeAdmin) => {
-            const latest = data.users.find(({ id }) => id === customerId)
-            if (
-              activeAdmin.id !== admin.id ||
-              !latest ||
-              latest.role !== ROLES.CUSTOMER ||
-              latest.username !== target.username ||
-              latest.disabledAt !== target.disabledAt ||
-              latest.sessionVersion !== target.sessionVersion ||
-              latest.passwordHash !== target.passwordHash
-            )
-              return { error: 'Akun atau sesi telah berubah. Coba lagi.' }
-
-            const confirmed = prepareUsername(
-              data.users,
-              latest,
-              username.username,
-            )
-            if (confirmed.error) return confirmed
-            const disabledAt = input.active
-              ? undefined
-              : (latest.disabledAt ?? new Date().toISOString())
-            const updated = {
-              ...latest,
-              ...confirmed,
-              disabledAt,
-            }
-            if (reset.passwordHash) {
-              updated.passwordHash = reset.passwordHash
-              delete updated.demoAccessHash
-            }
-            if (reset.passwordHash || (!latest.disabledAt && disabledAt))
-              updated.sessionVersion = (latest.sessionVersion ?? 0) + 1
-
-            return {
-              patch: {
-                users: data.users.map((user) =>
-                  user.id === customerId ? updated : user,
                 ),
               },
             }

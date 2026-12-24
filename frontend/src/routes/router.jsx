@@ -57,11 +57,6 @@ const adminSales = () => import('../pages/owner/AdminSales')
 const adminPages = [
   ['categories', adminCatalog, 'AdminCategories'],
   [
-    'defective-products',
-    () => import('../pages/owner/AdminDefects'),
-    'AdminDefects',
-  ],
-  [
     'negotiations',
     () => import('../pages/owner/AdminNegotiations'),
     'AdminNegotiations',
@@ -218,6 +213,15 @@ export const routes = [
               {
                 path: 'inventory',
                 element: <LegacyRedirect path={inventoryLocation()} />,
+              },
+              {
+                path: 'defective-products',
+                element: (
+                  <Navigate
+                    to={inventoryLocation(undefined, 'history')}
+                    replace
+                  />
+                ),
               },
               ...adminPages,
               { path: '*', element: <Navigate to="/404" replace /> },

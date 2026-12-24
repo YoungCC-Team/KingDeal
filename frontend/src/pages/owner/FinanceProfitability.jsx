@@ -1,5 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { Button, Card } from '../../components/ui/controls'
+import { ChevronDown, Eye, Settings } from 'lucide-react'
+import { Card } from '../../components/ui/controls'
+import { AdminTableAction } from './AdminControls'
 import { describeDefectUnits } from '../../features/analytics/defectMetrics'
 import { formatPercent, formatRupiah } from '../../utils/format'
 import { AdminTable } from './AdminDataPage'
@@ -53,11 +55,17 @@ function ComparisonTable({ title, groups, indicators, empty, children }) {
 function ProductTables({ metrics, products }) {
   const { top, lowMargin, total, unknownProducts } = metrics
   const catalog = new Set(products.map(({ id }) => id))
-  const ranking = top.map((row, index) => ({ ...row, rank: index + 1 }))
   const rankColumns = [
-    { key: 'rank', label: 'Peringkat', align: 'end' },
-    { key: 'name', label: 'Produk' },
-    { key: 'sku', label: 'SKU' },
+    {
+      key: 'name',
+      label: 'Produk',
+      render: ({ name, sku }) => (
+        <div className="finance-recent-cell">
+          <strong>{name}</strong>
+          {sku && <small>{sku}</small>}
+        </div>
+      ),
+    },
     { key: 'units', label: 'Jumlah terjual', align: 'end', render: units },
     moneyColumn('revenue', 'Omzet'),
     moneyColumn('costOfGoods', 'HPP'),
@@ -90,24 +98,23 @@ function ProductTables({ metrics, products }) {
     {
       key: 'actions',
       label: 'Aksi',
+      type: 'actions',
       render: ({ id }) =>
         catalog.has(id) ? (
           <div className="admin-row-actions">
-            <Button
-              variant="secondary"
+            <AdminTableAction
+              icon={Eye}
+              label="Lihat Produk"
               to={'/admin/products?' + new URLSearchParams({ product: id })}
-            >
-              Lihat Produk
-            </Button>
-            <Button
-              variant="secondary"
+            />
+            <AdminTableAction
+              icon={Settings}
+              label="Evaluasi Aturan Tawar"
               to={
                 '/admin/negotiations/settings?' +
                 new URLSearchParams({ tab: 'products', product: id })
               }
-            >
-              Evaluasi Aturan Tawar
-            </Button>
+            />
           </div>
         ) : (
           'Produk historis'
@@ -118,7 +125,7 @@ function ProductTables({ metrics, products }) {
     <>
       <AdminTable
         title="Produk Paling Menguntungkan"
-        rows={ranking}
+        rows={top}
         columns={rankColumns}
         empty="Belum ada produk dengan snapshot modal yang lengkap."
       >
@@ -172,35 +179,6 @@ export function FinanceProfitability({ metrics, products }) {
     .map(([key, name, summary]) => ({ key, name, ...summary }))
   return (
     <>
-      <ComparisonTable
-        title="Penjualan Normal dan Hasil Negosiasi"
-        groups={businessGroups}
-        empty={!total.count}
-        indicators={[
-          ['Jumlah transaksi', (row) => row.count],
-          ...financial,
-          [
-            'Kontribusi omzet',
-            (row) => contribution(row.revenue, total.revenue),
-          ],
-          [
-            'Kontribusi laba kotor',
-            (row) => contribution(row.grossProfit, total.grossProfit),
-          ],
-          ['Rata-rata penjualan per transaksi', (row) => cash(row.average)],
-        ]}
-      >
-        <p className="admin-form-note">
-          Transaksi campuran dapat muncul di beberapa kelompok. Total memakai ID
-          transaksi unik dan tiap item hanya masuk sekali.
-        </p>
-        {!(total.grossProfit > 0) && total.count > 0 && (
-          <p className="admin-form-note">
-            Persentase kontribusi laba tersedia saat laba periode positif dan
-            snapshot modal lengkap.
-          </p>
-        )}
-      </ComparisonTable>
       {total.count > 0 && (
         <div className="finance-chart-grid">
           <Card className="admin-panel finance-chart-panel">
@@ -222,28 +200,56 @@ export function FinanceProfitability({ metrics, products }) {
         </div>
       )}
       <ComparisonTable
-        title="Perbandingan Eceran dan Grosir"
-        groups={modeGroups}
+        title="Penjualan Normal dan Hasil Negosiasi"
+        groups={businessGroups}
         empty={!total.count}
-        indicators={financial}
-      />
-      <Card className="admin-panel">
-        <h2>Analisis Potongan Negosiasi</h2>
-        <OrderValues
-          values={[
-            ['Total potongan negosiasi', cash(negotiation.discountValue)],
-            ['Persentase potongan tertimbang', percent(negotiation.discount)],
-            ['Omzet hasil negosiasi', cash(negotiation.revenue)],
-            ['Laba kotor hasil negosiasi', cash(negotiation.grossProfit)],
-            ['Margin laba hasil negosiasi', percent(negotiation.margin)],
-          ]}
-        />
-        <p className="admin-form-note">
-          Potongan dibandingkan dengan harga awal eceran atau grosir yang
-          tercatat pada item saat checkout.
-        </p>
-      </Card>
-      <ProductTables metrics={metrics} products={products} />
+        indicators={[
+          ['Penjualan produk', (row) => cash(row.revenue)],
+          ['Modal barang terjual', (row) => cash(row.costOfGoods)],
+          ['Laba kotor', (row) => cash(row.grossProfit)],
+        ]}
+      >
+        {total.missingCosts > 0 && (
+          <p className="admin-form-note">
+            Laba belum bisa dihitung karena modal beberapa barang belum
+            tercatat.
+          </p>
+        )}
+      </ComparisonTable>
+      <details className="admin-panel admin-disclosure finance-disclosure">
+        <summary className="disclosure-summary">
+          <ChevronDown size={16} aria-hidden="true" />
+          Rincian keuntungan
+        </summary>
+        <div className="finance-panel-content">
+          <ComparisonTable
+            title="Perbandingan Eceran dan Grosir"
+            groups={modeGroups}
+            empty={!total.count}
+            indicators={financial}
+          />
+          <Card className="admin-panel">
+            <h2>Analisis Potongan Negosiasi</h2>
+            <OrderValues
+              values={[
+                ['Total potongan negosiasi', cash(negotiation.discountValue)],
+                [
+                  'Persentase potongan tertimbang',
+                  percent(negotiation.discount),
+                ],
+                ['Omzet hasil negosiasi', cash(negotiation.revenue)],
+                ['Laba kotor hasil negosiasi', cash(negotiation.grossProfit)],
+                ['Margin laba hasil negosiasi', percent(negotiation.margin)],
+              ]}
+            />
+            <p className="admin-form-note">
+              Potongan dibandingkan dengan harga awal eceran atau grosir yang
+              tercatat pada item saat checkout.
+            </p>
+          </Card>
+          <ProductTables metrics={metrics} products={products} />
+        </div>
+      </details>
     </>
   )
 }

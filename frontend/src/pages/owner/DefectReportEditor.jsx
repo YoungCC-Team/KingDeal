@@ -156,6 +156,7 @@ export function DefectReportEditor({ report, onClose }) {
     <>
       <Dialog
         title={report ? 'Edit barang cacat' : 'Catat barang cacat'}
+        titleClassName="admin-page-title"
         onClose={onClose}
         className="admin-editor"
       >

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Bell, CalendarClock } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { ArrowUpRight, Bell, CalendarClock } from 'lucide-react'
 import { ROLES } from '../../constants/commerce'
+import { adminNotificationsFor } from '../../features/analytics/adminNotifications'
 import { newestFirst } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDate } from '../../utils/format'
-import { Badge, Button } from '../ui/controls'
+import { AdminNotice } from '../common/AdminNotice'
+import { Button } from '../ui/controls'
 import { Dialog } from '../ui/Dialog'
 
 const jakartaTime = new Intl.DateTimeFormat('en-GB', {
@@ -38,7 +39,7 @@ export function OwnerHeaderActions({ userId }) {
   const [open, setOpen] = useState(false)
   const notifications = useCommerceStore((state) => state.notifications)
   const markRead = useCommerceStore((state) => state.markNotificationsRead)
-  const entries = notifications.filter((notice) => notice.userId === userId)
+  const entries = adminNotificationsFor(notifications, userId)
   const unread = entries.filter((notice) => !notice.readAt).length
   const recent = entries.toSorted(newestFirst).slice(0, 5)
   const close = () => setOpen(false)
@@ -71,38 +72,23 @@ export function OwnerHeaderActions({ userId }) {
       {open && (
         <Dialog title="Notifikasi" onClose={close} className="portal-notices">
           {recent.length ? (
-            <ul className="notification-list portal-notice-list">
+            <ul className="admin-notice-list portal-notice-list">
               {recent.map((notice) => (
-                <li key={notice.id} data-unread={!notice.readAt}>
-                  <span className="admin-notice-icon">
-                    <Bell size={17} aria-hidden="true" />
-                  </span>
-                  <div>
-                    <div className="portal-notice-message">
-                      {notice.href?.startsWith('/admin/') ? (
-                        <Link
-                          to={notice.href}
-                          onClick={() => {
-                            markRead(ROLES.ADMIN, notice.id)
-                            close()
-                          }}
-                        >
-                          {notice.message}
-                        </Link>
-                      ) : (
-                        <p>{notice.message}</p>
-                      )}
-                      {!notice.readAt && <Badge tone="gold">Baru</Badge>}
-                    </div>
-                    <time dateTime={notice.createdAt}>
-                      {formatDate(notice.createdAt)}
-                    </time>
-                  </div>
-                </li>
+                <AdminNotice
+                  key={notice.id}
+                  notice={notice}
+                  onOpen={() => {
+                    markRead(ROLES.ADMIN, notice.id)
+                    close()
+                  }}
+                />
               ))}
             </ul>
           ) : (
-            <p>Belum ada notifikasi.</p>
+            <p className="admin-empty portal-notice-empty">
+              <Bell size={20} aria-hidden="true" />
+              Belum ada notifikasi.
+            </p>
           )}
           <div className="portal-notice-actions">
             <Button
@@ -117,7 +103,7 @@ export function OwnerHeaderActions({ userId }) {
               variant="secondary"
               onClick={close}
             >
-              Lihat semua
+              Lihat semua <ArrowUpRight size={15} aria-hidden="true" />
             </Button>
           </div>
         </Dialog>

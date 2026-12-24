@@ -15,28 +15,19 @@ import { stockAfter } from './stockLedger'
 const nextByMethod = {
   pickup: {
     pending: 'confirmed',
-    confirmed: 'processing',
+    confirmed: 'ready_for_pickup',
     processing: 'ready_for_pickup',
     ready_for_pickup: 'completed',
   },
   shipping: {
     pending: 'confirmed',
-    confirmed: 'processing',
-    processing: 'shipped',
+    confirmed: 'completed',
+    processing: 'completed',
     shipped: 'completed',
   },
 }
 const preparing = ['confirmed', 'processing', 'ready_for_pickup']
-const shortText = z.string().trim().max(100).optional()
 const notes = z.string().trim().max(500).optional()
-const shippingInput = z.object({
-  kind: z.enum(['courier', 'self']),
-  carrier: shortText,
-  trackingNumber: shortText,
-  shippedAt: z.iso.datetime(),
-  courierName: shortText,
-  note: notes,
-})
 const cancellationInput = z.object({
   reason: z.string(),
   note: notes,
@@ -63,23 +54,27 @@ export function canSimulateOrderPayment(order) {
   )
 }
 
+export function requiresOrderPayment(order, action) {
+  return (
+    action === 'completed' ||
+    (action === 'ready_for_pickup' && order.paymentMethod !== 'cash')
+  )
+}
+
 export function orderActions(order) {
   const next = nextByMethod[order.method]?.[order.status]
   const paid = order.paymentStatus === 'paid'
-  const inStoreCash =
-    order.method === 'pickup' && order.paymentMethod === 'cash'
-  const needsPayment =
-    ['shipped', 'completed'].includes(next) ||
-    (!inStoreCash && ['processing', 'ready_for_pickup'].includes(next))
+  const canPay =
+    order.stockDeducted &&
+    order.paymentStatus === 'pending' &&
+    [...preparing, 'shipped'].includes(order.status)
   return {
     next:
-      (needsPayment && !paid) || (next !== 'confirmed' && !order.stockDeducted)
+      (requiresOrderPayment(order, next) && !paid && !canPay) ||
+      (next !== 'confirmed' && !order.stockDeducted)
         ? undefined
         : next,
-    canPay:
-      order.stockDeducted &&
-      order.paymentStatus === 'pending' &&
-      [...preparing, 'shipped'].includes(order.status),
+    canPay,
     canReject:
       order.status === 'pending' &&
       !order.stockDeducted &&
@@ -344,40 +339,6 @@ function readCancellation(order, action, input) {
   return { reason, note, damages }
 }
 
-function readShipping(order, input, createdAt) {
-  if (!order.shippingAddress?.trim())
-    return { error: 'Alamat pengiriman pesanan belum tersedia.' }
-  const parsed = shippingInput.safeParse(input)
-  if (!parsed.success)
-    return { error: 'Lengkapi tanggal dan informasi pengiriman.' }
-  const { shippedAt, kind, carrier, trackingNumber, courierName, note } =
-    parsed.data
-  if (kind === 'courier' && (!carrier || !trackingNumber))
-    return { error: 'Isi nama ekspedisi dan nomor resi.' }
-  if (
-    Date.parse(shippedAt) > Date.parse(createdAt) ||
-    Math.floor(Date.parse(shippedAt) / 1000) <
-      Math.floor(
-        Date.parse(order.processingAt ?? order.confirmedAt ?? order.createdAt) /
-          1000,
-      )
-  )
-    return {
-      error:
-        'Tanggal kirim harus setelah pesanan diproses dan tidak melebihi waktu sekarang.',
-    }
-  return {
-    shippedAt,
-    shipping: {
-      kind,
-      carrier: carrier || undefined,
-      trackingNumber: trackingNumber || undefined,
-      courierName: courierName || undefined,
-      note: note || undefined,
-    },
-  }
-}
-
 function recordOrderPayment(data, order, paidAt) {
   if (data.transactions.some(({ orderId }) => orderId === order.id)) {
     return { error: 'Transaksi pesanan ini sudah tercatat.' }
@@ -461,6 +422,39 @@ export function simulateCustomerOrderPayment(data, customer, id) {
 export function processOrder(data, adminId, id, action, details) {
   const order = data.orders.find((row) => row.id === id)
   if (!order) return { error: 'Pesanan tidak ditemukan.' }
+  const combinesPayment =
+    order.paymentStatus === 'pending' &&
+    details?.paymentReceived === true &&
+    (action === 'confirmed' || requiresOrderPayment(order, action)) &&
+    orderActions(order).next === action
+
+  if (!combinesPayment)
+    return applyOrderAction(data, adminId, order, action, details)
+
+  const startsOrder = action === 'confirmed'
+  const first = applyOrderAction(
+    data,
+    adminId,
+    order,
+    startsOrder ? action : 'pay',
+  )
+  if (first.error) return first
+
+  const updatedOrder = first.patch.orders.find((row) => row.id === id)
+  const second = applyOrderAction(
+    { ...data, ...first.patch },
+    adminId,
+    updatedOrder,
+    startsOrder ? 'pay' : action,
+    details,
+  )
+  if (second.error) return { error: second.error }
+
+  return { patch: { ...first.patch, ...second.patch } }
+}
+
+function applyOrderAction(data, adminId, order, action, details) {
+  const { id } = order
   const { next, canPay, canCancel, canReject } = orderActions(order)
   const createdAt = new Date().toISOString()
   const changed = { ...order }
@@ -471,9 +465,13 @@ export function processOrder(data, adminId, id, action, details) {
     note,
     eventType = action
   if (next && action === next) {
+    if (requiresOrderPayment(order, action) && order.paymentStatus !== 'paid') {
+      return {
+        error: 'Konfirmasi pembayaran sebelum melanjutkan status pesanan ini.',
+      }
+    }
     const timeField = {
       confirmed: 'confirmedAt',
-      processing: 'processingAt',
       ready_for_pickup: 'readyAt',
       completed: 'completedAt',
     }[action]
@@ -493,16 +491,11 @@ export function processOrder(data, adminId, id, action, details) {
       notices = stock.notices
       changed.stockDeducted = true
     }
-    if (action === 'shipped') {
-      const shipment = readShipping(order, details, createdAt)
-      if (shipment.error) return shipment
-      Object.assign(changed, shipment)
-      note = shipment.shipping.note
-    } else changed[timeField] = createdAt
+    changed[timeField] = createdAt
     changed.status = next
     message =
       {
-        processing:
+        confirmed:
           'Pesanan ' + id + ' sedang dipersiapkan oleh KING AKSESORIS.',
         ready_for_pickup:
           'Pesanan ' +
@@ -565,17 +558,6 @@ export function processOrder(data, adminId, id, action, details) {
         ? 'Pembayaran simulasi dikembalikan.'
         : cancellation.reason + '.')
   } else {
-    if (
-      ['processing', 'shipped', 'completed', 'ready_for_pickup'].includes(
-        action,
-      ) &&
-      nextByMethod[order.method]?.[order.status] === action &&
-      !next &&
-      order.paymentStatus !== 'paid'
-    )
-      return {
-        error: 'Konfirmasi pembayaran sebelum melanjutkan status pesanan ini.',
-      }
     return { error: 'Tindakan tidak tersedia untuk status pesanan ini.' }
   }
   const refund =

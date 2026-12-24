@@ -138,7 +138,8 @@ it('groups three attempts in one session and keeps the chronological event histo
   ])
   expect(session().timeline.map(({ status }) => status)).toEqual([
     'submitted',
-    'rejected',
+    'counter_offered',
+    'cancelled',
     'submitted',
     'counter_offered',
     'cancelled',
@@ -146,8 +147,11 @@ it('groups three attempts in one session and keeps the chronological event histo
     'counter_offered',
   ])
   expect(
-    session().timeline.find(({ reason }) => reason === 'replaced'),
-  ).toMatchObject({ offerId: second, actor: 'system' })
+    session().timeline.filter(({ reason }) => reason === 'replaced'),
+  ).toMatchObject([
+    { offerId: first, actor: 'system' },
+    { offerId: second, actor: 'system' },
+  ])
   expect(negotiationSummary(ownSessions())).toEqual({
     total: 1,
     waiting: 1,
@@ -213,43 +217,45 @@ it('moves active counters to deal only when the customer accepts the stored resp
   expect(session()).toMatchObject({
     status: 'waiting',
     purchase: 'not_agreed',
-    counter: { counterPrice: 47500 },
+    counter: { counterPrice: 50000 },
   })
   expect(session().agreement).toBeUndefined()
   advance(2)
   accept(id)
   expect(session()).toMatchObject({
     status: 'deal',
-    agreement: { agreedPrice: 47500, method: 'accepted' },
+    agreement: { agreedPrice: 50000, method: 'accepted' },
   })
   expect(negotiationValue(session().agreement)).toMatchObject({
     original: 120000,
-    deal: 95000,
+    deal: 100000,
     cost: 60000,
-    discount: 25000,
-    profit: 35000,
-    margin: 35000 / 95000,
+    discount: 20000,
+    profit: 40000,
+    margin: 0.4,
   })
 })
 
-it('distinguishes a rejected attempt from an exhausted session and an explicit cancellation', () => {
+it('keeps the final counter actionable after the attempt limit and handles cancellation in a new session', () => {
   offer(35000)
   expect(session()).toMatchObject({
-    status: 'running',
-    attempts: [{ decision: 'rejected' }],
+    status: 'waiting',
+    attempts: [{ decision: 'counter_offered' }],
   })
   offer(35000)
   offer(35000)
   expect(session()).toMatchObject({
-    status: 'failed',
+    status: 'waiting',
     purchase: 'not_agreed',
     attemptCount: 3,
   })
   advance(31)
   const id = offer(45000)
   expect(store().answerOffer(id, 'cancel').error).toBeUndefined()
-  expect(session().status).toBe('cancelled')
-  expect(ownSessions()).toHaveLength(2)
+  expect(ownSessions().map(({ status }) => status)).toEqual([
+    'expired',
+    'cancelled',
+  ])
 })
 
 it('derives expiry from time across refresh, retaining historical agreements and distinguishing an expired counter', async () => {
@@ -314,13 +320,13 @@ it('reports actual paid margin and completed status from the order snapshots', a
   await pay(orderId)
   expect(session().purchase).toBe('paid')
   expect(analysis()).toMatchObject({
-    revenue: 95000,
-    grossProfit: 35000,
-    margin: 35000 / 95000,
-    discount: 25000 / 120000,
+    revenue: 100000,
+    grossProfit: 40000,
+    margin: 0.4,
+    discount: 20000 / 120000,
     dealConversion: 1,
   })
-  for (const next of ['processing', 'ready_for_pickup', 'completed'])
+  for (const next of ['ready_for_pickup', 'completed'])
     expect(store().processOrder(orderId, next).error).toBeUndefined()
   expect(session().purchase).toBe('completed')
 })
@@ -345,16 +351,24 @@ it('counts only negotiated line items in mixed paid orders and excludes shipping
       mode: 'retail',
     }).error,
   ).toBeUndefined()
-  const orderId = order({
-    method: 'shipping',
-    paymentMethod: 'transfer',
-    shippingAddress: 'Alamat contoh demo Riau',
+  const orderId = order({ paymentMethod: 'transfer' })
+  useCommerceStore.setState({
+    orders: store().orders.map((entry) =>
+      entry.id === orderId
+        ? {
+            ...entry,
+            method: 'shipping',
+            shippingAddress: 'Alamat contoh demo Riau',
+            shippingCost: 15000,
+          }
+        : entry,
+    ),
   })
   await pay(orderId)
   const { items, shippingCost } = store().orders.find(
     ({ id }) => id === orderId,
   )
-  expect(items.map(({ unitPrice }) => unitPrice)).toEqual([47500, 80000])
+  expect(items.map(({ unitPrice }) => unitPrice)).toEqual([50000, 80000])
   expect(shippingCost).toBe(15000)
   const data = store()
   const transaction = data.transactions.find(
@@ -367,8 +381,8 @@ it('counts only negotiated line items in mixed paid orders and excludes shipping
   }).payments.filter((row) => row.orderId === orderId)
   expect(payments).toHaveLength(1)
   expect(negotiationPaymentTotals(payments)).toMatchObject({
-    revenue: 47500,
-    grossProfit: 17500,
+    revenue: 50000,
+    grossProfit: 20000,
   })
 })
 

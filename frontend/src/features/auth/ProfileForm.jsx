@@ -1,6 +1,7 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Card, Input } from '../../components/ui/controls'
+import { AdminImageInput } from '../../components/ui/AdminImageInput'
 import { ROLES } from '../../constants/commerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 
@@ -87,10 +88,10 @@ export function ProfileForm({ user, embedded = false }) {
             )}
           </span>
           <div className="profile-photo-fields">
-            <Input
+            <AdminImageInput
               id="profile-photo"
               label="Foto profil"
-              type="file"
+              replacing={Boolean(photo)}
               accept={photoTypes.join(',')}
               disabled={readingPhoto}
               onChange={selectPhoto}

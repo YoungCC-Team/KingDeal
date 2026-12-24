@@ -244,7 +244,7 @@ it('uses ordered stock movements to reconstruct November and December balances a
     manual: 5,
     sold: 20,
     returned: 2,
-    damaged: 3,
+    historical: -3,
     adjustment: -4,
   })
   const detailed = buildReport(
@@ -275,51 +275,30 @@ it('leaves missing historical stock unresolved and carries signed defect correct
   }
   const report = buildReport('inventory', data, dec15, {}, now)
   expect(report.tables[0].rows[0]).toMatchObject({ opening: 0, ending: 12 })
-  expect(report.tables[1].rows[0]).toMatchObject({ damaged: 3, correction: 3 })
+  expect(report.tables[1].rows[0]).toMatchObject({ historical: 0 })
+  const history = buildReport(
+    'inventory',
+    data,
+    dec15,
+    { view: 'movements', movement: 'historical' },
+    now,
+  )
+  expect(
+    history.tables[0].rows.map(({ label, quantityChange }) => [
+      label,
+      quantityChange,
+    ]),
+  ).toEqual([
+    ['Penyesuaian historis', 2],
+    ['Penyesuaian historis', 1],
+    ['Penyesuaian historis', -3],
+  ])
   expect(report.tables[0].rows[1]).toMatchObject({
     opening: null,
     ending: null,
     status: 'unknown',
   })
   expect(report.warnings[0]).toMatch(/historis/)
-})
-
-it('summarizes corrected active defects, excluding cancelled historical losses', () => {
-  const defectiveProducts = [
-    ['Gelang', 5, 30000],
-    ['Kalung', 2, 40000],
-    ['Cincin', 3, 15000],
-    ['Void', 9, 50000],
-  ].map(([name, quantity, unitCost], index) => ({
-    id: 'report-' + index,
-    productId: name,
-    productName: name,
-    sku: 'SKU-' + name,
-    unit: 'pcs',
-    status: index === 3 ? 'cancelled' : 'recorded',
-    foundOn: '2026-12-12',
-    createdAt: when,
-    quantity,
-    unitCost,
-    damageType: 'Patah',
-    cause: 'Faktor usia barang',
-  }))
-  const data = { ...empty, defectiveProducts }
-  const report = buildReport('defects', data, dec15, {}, now)
-  expect(value(report, 'Barang cacat per satuan')).toBe('10 pcs')
-  expect(value(report, 'Estimasi kerugian')).toBe(275000)
-  expect(value(report, 'Produk dengan estimasi kerugian terbesar')).toBe(
-    'Gelang',
-  )
-  const history = buildReport(
-    'defects',
-    data,
-    dec15,
-    { status: 'cancelled' },
-    now,
-  )
-  expect(history.tables[0].rows[0].statusLabel).toBe('Dibatalkan')
-  expect(value(history, 'Estimasi kerugian')).toBe(0)
 })
 
 it('counts 120 sessions once, 90 deals and 75 valid conversions even with repeated offers', () => {
@@ -383,11 +362,12 @@ it('matches finance for the same demo period and keeps empty ranges free of non-
   )
   const sales = buildReport('sales', data, date, {}, now)
   const profit = buildReport('profit', data, date, {}, now)
-  const defect = buildReport('defects', data, date, {}, now)
   const negotiation = buildReport('negotiation', data, date, {}, now)
   expect(value(sales, 'Total omzet')).toBe(finance.total.revenue)
   expect(value(profit, 'Laba kotor')).toBe(finance.total.grossProfit)
-  expect(value(defect, 'Estimasi kerugian')).toBe(finance.defects.loss)
+  expect(profit.totals.map(({ label }) => label)).not.toContain(
+    'Estimasi kerugian barang cacat',
+  )
   expect(value(negotiation, 'Omzet hasil negosiasi')).toBe(
     finance.negotiation.revenue,
   )
@@ -432,6 +412,7 @@ it('exports 100 filtered rows to genuine XLSX and searchable multi-page PDF and 
   const bytes = await createReportExcel(report)
   const book = new ExcelJS.Workbook()
   await book.xlsx.load(bytes)
+  expect(book.getWorksheet('Ringkasan').getCell('B4').value).toBe('KingDeal')
   const dataSheet = book.getWorksheet('Data Laporan')
   expect(dataSheet.rowCount - 3).toBe(100)
   expect(dataSheet.views[0]).toMatchObject({ state: 'frozen', ySplit: 3 })
@@ -450,11 +431,12 @@ it('exports 100 filtered rows to genuine XLSX and searchable multi-page PDF and 
   for (let index = 0; index < 99; index++)
     expect(words).toContain('ItemUji' + String(index).padStart(3, '0'))
   expect(words).toContain('KingDeal')
+  expect(words).not.toMatch(/data (simulasi|demo)/i)
   expect(pdf.output('arraybuffer').byteLength).toBeGreaterThan(1000)
   expect(JSON.stringify(data)).toBe(before)
 })
 
-it.each(['sales', 'profit', 'inventory', 'defects', 'negotiation'])(
+it.each(['sales', 'profit', 'inventory', 'negotiation'])(
   'generates both documents for the %s report',
   async (type) => {
     const report = buildReport(type, createDemoData(now), all, {}, now)

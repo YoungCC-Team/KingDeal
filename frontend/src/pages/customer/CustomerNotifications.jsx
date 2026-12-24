@@ -7,6 +7,7 @@ import {
   Clock,
   Handshake,
   Package,
+  Store,
   ShoppingBag,
   Truck,
   Wallet,
@@ -29,6 +30,7 @@ const inboxIcons = {
   payment: [Wallet, 'green'],
   created: [ShoppingBag, 'beige'],
   processing: [Package, 'beige'],
+  pickup: [Store, 'green'],
   shipping: [Truck, 'beige'],
   completed: [CircleCheck, 'green'],
   agreement: [Handshake, 'green'],
@@ -132,7 +134,10 @@ export function CustomerNotifications() {
       </nav>
       <header className="customer-notifications-intro" data-scroll-reveal>
         <h1>Notifikasi</h1>
-        <p>Lihat kabar terbaru tentang pesanan, pembayaran, dan penawaranmu.</p>
+        <p>
+          Lihat kabar terbaru tentang pesanan, pengambilan, pembayaran, dan
+          penawaranmu.
+        </p>
       </header>
       <div className="customer-notifications-toolbar">
         <nav

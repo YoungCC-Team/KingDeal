@@ -198,12 +198,21 @@
 }
 
 .customer-orders .empty-state {
-  justify-items: start;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
   margin-top: var(--order-space);
-  padding-inline: 0;
-  border: 0;
-  background: transparent;
-  text-align: start;
+  padding: clamp(3rem, 5vw, 4rem);
+  text-align: center;
+}
+
+.customer-orders .empty-state p {
+  max-width: 44ch;
+}
+
+.customer-orders .empty-state > .button {
+  min-height: 44px;
+  margin-top: 0.25rem;
 }
 
 .order-detail-identity {
@@ -355,6 +364,10 @@
 }
 
 @media (max-width: 767px) {
+  .customer-orders .empty-state {
+    padding: clamp(1.5rem, 5vw, 2rem);
+  }
+
   .order-filters {
     flex-wrap: nowrap;
     overflow-x: auto;

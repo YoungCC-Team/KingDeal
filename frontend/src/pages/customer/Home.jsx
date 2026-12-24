@@ -324,8 +324,8 @@ export function Home() {
               data-scroll-reveal
             >
               <h2 id="footer-contact-title">Kontak &amp; lokasi</h2>
-              <p className="home-footer-demo-note">
-                Informasi fiktif untuk demo.
+              <p className="home-footer-contact-note">
+                Kontak dan alamat ilustratif.
               </p>
               <dl className="home-footer-details">
                 <div>

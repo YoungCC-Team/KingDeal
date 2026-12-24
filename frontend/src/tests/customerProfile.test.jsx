@@ -26,16 +26,15 @@ function openAccount() {
   return router
 }
 
-it('saves only the supported fields, validates usernames, and reuses the address in checkout after hydration', async () => {
+it('keeps the saved address after hydration without requiring it for pickup', async () => {
   const saved = account()
   const router = openAccount()
   await screen.findByRole('heading', { name: 'Akun saya' })
-  expect(screen.getByText('Akun demo')).toBeVisible()
   expect(screen.getByLabelText('Alamat email')).toHaveAttribute('readonly')
   expect(screen.getByLabelText('Nomor HP')).toHaveAttribute('readonly')
-  expect(
-    screen.getByRole('textbox', { name: 'Alamat pengiriman' }),
-  ).toHaveValue(saved.shippingAddress)
+  expect(screen.getByRole('textbox', { name: 'Alamat tersimpan' })).toHaveValue(
+    saved.shippingAddress,
+  )
 
   fireEvent.change(screen.getByLabelText('Nama pengguna'), {
     target: { value: 'nama tidak valid' },
@@ -47,7 +46,7 @@ it('saves only the supported fields, validates usernames, and reuses the address
   fireEvent.change(screen.getByLabelText('Nama pengguna'), {
     target: { value: 'pelanggan-baru' },
   })
-  fireEvent.change(screen.getByRole('textbox', { name: 'Alamat pengiriman' }), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Alamat tersimpan' }), {
     target: { value: '  Jalan Melati No. 8\nJakarta  ' },
   })
   fireEvent.click(screen.getByRole('button', { name: 'Simpan perubahan' }))
@@ -61,21 +60,17 @@ it('saves only the supported fields, validates usernames, and reuses the address
   await act(async () => useCommerceStore.persist.rehydrate())
   expect(account()).toEqual(updated)
   expect(screen.getByLabelText('Nama pengguna')).toHaveValue(updated.username)
-  expect(
-    screen.getByRole('textbox', { name: 'Alamat pengiriman' }),
-  ).toHaveValue(updated.shippingAddress)
+  expect(screen.getByRole('textbox', { name: 'Alamat tersimpan' })).toHaveValue(
+    updated.shippingAddress,
+  )
 
   await act(async () => {
     data().addToCart({ productId: 'jepit-mini', mode: 'retail', quantity: 1 })
     await router.navigate('/customer/checkout')
   })
-  fireEvent.click(
-    await screen.findByRole('combobox', { name: 'Metode penerimaan' }),
-  )
-  fireEvent.click(screen.getByRole('option', { name: 'Kirim ke alamat demo' }))
-  expect(screen.getByLabelText('Alamat pengiriman demo')).toHaveValue(
-    'Jalan Melati No. 8 Jakarta',
-  )
+  expect(await screen.findByText('Ambil di toko')).toBeVisible()
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  expect(screen.queryByText(updated.shippingAddress)).not.toBeInTheDocument()
 })
 
 it('uses existing account routes and signs out to the public catalog', async () => {

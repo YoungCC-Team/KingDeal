@@ -1,13 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Banknote, Landmark, QrCode, Truck } from 'lucide-react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Banknote, Landmark, Minus, Plus, QrCode, Store } from 'lucide-react'
+import { useForm, useWatch } from 'react-hook-form'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DataTable } from '../../components/common/DataTable'
 import { EmptyState } from '../../components/common/EmptyState'
-import { Badge, Button, Card, Input } from '../../components/ui/controls'
-import { CustomerDropdown } from '../../components/ui/CustomerDropdown'
-import { PAYMENT_METHOD_LABELS, ROLES } from '../../constants/commerce'
+import { Badge, Button, Card } from '../../components/ui/controls'
+import { ROLES } from '../../constants/commerce'
 import { usePortalUser } from '../../features/auth/usePortalUser'
 import { GUEST_CART_ID, useGuestCart } from '../../features/cart/guestCart'
 import { ProductMedia } from '../../features/catalog/ProductCard'
@@ -15,16 +14,21 @@ import { summarizeCart, wholesaleStatus } from '../../services/cartPricing'
 import {
   buildCustomerCart,
   checkoutSchema,
-  shippingFee,
 } from '../../services/customerCommerce'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatRupiah } from '../../utils/format'
+import { STORE_PICKUP_LABEL } from './customerOrderPresentation'
+import {
+  CUSTOMER_PAYMENT_LABELS,
+  CUSTOMER_PAYMENT_NOTICE,
+} from './customerPaymentPresentation'
+import '../../styles/customer-cart.css'
 import '../../styles/customer-checkout.css'
 export { CustomerOrders, CustomerOrderDetail } from './CustomerOrders'
 
 function ShoppingPage({ title, children }) {
   return (
-    <div className="container inner-page">
+    <div className="container inner-page customer-cart">
       <h1 data-scroll-reveal>{title}</h1>
       <div className="shopping-section">{children}</div>
     </div>
@@ -74,6 +78,13 @@ export function CustomerCart() {
   const summary = summarizeCart(cart)
   const wholesale = wholesaleStatus(wholesaleRules, products, cart, categories)
 
+  function updateQuantity(item, quantity) {
+    const change =
+      item.customerId === GUEST_CART_ID ? changeGuestQuantity : changeQuantity
+    const { error } = change(item.id, quantity)
+    if (error) toast.error(error)
+  }
+
   const columns = [
     {
       key: 'name',
@@ -102,43 +113,7 @@ export function CustomerCart() {
     {
       key: 'quantity',
       label: 'Jumlah',
-      render: (item) =>
-        item.negotiationId ? (
-          item.quantity
-        ) : (
-          <form
-            className="cart-quantity"
-            key={item.quantity}
-            onSubmit={(event) => {
-              event.preventDefault()
-              const quantity = Number(
-                new FormData(event.currentTarget).get('quantity'),
-              )
-              const change =
-                item.customerId === GUEST_CART_ID
-                  ? changeGuestQuantity
-                  : changeQuantity
-              const result = change(item.id, quantity)
-              if (result.error) toast.error(result.error)
-            }}
-          >
-            <input
-              aria-label={
-                'Jumlah ' +
-                item.name +
-                (item.variantName ? ' ' + item.variantName : '')
-              }
-              name="quantity"
-              type="number"
-              min="1"
-              defaultValue={item.quantity}
-              required
-            />
-            <Button type="submit" variant="secondary">
-              Ubah
-            </Button>
-          </form>
-        ),
+      render: (item) => <CartQuantity item={item} onChange={updateQuantity} />,
     },
     {
       key: 'price',
@@ -194,7 +169,7 @@ export function CustomerCart() {
   return (
     <ShoppingPage title="Keranjang">
       {pendingGuestCart.length > 0 && (
-        <Card className="dashboard-card">
+        <Card className="customer-cart-panel">
           <p>Periksa produk tamu yang belum bisa dipindahkan ke akun.</p>
           <DataTable
             caption="Keranjang tamu"
@@ -213,7 +188,7 @@ export function CustomerCart() {
         </Card>
       )}
       {cart.length ? (
-        <Card className="dashboard-card">
+        <Card className="customer-cart-panel">
           <p role="status">
             {wholesale.remaining
               ? 'Tambah ' +
@@ -237,7 +212,7 @@ export function CustomerCart() {
                 <dd>{formatRupiah(summary.negotiationSaving)}</dd>
               </div>
               <div>
-                <dt>Subtotal sebelum ongkir</dt>
+                <dt>Total keranjang</dt>
                 <dd>{formatRupiah(summary.subtotal)}</dd>
               </div>
             </dl>
@@ -246,9 +221,7 @@ export function CustomerCart() {
             ) : cart.some(({ error }) => error) ? (
               <p>Hapus produk yang bermasalah sebelum melanjutkan.</p>
             ) : (
-              <Button to="/customer/checkout" variant="gold">
-                Lanjut checkout
-              </Button>
+              <Button to="/customer/checkout">Lanjut checkout</Button>
             )}
           </div>
         </Card>
@@ -266,10 +239,50 @@ export function CustomerCart() {
   )
 }
 
+function CartQuantity({ item, onChange }) {
+  const { name, variantName, quantity, quantityLimit, negotiationId } = item
+  if (negotiationId) {
+    return (
+      <span className="cart-agreed-quantity">
+        <strong>{quantity}</strong>
+        <small>Sesuai kesepakatan</small>
+      </span>
+    )
+  }
+
+  const product = variantName ? name + ' ' + variantName : name
+
+  return (
+    <div
+      className="cart-quantity"
+      role="group"
+      aria-label={'Jumlah ' + product}
+    >
+      <button
+        type="button"
+        aria-label={'Kurangi jumlah ' + product}
+        disabled={quantity <= 1 || quantityLimit < 1}
+        onClick={() => onChange(item, Math.min(quantity - 1, quantityLimit))}
+      >
+        <Minus size={16} aria-hidden="true" />
+      </button>
+      <output aria-label={'Jumlah ' + product}>{quantity}</output>
+      <button
+        type="button"
+        aria-label={'Tambah jumlah ' + product}
+        disabled={quantity >= quantityLimit}
+        onClick={() => onChange(item, quantity + 1)}
+      >
+        <Plus size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
 const checkoutMethods = [
   ['cash', Banknote, 'Bayar saat mengambil pesanan.'],
-  ['transfer', Landmark, 'Salin nomor virtual account demo.'],
-  ['ewallet', QrCode, 'Buka QR demo lalu simulasikan pembayaran.'],
+  ['transfer', Landmark, 'Bayar melalui virtual account.'],
+  ['ewallet', QrCode, 'Lanjutkan ke pembayaran dengan kode QR.'],
 ]
 
 export function CustomerCheckout() {
@@ -281,8 +294,6 @@ export function CustomerCheckout() {
     register,
     handleSubmit,
     setError,
-    getValues,
-    setValue,
     control,
     formState: { errors, isSubmitting },
   } = useForm({
@@ -290,24 +301,20 @@ export function CustomerCheckout() {
     defaultValues: {
       method: 'pickup',
       paymentMethod: 'cash',
-      shippingAddress: user.shippingAddress ?? '',
+      shippingAddress: '',
     },
   })
-  const method = useWatch({ control, name: 'method' })
   const paymentMethod = useWatch({ control, name: 'paymentMethod' })
-  const methods =
-    method === 'pickup' ? checkoutMethods : checkoutMethods.slice(1)
   const subtotal = summarizeCart(cart).subtotal
-  const shipping = shippingFee(method)
 
   function placeOrder(input) {
-    const result = checkout(input)
+    const result = checkout({ ...input, method: 'pickup', shippingAddress: '' })
     if (result.error) {
       setError('root', { message: result.error })
       return
     }
     if (input.paymentMethod === 'cash')
-      toast.success('Pesanan demo berhasil dibuat.')
+      toast.success('Pesanan berhasil dibuat.')
     navigate('/customer/orders/' + result.orderId, {
       replace: true,
       state: input.paymentMethod === 'cash' ? null : { checkoutPayment: true },
@@ -325,9 +332,7 @@ export function CustomerCheckout() {
       </nav>
       <header className="checkout-intro">
         <h1 data-scroll-reveal>Checkout</h1>
-        <p>
-          Periksa barang pesanan dan pilih cara penerimaan serta pembayaran.
-        </p>
+        <p>Pilih cara pembayaran untuk pesanan yang akan diambil di toko.</p>
       </header>
       {pendingGuestCart.length > 0 ||
       !cart.length ||
@@ -352,43 +357,21 @@ export function CustomerCheckout() {
               {user.phone && <p>{user.phone}</p>}
             </section>
             <section
-              className="checkout-panel checkout-fields"
+              className="checkout-panel checkout-receipt"
               aria-labelledby="checkout-receipt-title"
             >
               <h2 id="checkout-receipt-title">Penerimaan</h2>
-              <Controller
-                name="method"
-                control={control}
-                render={({ field, fieldState }) => (
-                  <CustomerDropdown
-                    {...field}
-                    id="checkout-method"
-                    label="Metode penerimaan"
-                    icon={Truck}
-                    error={fieldState.error?.message}
-                    options={[
-                      ['pickup', 'Ambil di toko'],
-                      ['shipping', 'Kirim ke alamat demo'],
-                    ]}
-                    onChange={(value) => {
-                      field.onChange(value)
-                      if (
-                        value === 'shipping' &&
-                        getValues('paymentMethod') === 'cash'
-                      )
-                        setValue('paymentMethod', 'transfer')
-                    }}
-                  />
-                )}
-              />
-              {method === 'shipping' && (
-                <Input
-                  id="checkout-address"
-                  label="Alamat pengiriman demo"
-                  error={errors.shippingAddress?.message}
-                  {...register('shippingAddress')}
-                />
-              )}
+              <div className="checkout-pickup-option">
+                <Store size={21} aria-hidden="true" />
+                <div>
+                  <strong>{STORE_PICKUP_LABEL}</strong>
+                  <p>King Aksesoris</p>
+                </div>
+              </div>
+              <p className="checkout-order-note">
+                Datang ke toko setelah kamu menerima notifikasi bahwa pesanan
+                siap diambil.
+              </p>
             </section>
             <fieldset
               className="checkout-panel checkout-methods"
@@ -398,7 +381,7 @@ export function CustomerCheckout() {
             >
               <legend className="sr-only">Metode pembayaran</legend>
               <h2 aria-hidden="true">Metode pembayaran</h2>
-              {methods.map(([value, Icon, description]) => (
+              {checkoutMethods.map(([value, Icon, description]) => (
                 <label className="checkout-payment-choice" key={value}>
                   <input
                     type="radio"
@@ -410,7 +393,7 @@ export function CustomerCheckout() {
                   <Icon size={20} aria-hidden="true" />
                   <span>
                     <strong id={'checkout-payment-label-' + value}>
-                      {PAYMENT_METHOD_LABELS[value]}
+                      {CUSTOMER_PAYMENT_LABELS[value]}
                     </strong>
                     <small id={'checkout-payment-description-' + value}>
                       {description}
@@ -418,6 +401,7 @@ export function CustomerCheckout() {
                   </span>
                 </label>
               ))}
+              <p className="checkout-order-note">{CUSTOMER_PAYMENT_NOTICE}</p>
               {errors.paymentMethod && (
                 <p className="field-error" id="checkout-payment-error">
                   {errors.paymentMethod.message}
@@ -459,13 +443,9 @@ export function CustomerCheckout() {
                 <dt>Subtotal</dt>
                 <dd>{formatRupiah(subtotal)}</dd>
               </div>
-              <div>
-                <dt>Biaya pengiriman</dt>
-                <dd>{formatRupiah(shipping)}</dd>
-              </div>
               <div className="checkout-grand-total">
                 <dt>Total pembayaran</dt>
-                <dd>{formatRupiah(subtotal + shipping)}</dd>
+                <dd>{formatRupiah(subtotal)}</dd>
               </div>
             </dl>
             {cart.some(({ priceChanged }) => priceChanged) && (
@@ -485,7 +465,7 @@ export function CustomerCheckout() {
               disabled={isSubmitting}
             >
               {paymentMethod === 'cash'
-                ? 'Buat pesanan demo'
+                ? 'Buat pesanan'
                 : 'Lanjutkan ke pembayaran'}
             </Button>
             <p className="checkout-order-note">

@@ -4,6 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROLES } from '../constants/commerce'
 import { DEMO_USER_IDS } from '../data/seed'
+import { useGuestCart } from '../features/cart/guestCart'
 import { negotiationHistoryLocation } from '../features/analytics/negotiationSessions'
 import { routes } from '../routes/router'
 import {
@@ -712,6 +713,69 @@ describe('public storefront and protected portals', () => {
     expect(portalSession.getState().userId).toBeNull()
   })
 
+  it.each(['guest', 'customer'])(
+    'updates cart prices with the stepper and respects stock shared by variants for %s',
+    async (account) => {
+      const guest = account === 'guest'
+      const store = useCommerceStore.getState()
+      const product = store.products.find(({ id }) => id === 'jepit-mini')
+      useCommerceStore.setState({
+        products: store.products.map((entry) =>
+          entry.id === product.id ? { ...entry, stock: 3 } : entry,
+        ),
+        wholesaleRules: { ...store.wholesaleRules, minimumQuantity: 3 },
+      })
+      if (!guest) await store.signInPortal(customer)
+      const add = guest ? useGuestCart.getState().addItem : store.addToCart
+      for (const variant of product.variants.slice(0, 2)) {
+        expect(
+          add({
+            productId: product.id,
+            variantId: variant.id,
+            quantity: 1,
+            mode: 'retail',
+          }).error,
+        ).toBeUndefined()
+      }
+
+      try {
+        openPage('/customer/cart')
+        const user = userEvent.setup()
+        const stepper = within(
+          await screen.findByRole('group', {
+            name: 'Jumlah Jepit Rambut Mini Hitam',
+          }),
+        )
+        const increase = stepper.getByRole('button', { name: /Tambah jumlah/ })
+        const decrease = stepper.getByRole('button', { name: /Kurangi jumlah/ })
+        const quantity = stepper.getByRole('status')
+        const summaryValue = (name) =>
+          screen.getByText(name, { selector: 'dt' }).nextElementSibling
+
+        expect(decrease).toBeDisabled()
+        expect(increase).toBeEnabled()
+        expect(summaryValue('Total keranjang')).toHaveTextContent('10.000')
+        await user.click(increase)
+        expect(quantity).toHaveTextContent('2')
+        expect(increase).toBeDisabled()
+        expect(summaryValue('Hemat grosir')).toHaveTextContent('4.500')
+        expect(summaryValue('Total keranjang')).toHaveTextContent('10.500')
+        await user.click(decrease)
+        expect(quantity).toHaveTextContent('1')
+        expect(decrease).toBeDisabled()
+        expect(summaryValue('Hemat grosir')).toHaveTextContent('Rp 0')
+        expect(summaryValue('Total keranjang')).toHaveTextContent('10.000')
+      } finally {
+        if (guest) {
+          act(() => {
+            const { items, removeItem } = useGuestCart.getState()
+            items.forEach(({ id }) => removeItem(id))
+          })
+        }
+      }
+    },
+  )
+
   it('carries a guest cart into checkout after customer sign-in', async () => {
     const user = userEvent.setup()
     const router = openPage('/customer/products/gelang-titanium')
@@ -816,7 +880,7 @@ describe('public storefront and protected portals', () => {
     expect(screen.queryByLabelText('Nama lengkap')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Daftar' }))
     expect(
-      await screen.findByText('Setujui syarat dan ketentuan demo.'),
+      await screen.findByText('Setujui syarat dan ketentuan.'),
     ).toBeInTheDocument()
     await user.click(screen.getByRole('checkbox', { name: /Saya menyetujui/ }))
     await user.click(screen.getByRole('button', { name: 'Daftar' }))
@@ -908,6 +972,15 @@ describe('public storefront and protected portals', () => {
     expect(
       await screen.findByRole('heading', { name: 'Keranjang' }),
     ).toBeInTheDocument()
+    expect(screen.getByText('Sesuai kesepakatan')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', {
+        name: /Tambah jumlah Jepit Rambut Mutiara/,
+      }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText('Total keranjang').nextElementSibling,
+    ).toHaveTextContent('10.500')
     const { negotiations, cartItems } = useCommerceStore.getState()
     const accepted = negotiations.at(-1)
     expect(accepted).toMatchObject({ status: 'accepted', agreedPrice: 10500 })
@@ -970,14 +1043,29 @@ describe('public storefront and protected portals', () => {
     expect(
       await screen.findByRole('heading', { name: 'Checkout' }),
     ).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Buat pesanan demo' }))
+    expect(screen.getByText('Ambil di toko')).toBeVisible()
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.queryByText('Biaya pengiriman')).not.toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Bayar di toko' })).toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Transfer Bank' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'QRIS' })).toBeVisible()
+    expect(
+      screen.getByText(
+        'Pembayaran ini hanya simulasi dan tidak melibatkan uang sungguhan.',
+      ),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Buat pesanan' }))
     expect(
       await screen.findByRole('heading', { name: 'Detail pesanan' }),
     ).toBeInTheDocument()
-    expect(useCommerceStore.getState().orders.at(-1).customerId).toBe(
-      DEMO_USER_IDS.customer,
-    )
-    const orderId = useCommerceStore.getState().orders.at(-1).id
+    const order = useCommerceStore.getState().orders.at(-1)
+    expect(order).toMatchObject({
+      customerId: DEMO_USER_IDS.customer,
+      method: 'pickup',
+      shippingCost: 0,
+    })
+    expect(order).not.toHaveProperty('shippingAddress')
+    const orderId = order.id
     expect(
       screen.getByText(/sedang menunggu konfirmasi admin/),
     ).toBeInTheDocument()

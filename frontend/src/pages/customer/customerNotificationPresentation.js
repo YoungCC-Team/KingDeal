@@ -1,5 +1,8 @@
 import { formatDateTime } from '../../utils/format'
-import { customerOrderReference } from './customerOrderPresentation'
+import {
+  customerOrderReference,
+  PICKUP_REFERENCE_NOTE,
+} from './customerOrderPresentation'
 
 const orderUuid =
   /KD-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g
@@ -118,7 +121,15 @@ export function describeCustomerNotification(entry) {
         'cancelled',
         'Pesanan ' + verb,
         cancellation[2]
-          ? [reference, cancellation[2]].filter(Boolean).join(' · ')
+          ? [
+              reference,
+              cancellation[2].replace(
+                /^Pembayaran simulasi dikembalikan\.$/i,
+                'Pembayaran dikembalikan.',
+              ),
+            ]
+              .filter(Boolean)
+              .join(' · ')
           : order + ' ' + verb + '.',
       ]
     } else if (
@@ -127,7 +138,7 @@ export function describeCustomerNotification(entry) {
       content = [
         'payment',
         'Pembayaran berhasil',
-        'Pembayaran simulasi untuk ' +
+        'Pembayaran untuk ' +
           (reference ? 'pesanan ' + reference : 'pesananmu') +
           ' sudah tercatat.',
       ]
@@ -153,9 +164,9 @@ export function describeCustomerNotification(entry) {
       ]
     } else if (/^Pesanan (siap diambil|· Siap diambil)/i.test(pattern)) {
       content = [
-        'processing',
+        'pickup',
         'Pesanan siap diambil',
-        order + ' siap diambil di toko.',
+        order + ' siap diambil di King Aksesoris. ' + PICKUP_REFERENCE_NOTE,
       ]
     } else if (/^Pesanan · Dikirim\.$/i.test(pattern)) {
       content = [

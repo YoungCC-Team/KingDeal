@@ -48,7 +48,7 @@ const whatsappSchema = z
   .transform((value) => value.replace(/[\s-]/g, ''))
   .refine(
     (value) => /^(?:\+?62|0)8\d{8,11}$/.test(value),
-    'Masukkan nomor WhatsApp demo yang valid.',
+    'Masukkan nomor WhatsApp yang valid.',
   )
 
 export const registrationSchema = z
@@ -58,13 +58,11 @@ export const registrationSchema = z
       .string()
       .trim()
       .toLowerCase()
-      .pipe(z.email({ error: 'Masukkan email demo yang valid.' })),
+      .pipe(z.email({ error: 'Masukkan email yang valid.' })),
     phone: whatsappSchema,
     password: passwordSchema,
     confirmation: z.string().min(1, 'Konfirmasi kata sandi.'),
-    agreement: z
-      .boolean()
-      .refine(Boolean, 'Setujui syarat dan ketentuan demo.'),
+    agreement: z.boolean().refine(Boolean, 'Setujui syarat dan ketentuan.'),
   })
   .refine((data) => data.password === data.confirmation, {
     path: ['confirmation'],

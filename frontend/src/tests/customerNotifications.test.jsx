@@ -52,7 +52,7 @@ it.each([
     'Pesanan ' +
       orderId +
       ' siap diambil. Tunjukkan nomor pesanan saat pengambilan.',
-    'processing',
+    'pickup',
     'Pesanan siap diambil',
   ],
   ['Pesanan ' + orderId + ' · Dikirim.', 'shipping', 'Pesanan dikirim'],
@@ -80,9 +80,15 @@ it.each([
       action: 'Lihat pesanan',
     })
     expect(result.description).not.toContain(orderId)
+    expect(result.description).not.toMatch(/\b(?:demo|simulasi)\b/i)
+    if (kind === 'pickup') {
+      expect(result.description).toContain(
+        'Tunjukkan nomor pesanan saat pengambilan.',
+      )
+    }
     expect(result.description).toContain(
       kind === 'cancelled'
-        ? 'Pembayaran simulasi dikembalikan.'
+        ? 'Pembayaran dikembalikan.'
         : customerOrderReference(orderId),
     )
   },

@@ -1,4 +1,8 @@
-﻿import { ORDER_EVENT_LABELS } from '../../constants/orders'
+﻿import { ORDER_STATUS_LABELS } from '../../constants/commerce'
+import { ORDER_EVENT_LABELS } from '../../constants/orders'
+
+export const STORE_PICKUP_LABEL = 'Ambil di toko'
+export const PICKUP_REFERENCE_NOTE = 'Tunjukkan nomor pesanan saat pengambilan.'
 
 const uuidOrderId =
   /^KD-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/
@@ -36,19 +40,20 @@ const statusDescriptions = {
   confirmed: 'Toko sudah mengonfirmasi pesananmu.',
   processing: 'Toko sedang menyiapkan barang pesananmu.',
   ready_for_pickup:
-    'Barang sudah siap diambil di toko. Tunjukkan detail pesanan saat pengambilan.',
+    'Barang sudah siap diambil di King Aksesoris. ' + PICKUP_REFERENCE_NOTE,
   shipped: 'Barang sedang dalam perjalanan menuju alamat pengiriman.',
   cancelled: 'Pesanan dibatalkan dan proses pemenuhan telah berhenti.',
 }
 
 export function customerOrderTracking(order) {
   const { status, method } = order
-  const handoff = method === 'pickup' ? 'ready_for_pickup' : 'shipped'
+  const pickup = method === 'pickup'
+  const handoff = pickup ? 'ready_for_pickup' : 'shipped'
   const stages = ['pending', 'confirmed', 'processing', handoff, 'completed']
   const currentIndex = stages.indexOf(status)
   const description =
     status === 'completed'
-      ? method === 'pickup'
+      ? pickup
         ? 'Pesanan telah diambil. Terima kasih sudah berbelanja.'
         : 'Pengiriman pesanan telah selesai. Terima kasih sudah berbelanja.'
       : statusDescriptions[status]
@@ -66,7 +71,9 @@ export function customerOrderTracking(order) {
                 : 'upcoming'
           return {
             key,
-            label: ORDER_EVENT_LABELS[key === 'pending' ? 'created' : key],
+            label: pickup
+              ? ORDER_STATUS_LABELS[key]
+              : ORDER_EVENT_LABELS[key === 'pending' ? 'created' : key],
             state,
             at: state === 'upcoming' ? undefined : order[milestoneFields[key]],
           }

@@ -239,7 +239,7 @@
   border-spacing: 0;
 }
 
-﻿.owner-portal.portal-shell {
+.owner-portal.portal-shell {
   --admin-gutter: 24px;
   --admin-gap: 20px;
   --admin-content-width: 100rem;

@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Eye, EyeOff } from 'lucide-react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -15,6 +17,7 @@ const fields = [
 ]
 
 export function CustomerRegister() {
+  const [visiblePasswords, setVisiblePasswords] = useState({})
   const navigate = useNavigate()
   const { state } = useLocation()
   const registerCustomer = useCommerceStore((state) => state.registerCustomer)
@@ -68,19 +71,48 @@ export function CustomerRegister() {
         noValidate
       >
         <div className="auth-register-grid">
-          {fields.map(([name, label, type, autoComplete]) => (
-            <Input
-              key={name}
-              id={'register-' + name}
-              label={label}
-              type={type}
-              autoComplete={autoComplete}
-              autoCapitalize={name === 'username' ? 'none' : undefined}
-              spellCheck={name === 'username' ? false : undefined}
-              error={errors[name]?.message}
-              {...register(name)}
-            />
-          ))}
+          {fields.map(([name, label, type, autoComplete]) => {
+            const id = 'register-' + name
+            const isPassword = type === 'password'
+            const visible = visiblePasswords[name]
+            const Icon = visible ? EyeOff : Eye
+            const preserveTyping = name === 'username' || isPassword
+
+            return (
+              <Input
+                key={name}
+                id={id}
+                label={label}
+                type={isPassword && visible ? 'text' : type}
+                autoComplete={autoComplete}
+                autoCapitalize={preserveTyping ? 'none' : undefined}
+                spellCheck={preserveTyping ? false : undefined}
+                error={errors[name]?.message}
+                trailingControl={
+                  isPassword ? (
+                    <button
+                      className="code-visibility"
+                      type="button"
+                      aria-controls={id}
+                      aria-label={
+                        (visible ? 'Sembunyikan ' : 'Tampilkan ') +
+                        label.toLowerCase()
+                      }
+                      onClick={() =>
+                        setVisiblePasswords((current) => ({
+                          ...current,
+                          [name]: !current[name],
+                        }))
+                      }
+                    >
+                      <Icon size={18} aria-hidden="true" />
+                    </button>
+                  ) : undefined
+                }
+                {...register(name)}
+              />
+            )
+          })}
         </div>
         <details className="auth-terms">
           <summary>Syarat dan ketentuan</summary>

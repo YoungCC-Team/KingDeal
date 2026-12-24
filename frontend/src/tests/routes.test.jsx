@@ -877,6 +877,29 @@ describe('public storefront and protected portals', () => {
         await screen.findByLabelText(label, { exact: true }),
         value,
       )
+    const password = screen.getByLabelText('Kata sandi', { exact: true })
+    const confirmation = screen.getByLabelText('Konfirmasi kata sandi')
+    expect(password).toHaveAttribute('type', 'password')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    await user.click(
+      screen.getByRole('button', { name: 'Tampilkan kata sandi' }),
+    )
+    expect(password).toHaveAttribute('type', 'text')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    await user.click(
+      screen.getByRole('button', { name: 'Sembunyikan kata sandi' }),
+    )
+    await user.click(
+      screen.getByRole('button', { name: 'Tampilkan konfirmasi kata sandi' }),
+    )
+    expect(confirmation).toHaveAttribute('type', 'text')
+    expect(password).toHaveAttribute('type', 'password')
+    await user.keyboard(' ')
+    expect(confirmation).toHaveAttribute('type', 'password')
+    expect(password).toHaveValue(credentials.password)
+    expect(confirmation).toHaveValue(credentials.confirmation)
+    expect(router.state.location.pathname).toBe('/register')
+
     expect(screen.queryByLabelText('Nama lengkap')).toBeNull()
     await user.click(screen.getByRole('button', { name: 'Daftar' }))
     expect(

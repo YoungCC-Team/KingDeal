@@ -140,6 +140,7 @@ export function DataTable({
                   key={key}
                   role="cell"
                   data-column={admin ? key : undefined}
+                  data-label={admin ? label : undefined}
                   data-align={align}
                   data-type={type}
                 >

@@ -1271,6 +1271,26 @@
 .owner-portal .product-summary-card[aria-pressed='true'] {
   border-color: var(--color-outline);
 }
+@media (width <= 480px) {
+  .owner-portal .admin-metrics:has(> .product-summary-card) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .owner-portal .product-summary-card {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 10px;
+  }
+
+  .owner-portal .product-summary-card > strong {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .owner-portal .product-summary-card > svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
 .owner-portal :is(#main-content, #daftar-produk, #penjualan, #laba-kotor, #transaksi-terkonfirmasi) {
   scroll-margin-block-start: calc(var(--admin-sidebar-space) + var(--admin-navbar-height) + 1rem);
 }

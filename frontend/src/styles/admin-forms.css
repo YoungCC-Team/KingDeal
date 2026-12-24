@@ -399,6 +399,12 @@
   width: min(100%, 12rem);
   min-inline-size: 0;
 }
+@media (width <= 480px) {
+  .owner-portal .portal-main .admin-toolbar-actions:has(> .field),
+  .owner-portal .portal-main .admin-toolbar-actions > .field {
+    width: 100%;
+  }
+}
 .owner-portal .portal-main .admin-toolbar-actions > .report-actions {
   justify-content: flex-end;
   gap: inherit;

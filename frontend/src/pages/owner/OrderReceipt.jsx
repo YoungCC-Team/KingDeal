@@ -81,7 +81,6 @@ export function OrderReceipt() {
           />
           <div>
             <h1 className="admin-page-title">Nota KING AKSESORIS</h1>
-            <p>Pembayaran simulasi</p>
           </div>
         </header>
         <OrderValues

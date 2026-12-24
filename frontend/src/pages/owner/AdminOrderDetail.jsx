@@ -300,12 +300,7 @@ function OrderCancellation({ order }) {
           ['Alasan', cancellation?.reason ?? 'Belum tercatat'],
           ...(cancellation?.note ? [['Keterangan', cancellation.note]] : []),
           ...(order.paymentStatus === 'refunded'
-            ? [
-                [
-                  'Pengembalian pembayaran simulasi',
-                  money(orderAmounts(order).total),
-                ],
-              ]
+            ? [['Pengembalian dana tercatat', money(orderAmounts(order).total)]]
             : []),
         ]}
       />

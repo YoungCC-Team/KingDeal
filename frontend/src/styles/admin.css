@@ -1785,6 +1785,9 @@
 .owner-portal .finance-chart-panel {
   min-width: 0;
 }
+.owner-portal .finance-chart-panel .recharts-legend-wrapper {
+  max-inline-size: 100%;
+}
 .owner-portal .finance-chart-legend > div {
   flex-wrap: wrap;
 }
@@ -3215,5 +3218,35 @@ body:has(.owner-portal .portal-main dialog[open]) {
 @media (max-width: 660px) {
   .owner-portal .portal-main .admin-orders-tabs [role='tab'].button {
     padding-inline: 8px;
+  }
+}
+
+@media (width <= 480px) {
+  .owner-portal .admin-orders-tabs [role='tablist'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .owner-portal .portal-main .admin-orders-tabs [role='tab'].button {
+    justify-content: space-between;
+    gap: 4px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 6px 10px;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .owner-portal .admin-orders-tabs #orders-tab-all {
+    grid-column: 1 / -1;
+  }
+
+  .owner-portal .admin-orders-tabs .portal-notice-count {
+    position: static;
+    flex: none;
+    box-shadow: none;
   }
 }

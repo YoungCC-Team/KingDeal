@@ -71,6 +71,6 @@ export const PAYMENT_STATUS_LABELS = {
 
 export const PAYMENT_METHOD_LABELS = {
   cash: 'Bayar di toko',
-  transfer: 'Transfer bank simulasi',
-  ewallet: 'QRIS simulasi',
+  transfer: 'Transfer bank',
+  ewallet: 'QRIS',
 }

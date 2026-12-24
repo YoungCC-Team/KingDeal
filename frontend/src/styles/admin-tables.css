@@ -519,6 +519,7 @@
 
   @container admin-table (width <= 46rem) {
     .owner-portal .admin-table > .table-scroll {
+      --table-action-size: 40px;
       overflow: visible;
       padding-inline: 12px;
     }
@@ -554,34 +555,32 @@
 
       tbody tr > td[data-column] {
         display: grid;
-        grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-        align-items: start;
+        grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+        align-items: center;
         gap: 4px 12px;
         width: auto;
         min-width: 0;
         height: auto;
-        padding: 8px 12px;
-        border-block-end: 1px solid var(--color-line);
-        text-align: end;
-        white-space: normal;
-      }
-
-      tbody tr > td:last-child[data-column] {
+        padding: 7px 12px;
         border-block-end: 0;
+        text-align: start;
+        white-space: normal;
       }
 
       tbody tr > td:first-child[data-column] {
         grid-template-columns: minmax(0, 1fr);
+        padding-block: 9px;
+        border-block-end: 1px solid var(--color-line);
         border-radius: 9px 9px 0 0;
         background: var(--color-tint);
-        text-align: start;
       }
 
       tbody tr > td:not(:first-child)::before {
         content: attr(data-label) / '';
         color: var(--color-muted);
+        font-size: 12px;
         font-weight: 500;
-        text-align: start;
+        line-height: 1.4;
       }
 
       td .table-cell-value {
@@ -589,15 +588,32 @@
         overflow-wrap: anywhere;
       }
 
+      tbody tr > td[data-type='actions'][data-column] {
+        border-block-start: 1px solid var(--color-line);
+      }
+
+      tbody td[data-type='actions'] > .table-cell-value {
+        justify-self: end;
+      }
+
       tbody td[data-column] > .table-cell-value,
       tbody td[data-column] :is(.badge, .order-status-pill) {
         white-space: normal;
       }
 
-      tbody td[data-column] .negotiation-result {
-        justify-items: end;
+      tbody td[data-column] .admin-cell-stack {
+        justify-items: start;
         white-space: normal;
       }
+    }
+
+    .owner-portal .portal-main .admin-table td:not(:first-child) .admin-identity {
+      gap: 8px;
+    }
+
+    .owner-portal .portal-main .admin-table td:not(:first-child) .admin-thumbnail {
+      width: 32px;
+      height: 32px;
     }
   }
 }

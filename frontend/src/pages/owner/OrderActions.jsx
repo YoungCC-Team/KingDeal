@@ -105,7 +105,7 @@ function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
             'Pengembalian dana',
             order.paymentStatus === 'paid'
               ? formatRupiah(orderTotal(order)) +
-                ' akan dikembalikan secara simulasi'
+                ' akan dicatat sebagai pengembalian dana'
               : 'Rp0 · pembayaran belum diterima',
           ],
           [

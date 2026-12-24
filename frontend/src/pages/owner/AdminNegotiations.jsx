@@ -131,7 +131,7 @@ export function AdminNegotiations() {
       label: 'Produk',
       render: ({ product }) => (
         <>
-          <ProductIdentity product={product} showSku />
+          <ProductIdentity product={product} />
           {product.variantName && (
             <small className="admin-stock-caption">{product.variantName}</small>
           )}

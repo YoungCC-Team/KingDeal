@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowRight, Eye, EyeOff } from 'lucide-react'
+import { ArrowRight, Eye, EyeOff, UserRound } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useLocation } from 'react-router-dom'
@@ -13,7 +13,7 @@ const schema = z.object({
   remember: z.boolean(),
 })
 
-export function PortalLogin() {
+export function PortalLogin({ allowRegistration = true }) {
   const [visible, setVisible] = useState(false)
   const location = useLocation()
   const signIn = useCommerceStore((state) => state.signInPortal)
@@ -58,6 +58,13 @@ export function PortalLogin() {
           autoCapitalize="none"
           spellCheck={false}
           error={errors.identifier?.message}
+          trailingControl={
+            <UserRound
+              size={18}
+              className="auth-input-icon"
+              aria-hidden="true"
+            />
+          }
           {...register('identifier')}
         />
         <Input
@@ -104,12 +111,14 @@ export function PortalLogin() {
           Masuk <ArrowRight size={17} aria-hidden="true" />
         </Button>
       </form>
-      <p className="auth-switch">
-        Belum punya akun?{' '}
-        <Link to="/register" state={location.state}>
-          Daftar sekarang
-        </Link>
-      </p>
+      {allowRegistration && (
+        <p className="auth-switch">
+          Belum punya akun?{' '}
+          <Link to="/register" state={location.state}>
+            Daftar sekarang
+          </Link>
+        </p>
+      )}
     </section>
   )
 }

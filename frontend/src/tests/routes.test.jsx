@@ -663,18 +663,24 @@ describe('public storefront and protected portals', () => {
   })
 
   it.each([
-    '/customer/products/gelang-titanium/offer',
-    '/customer/checkout',
-    '/customer/orders',
-    '/customer/profile',
-    '/admin/dashboard',
-    '/admin/login',
-  ])('requires unified login at %s', async (path) => {
+    ['/customer/products/gelang-titanium/offer', '/login'],
+    ['/customer/checkout', '/login'],
+    ['/customer/orders', '/login'],
+    ['/customer/profile', '/login'],
+    ['/admin/dashboard', '/admin/login'],
+    ['/admin/login', '/admin/login'],
+  ])('opens the login form for %s', async (path, destination) => {
     const router = openPage(path)
     expect(
       await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
     ).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.pathname).toBe(destination)
+    const registerLink = screen.queryByRole('link', { name: 'Daftar sekarang' })
+    if (destination === '/admin/login') {
+      expect(registerLink).not.toBeInTheDocument()
+    } else {
+      expect(registerLink).toHaveAttribute('href', '/register')
+    }
   })
 
   it('logs in with the customer email and opens the public catalog on logout', async () => {
@@ -780,6 +786,14 @@ describe('public storefront and protected portals', () => {
     expect(router.state.location.pathname).toBe('/admin/dashboard')
     expect(
       screen.queryByRole('link', { name: 'Keranjang' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Keluar admin' }))
+    expect(
+      await screen.findByRole('heading', { name: 'Selamat datang kembali' }),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/login')
+    expect(
+      screen.queryByRole('link', { name: 'Daftar sekarang' }),
     ).not.toBeInTheDocument()
   }, 15000)
 

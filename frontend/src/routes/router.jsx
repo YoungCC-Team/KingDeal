@@ -95,7 +95,6 @@ export const routes = [
     errorElement: <RouteError />,
     children: [
       { index: true, element: <PortalEntry /> },
-      { path: 'admin/login', element: <Navigate to="/login" replace /> },
       { path: 'customer/login', element: <LegacyRedirect path="/login" /> },
       {
         path: 'customer/register',
@@ -126,16 +125,16 @@ export const routes = [
           {
             element: <AuthLayout />,
             children: [
-              {
-                path: 'login',
+              ...['login', 'admin/login'].map((path) => ({
+                path,
                 element: (
                   <Suspense
                     fallback={<p role="status">Memuat halaman masuk…</p>}
                   >
-                    <PortalLogin />
+                    <PortalLogin allowRegistration={path === 'login'} />
                   </Suspense>
                 ),
-              },
+              })),
               {
                 path: 'register',
                 element: (

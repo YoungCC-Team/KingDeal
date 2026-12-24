@@ -6,7 +6,10 @@ import {
   customerReturnState,
   customerReturnTarget,
 } from '../features/auth/customerReturn'
-import { CATALOG_PATH, CUSTOMER_HOME_PATH } from '../features/catalog/catalogQuery'
+import {
+  CATALOG_PATH,
+  CUSTOMER_HOME_PATH,
+} from '../features/catalog/catalogQuery'
 import {
   useAuthenticationReady,
   usePortalUser,
@@ -23,7 +26,7 @@ export function RequireRole({ role }) {
   if (!user)
     return (
       <Navigate
-        to="/login"
+        to={role === ROLES.ADMIN ? '/admin/login' : '/login'}
         state={
           role === ROLES.CUSTOMER ? customerReturnState(location) : undefined
         }

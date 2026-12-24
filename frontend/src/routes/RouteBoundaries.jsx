@@ -6,14 +6,14 @@ import {
   customerReturnState,
   customerReturnTarget,
 } from '../features/auth/customerReturn'
-import { CATALOG_PATH } from '../features/catalog/catalogQuery'
+import { CATALOG_PATH, CUSTOMER_HOME_PATH } from '../features/catalog/catalogQuery'
 import {
   useAuthenticationReady,
   usePortalUser,
 } from '../features/auth/usePortalUser'
 
 const roleHome = (role) =>
-  role === ROLES.ADMIN ? '/admin/dashboard' : '/customer/home'
+  role === ROLES.ADMIN ? '/admin/dashboard' : CUSTOMER_HOME_PATH
 
 export function RequireRole({ role }) {
   const ready = useAuthenticationReady()
@@ -57,7 +57,7 @@ export function PortalEntry() {
       to={
         user?.role === ROLES.ADMIN
           ? roleHome(user.role)
-          : { pathname: CATALOG_PATH, search, hash }
+          : { pathname: CUSTOMER_HOME_PATH, search, hash }
       }
       replace
     />

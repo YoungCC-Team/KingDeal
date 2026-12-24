@@ -644,8 +644,8 @@ describe('admin data pages', () => {
 
 describe('public storefront and protected portals', () => {
   it.each([
-    ['/', '/customer/catalog', 'Katalog aksesori'],
-    ['/customer', '/customer/catalog', 'Katalog aksesori'],
+    ['/', '/customer/home', 'Detail kecil, pesona besar.'],
+    ['/customer', '/customer/home', 'Detail kecil, pesona besar.'],
     ['/customer/catalog', '/customer/catalog', 'Katalog aksesori'],
     [
       '/customer/products/gelang-titanium',

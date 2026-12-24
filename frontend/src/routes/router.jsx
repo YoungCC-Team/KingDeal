@@ -152,7 +152,7 @@ export const routes = [
         path: 'customer',
         element: <CustomerLayout />,
         children: [
-          { index: true, element: <Navigate to="catalog" replace /> },
+          { index: true, element: <Navigate to="home" replace /> },
           { path: 'home', element: <Home /> },
           { path: 'catalog', element: <Catalog /> },
           { path: 'products/:id', element: <ProductDetail /> },

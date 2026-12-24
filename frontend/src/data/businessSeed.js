@@ -116,14 +116,12 @@ function seedOrders(products, customers, converted, daysAgo) {
     const orderDate = negotiation
       ? new Date(Date.parse(negotiation.createdAt) + 5 * 60000).toISOString()
       : daysAgo(index)
-    const status = negotiation
+    const sampleStatus = negotiation
       ? 'completed'
       : ORDER_STATUSES[index % ORDER_STATUSES.length]
+    const status =
+      sampleStatus === 'shipped' ? 'ready_for_pickup' : sampleStatus
     const stockDeducted = status !== 'pending' && status !== 'cancelled'
-    const method =
-      status === 'ready_for_pickup' || (status !== 'shipped' && index % 2 === 0)
-        ? 'pickup'
-        : 'shipping'
     const mode =
       negotiation?.mode ??
       (index % 5 === 0 && product.unit === 'pcs' ? 'wholesale' : 'retail')
@@ -139,19 +137,12 @@ function seedOrders(products, customers, converted, daysAgo) {
       customerName: customer.name,
       customerEmail: customer.email,
       status,
-      method,
+      method: 'pickup',
       paymentMethod:
-        method === 'pickup' && index % 3 === 0
-          ? 'cash'
-          : index % 3 === 1
-            ? 'ewallet'
-            : 'transfer',
+        index % 3 === 0 ? 'cash' : index % 3 === 1 ? 'ewallet' : 'transfer',
       paymentStatus: stockDeducted ? 'paid' : 'pending',
       stockDeducted,
-      shippingCost: method === 'shipping' ? 15000 : 0,
-      ...(method === 'shipping'
-        ? { shippingAddress: customer.shippingAddress }
-        : {}),
+      shippingCost: 0,
       items: [
         {
           id: 'item-' + orderId,

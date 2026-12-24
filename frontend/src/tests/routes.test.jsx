@@ -944,27 +944,31 @@ describe('admin data pages', () => {
     )
     expect(statusRows.getAllByText('Diproses').length).toBeGreaterThan(0)
     expect(statusRows.queryByText('Dikirim')).not.toBeInTheDocument()
-    const previouslyShipped = useCommerceStore
+    const readyForPickup = useCommerceStore
       .getState()
-      .orders.find(({ status }) => status === 'shipped')
+      .orders.find(({ status }) => status === 'ready_for_pickup')
     await act(() =>
       router.navigate(
         '/admin/orders?status=dispatch&order=' +
-          previouslyShipped.id +
+          readyForPickup.id +
           '&action=shipped',
       ),
     )
     expect(
       statusTabs.getByRole('tab', { name: /^Diproses/, selected: true }),
     ).toBeInTheDocument()
-    const shippingDetail = within(
+    const pickupDetail = within(
       screen.getByRole('dialog', { name: 'Detail pesanan admin' }),
     )
     expect(
-      shippingDetail.getByRole('button', { name: 'Selesaikan Pesanan' }),
+      pickupDetail.getByRole('button', { name: 'Selesaikan Pesanan' }),
     ).toBeVisible()
     expect(
-      shippingDetail.queryByRole('button', { name: 'Kirim Pesanan' }),
+      pickupDetail.queryByRole('button', { name: 'Kirim Pesanan' }),
+    ).not.toBeInTheDocument()
+    expect(pickupDetail.getByText('Ambil di Toko')).toBeVisible()
+    expect(
+      pickupDetail.queryByText(/Pengiriman|Ongkos kirim|Alamat penerima/i),
     ).not.toBeInTheDocument()
   })
 })

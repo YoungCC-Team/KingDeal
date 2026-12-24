@@ -67,7 +67,7 @@ const storage = {
       const saved = JSON.parse(raw)
       const version = saved?.version
       const state =
-        version === STORAGE_VERSION || version === undefined
+        version === STORAGE_VERSION
           ? demoDataSchema.safeParse(saved?.state).data
           : migrateDemoData(saved?.state, version)
       if (state) {

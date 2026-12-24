@@ -165,7 +165,9 @@ export function FinanceSummary({ metrics, dateFilters, onHistory, onDetail }) {
           <OrderValues
             values={[
               ['Modal barang terjual', formatRupiah(total.costOfGoods)],
-              ['Ongkos kirim dibayar pelanggan', formatRupiah(shipping)],
+              ...(shipping > 0
+                ? [['Ongkos kirim dibayar pelanggan', formatRupiah(shipping)]]
+                : []),
               ['Dana dikembalikan', formatRupiah(refundValue)],
             ]}
           />

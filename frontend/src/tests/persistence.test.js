@@ -60,6 +60,69 @@ it('fills missing demo photos while keeping admin photos and saved browser data'
   expect(localStorage.getItem(STORAGE_KEY)).toBe(saved)
 })
 
+it('migrates seeded shipments and payment totals to pickup without changing other orders', async () => {
+  const state = createDemoData()
+  const order = state.orders.find(({ id }) => id === 'KD-2006')
+  const payment = state.transactions.find(({ orderId }) => orderId === order.id)
+  const productSubtotal = order.items.reduce(
+    (total, item) => total + item.unitPrice * item.quantity,
+    0,
+  )
+  Object.assign(order, {
+    method: 'shipping',
+    status: 'shipped',
+    shippingAddress: 'Alamat contoh',
+    shippingCost: 15000,
+    shippedAt: order.createdAt,
+    events: [
+      {
+        id: 'old-shipment',
+        type: 'shipped',
+        status: 'shipped',
+        actor: 'admin',
+        createdAt: order.createdAt,
+      },
+    ],
+  })
+  Object.assign(payment, {
+    shippingCost: 15000,
+    totalPaid: productSubtotal + 15000,
+  })
+  const otherOrder = {
+    ...order,
+    id: 'stored-order',
+    invoiceNumber: 'INV-SAVED',
+  }
+  state.orders.push(otherOrder)
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 15, state }))
+
+  await useCommerceStore.persist.rehydrate()
+
+  const restored = JSON.parse(localStorage.getItem(STORAGE_KEY))
+  expect(restored.version).toBe(STORAGE_VERSION)
+  const pickup = restored.state.orders.find(({ id }) => id === order.id)
+  expect(pickup).toMatchObject({
+    method: 'pickup',
+    status: 'ready_for_pickup',
+    readyAt: order.shippedAt,
+    shippingCost: 0,
+    items: order.items,
+    events: [{ type: 'ready_for_pickup', status: 'ready_for_pickup' }],
+  })
+  expect(pickup).not.toHaveProperty('shippingAddress')
+  expect(pickup).not.toHaveProperty('shippedAt')
+  expect(
+    restored.state.transactions.find(({ id }) => id === payment.id),
+  ).toMatchObject({
+    shippingCost: 0,
+    totalPaid: productSubtotal,
+  })
+  expect(restored.state.orders.find(({ id }) => id === otherOrder.id)).toEqual(
+    otherOrder,
+  )
+  expect(restored.state.inventoryMovements).toEqual(state.inventoryMovements)
+})
+
 it('restores remembered sessions and clears a session without deleting accounts or orders', async () => {
   const { signInPortal, signOut } = useCommerceStore.getState()
   expect(await signInPortal({ ...customer, remember: true })).toBe(true)

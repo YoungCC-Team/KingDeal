@@ -1,5 +1,6 @@
 import { ROLES } from '../constants/commerce'
 import { resolveLegacyNegotiations } from '../services/customerCommerce'
+import { orderTotal } from '../services/orderPricing'
 import { openingMovement } from './businessSeed'
 import { legacyCategoryIds } from './catalogSeed'
 import { demoDataSchema, productImagePath } from './models'
@@ -191,8 +192,8 @@ function restoreAdminHistory(data, seed) {
   }
 }
 
-export function migrateDemoData(stored, version) {
-  if ([8, 9, 10, 11, 12, 13, 14].includes(version))
+function restoreDemoData(stored, version) {
+  if (version === undefined || [8, 9, 10, 11, 12, 13, 14, 15].includes(version))
     return demoDataSchema.safeParse(stored).data ?? null
   if ([5, 6, 7].includes(version)) {
     const restored = demoDataSchema.safeParse(stored)
@@ -232,4 +233,55 @@ export function migrateDemoData(stored, version) {
   return migrated.success
     ? resolveLegacyNegotiations(restoreAdminHistory(migrated.data, seed))
     : null
+}
+
+export function migrateDemoData(stored, version) {
+  const data = restoreDemoData(stored, version)
+  if (!data) return null
+
+  const converted = new Set()
+  const pickupStatus = (status) =>
+    status === 'shipped' ? 'ready_for_pickup' : status
+  const orders = data.orders.map((order) => {
+    if (
+      order.method !== 'shipping' ||
+      order.invoiceNumber !== 'INV-DEMO-' + order.id
+    )
+      return order
+
+    converted.add(order.id)
+    const pickup = {
+      ...order,
+      method: 'pickup',
+      status: pickupStatus(order.status),
+      shippingCost: 0,
+    }
+    if (!pickup.readyAt && order.shippedAt) pickup.readyAt = order.shippedAt
+    if (order.events) {
+      pickup.events = order.events.map((event) => ({
+        ...event,
+        type: pickupStatus(event.type),
+        beforeStatus: pickupStatus(event.beforeStatus),
+        status: pickupStatus(event.status),
+        ...(event.type === 'shipped' ? { note: undefined } : {}),
+      }))
+    }
+    delete pickup.shippingAddress
+    delete pickup.shipping
+    delete pickup.deliveryNote
+    delete pickup.shippedAt
+    return pickup
+  })
+
+  return {
+    ...data,
+    orders,
+    transactions: data.transactions.map((transaction) => {
+      if (!converted.has(transaction.orderId)) return transaction
+      const pickup = { ...transaction, shippingCost: 0 }
+      if (transaction.totalPaid !== undefined)
+        pickup.totalPaid = transaction.productSubtotal ?? orderTotal(pickup)
+      return pickup
+    }),
+  }
 }

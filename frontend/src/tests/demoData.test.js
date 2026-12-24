@@ -55,8 +55,12 @@ describe('demonstration fixtures', () => {
     )
     expect(seed.orders).toHaveLength(30)
     expect(new Set(seed.orders.map(({ status }) => status))).toEqual(
-      new Set(ORDER_STATUSES),
+      new Set(ORDER_STATUSES.filter((status) => status !== 'shipped')),
     )
+    for (const order of seed.orders) {
+      expect(order).toMatchObject({ method: 'pickup', shippingCost: 0 })
+      expect(order).not.toHaveProperty('shippingAddress')
+    }
     expect(seed.negotiations).toHaveLength(20)
     expect(seed.defectiveProducts).toHaveLength(8)
     expect(seed.notifications).toHaveLength(15)

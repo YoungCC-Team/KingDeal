@@ -49,9 +49,8 @@ export function NegotiationCharts({ rows, distribution }) {
               tickFormatter={formatDate}
               domain={['dataMin', 'dataMax']}
               minTickGap={26}
-              tick={{ fontSize: 11 }}
             />
-            <YAxis allowDecimals={false} width={30} tick={{ fontSize: 11 }} />
+            <YAxis allowDecimals={false} width={30} />
             <Tooltip labelFormatter={formatDate} />
             <Legend />
             {series.map(([key, name, color]) => (

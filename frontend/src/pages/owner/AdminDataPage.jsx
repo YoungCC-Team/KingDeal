@@ -1,14 +1,11 @@
 import { ListFilter } from 'lucide-react'
 import { DataTable } from '../../components/common/DataTable'
 
-export function AdminDataPage({ title, description, actions, children }) {
+export function AdminDataPage({ title, actions, children, className = '' }) {
   return (
-    <div className="admin-data-page">
+    <div className={'admin-data-page ' + className}>
       <header className="admin-page-heading">
-        <div>
-          <h1>{title}</h1>
-          {description && <p>{description}</p>}
-        </div>
+        <h1 className="admin-page-title">{title}</h1>
         {actions && <div className="admin-page-actions">{actions}</div>}
       </header>
       {children}
@@ -17,24 +14,35 @@ export function AdminDataPage({ title, description, actions, children }) {
 }
 
 export function AdminTable({
+  id,
   title,
   rows,
   columns,
   empty,
   children,
+  separateToolbar = false,
   actions,
   paginationKey,
-  pageSize,
+  pageSize = 10,
   resultLabel,
 }) {
-  return (
-    <section className="admin-panel admin-table-panel" aria-label={title}>
+  const separate = separateToolbar && Boolean(children)
+  const table = (
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      className="admin-panel admin-table-panel"
+      aria-label={title}
+    >
       <div className="admin-panel-heading">
         <h2>{title}</h2>
         {(resultLabel || actions) && (
           <div className="admin-row-actions">
             {resultLabel && (
-              <p role="status">
+              <p
+                role="status"
+                className={rows.length > pageSize ? 'sr-only' : undefined}
+              >
                 {rows.length} {resultLabel}
               </p>
             )}
@@ -42,9 +50,12 @@ export function AdminTable({
           </div>
         )}
       </div>
-      {children && <div className="admin-table-toolbar">{children}</div>}
+      {!separate && children && (
+        <div className="admin-table-toolbar">{children}</div>
+      )}
       {rows.length ? (
         <DataTable
+          presentation="admin"
           key={paginationKey}
           caption={title}
           columns={columns}
@@ -58,5 +69,14 @@ export function AdminTable({
         </div>
       )}
     </section>
+  )
+
+  if (!separate) return table
+
+  return (
+    <div className="admin-table-group">
+      <div className="admin-panel admin-table-toolbar">{children}</div>
+      {table}
+    </div>
   )
 }

@@ -1,8 +1,9 @@
 import {
-  STOCK_MOVEMENT_LABELS,
+  STOCK_ACTIVITY_LABELS,
   STOCK_STATUS_LABELS,
   inventoryValue,
   movementType,
+  stockActivityType,
   stockStatus,
 } from '../../services/stockLedger'
 import { formatJakartaDay } from '../../utils/jakartaDate'
@@ -24,16 +25,14 @@ const movementKey = {
   out: 'manual',
   sale: 'sold',
   return: 'returned',
-  defective: 'damaged',
-  defect_correction: 'correction',
-  defect_cancellation: 'correction',
+  historical: 'historical',
   adjustment: 'adjustment',
 }
 const movementsFor = (rows) =>
   rows.reduce(
     (total, row) => {
-      const key = movementKey[movementType(row)]
-      total[key] += ['manual', 'sold', 'damaged'].includes(key)
+      const key = movementKey[stockActivityType(row)]
+      total[key] += ['manual', 'sold'].includes(key)
         ? -row.quantityChange
         : row.quantityChange
       return total
@@ -43,8 +42,7 @@ const movementsFor = (rows) =>
       manual: 0,
       sold: 0,
       returned: 0,
-      damaged: 0,
-      correction: 0,
+      historical: 0,
       adjustment: 0,
     },
   )
@@ -168,21 +166,18 @@ export function buildInventoryReport(data, filters, range) {
       product.entries
         .filter(
           (entry) =>
-            !filters.movement || filters.movement === movementType(entry),
+            !filters.movement || filters.movement === stockActivityType(entry),
         )
         .map((entry) => ({
           ...entry,
           name: entry.productName ?? product.name,
           sku: entry.sku ?? product.sku,
-          label: STOCK_MOVEMENT_LABELS[movementType(entry)],
-          reference:
-            entry.orderId ??
-            entry.defectiveProductId ??
-            entry.relatedMovementId ??
-            entry.id,
+          label: STOCK_ACTIVITY_LABELS[stockActivityType(entry)],
+          reference: entry.orderId ?? entry.relatedMovementId ?? entry.id,
           description: [
-            entry.reason,
-            entry.note,
+            ...(stockActivityType(entry) === 'historical'
+              ? []
+              : [entry.reason, entry.note]),
             entry.supplierName,
             entry.activityDate && entry.activityDate !== entry.day
               ? 'Aktivitas ' + entry.activityDate
@@ -261,8 +256,7 @@ export function buildInventoryReport(data, filters, range) {
           manual: null,
           sold: null,
           returned: null,
-          damaged: null,
-          correction: null,
+          historical: null,
           adjustment: null,
         }
       : row,
@@ -292,8 +286,7 @@ export function buildInventoryReport(data, filters, range) {
         c('manual', 'Keluar manual', 'integer'),
         c('sold', 'Pesanan keluar', 'integer'),
         c('returned', 'Pengembalian', 'integer'),
-        c('damaged', 'Barang cacat', 'integer'),
-        c('correction', 'Koreksi cacat', 'integer'),
+        c('historical', 'Penyesuaian historis', 'integer'),
         c('adjustment', 'Selisih opname', 'integer'),
       ],
       breakdown,
@@ -309,7 +302,7 @@ export function buildInventoryReport(data, filters, range) {
     ],
     notes: [
       'Batas periode memakai waktu pencatatan dalam buku stok (WIB). Stok masuk dan keluar pada kartu mencakup seluruh perubahan positif dan negatif.',
-      'Stok akhir berasal dari saldo awal dan mutasi bersih. Stok Awal produk baru masuk sebagai mutasi positif. Koreksi cacat dan opname menggunakan tanda +/− dari buku stok.',
+      'Stok akhir berasal dari saldo awal dan mutasi bersih. Stok Awal produk baru masuk sebagai mutasi positif. Penyesuaian historis dan opname menggunakan tanda +/− dari buku stok.',
       'Status menggunakan ambang stok saat ini. Nilai akhir adalah estimasi saldo historis dikali modal saat ini untuk satuan yang cocok.',
       ...(detailed && filters.movement
         ? [

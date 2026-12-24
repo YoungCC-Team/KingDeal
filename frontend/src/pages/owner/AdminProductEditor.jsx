@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react'
+﻿import { Plus, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { ConfirmationDialog, Dialog } from '../../components/ui/Dialog'
@@ -6,10 +6,7 @@ import { Button, Input, Select } from '../../components/ui/controls'
 import { bargainingModes as ruleModes } from '../../constants/commerce'
 import { productImagePath } from '../../data/models'
 import { readProductPhoto } from '../../features/catalog/productPhoto'
-import {
-  defaultNegotiationRules,
-  nextProductSku,
-} from '../../services/adminInventory'
+import { defaultNegotiationRules } from '../../services/adminInventory'
 import {
   productPriceErrors,
   supportsWholesale,
@@ -18,9 +15,11 @@ import {
 import { inventoryLocation } from '../../services/stockLedger'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatPercent, formatRupiah } from '../../utils/format'
-import { AdminCurrencyInput, AdminInfo } from './AdminControls'
+import { AdminCurrencyInput } from './AdminControls'
 import { AdminTabs } from './AdminTabs'
+import { BargainingRangeFields } from './BargainingRangeFields'
 import { FormActions, ProductThumbnail } from './AdminCatalogForms'
+import { AdminImageInput } from '../../components/ui/AdminImageInput'
 
 const moneyFields = [
   ['costPrice', 'Harga modal'],
@@ -34,6 +33,7 @@ function RupiahInput({ field, label, prices, setPrices, errors }) {
     <AdminCurrencyInput
       id={'edit-' + field}
       label={label}
+      visuallyRequired
       value={prices[field]}
       error={errors[field]}
       onValueChange={(value) =>
@@ -49,7 +49,7 @@ const steps = [
   ['bargaining', 'Negosiasi'],
 ]
 const fieldStep = (id) =>
-  /minimum$|-auto$/.test(id)
+  /minimum$/.test(id)
     ? 'bargaining'
     : /Price$|stock/.test(id)
       ? 'price'
@@ -79,9 +79,6 @@ export function ProductProfitFields({ cost, price, label, minimum = false }) {
 
 export function ProductEditor({ product, onClose }) {
   const categories = useCommerceStore((state) => state.categories)
-  const sku = useCommerceStore(
-    (state) => product?.sku ?? nextProductSku(state.products),
-  )
   const minimumQuantity = useCommerceStore(
     (state) => state.wholesaleRules.minimumQuantity,
   )
@@ -108,9 +105,9 @@ export function ProductEditor({ product, onClose }) {
       moneyFields.map(([key]) => [key, product ? String(product[key]) : '']),
     ),
     ...Object.fromEntries(
-      ruleModes.flatMap(([mode]) => [
-        [mode + '-minimum', product ? String(rules[mode].minimumPrice) : ''],
-        [mode + '-auto', product ? String(rules[mode].autoAcceptPrice) : ''],
+      ruleModes.map(([mode]) => [
+        mode + '-minimum',
+        product ? String(rules[mode].autoAcceptPrice) : '',
       ]),
     ),
   }))
@@ -190,7 +187,6 @@ export function ProductEditor({ product, onClose }) {
     const fields = new FormData(event.currentTarget)
     const number = (name) => toAmount(String(fields.get(name) ?? ''))
     saveDraft({
-      sku,
       name: fields.get('name'),
       categoryId,
       description: String(fields.get('description')).trim(),
@@ -208,13 +204,10 @@ export function ProductEditor({ product, onClose }) {
         ? {
             enabled: true,
             ...Object.fromEntries(
-              modes.map(([mode]) => [
-                mode,
-                {
-                  minimumPrice: toAmount(prices[mode + '-minimum']),
-                  autoAcceptPrice: toAmount(prices[mode + '-auto']),
-                },
-              ]),
+              modes.map(([mode]) => {
+                const amount = toAmount(prices[mode + '-minimum'])
+                return [mode, { minimumPrice: amount, autoAcceptPrice: amount }]
+              }),
             ),
           }
         : { enabled: false },
@@ -277,6 +270,7 @@ export function ProductEditor({ product, onClose }) {
     <>
       <Dialog
         title={product ? 'Edit produk' : 'Tambah produk'}
+        titleClassName="admin-page-title"
         onClose={close}
         className="admin-editor admin-product-editor"
       >
@@ -311,18 +305,16 @@ export function ProductEditor({ product, onClose }) {
                 preview
               />
               <div className="admin-editor-form">
-                <Input
+                <AdminImageInput
                   id="edit-photo"
                   label={photo ? 'Ganti foto' : 'Unggah foto produk'}
-                  type="file"
+                  replacing={Boolean(photo)}
+                  hint="JPG, PNG, atau WEBP · Maks. 2 MB"
                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   onChange={upload}
                   disabled={readingPhoto}
                   error={photoError}
                 />
-                <p className="admin-form-note">
-                  JPG, PNG, atau WEBP · Maks. 2 MB
-                </p>
                 <details
                   className="admin-disclosure"
                   open={fieldErrors.image ? true : undefined}
@@ -364,6 +356,7 @@ export function ProductEditor({ product, onClose }) {
                 id="edit-name"
                 name="name"
                 label="Nama produk"
+                placeholder="Contoh: Kalung Mutiara"
                 defaultValue={product?.name}
                 maxLength="120"
                 required
@@ -401,18 +394,14 @@ export function ProductEditor({ product, onClose }) {
                     ))}
                 </Select>
                 {(fieldErrors.categoryId || fieldErrors.category) && (
-                  <p id="product-category-error" className="field-error">
+                  <p
+                    id="product-category-error"
+                    className="field-error admin-field-error"
+                  >
                     {fieldErrors.categoryId ?? fieldErrors.category}
                   </p>
                 )}
               </div>
-              <Input
-                id="edit-sku"
-                label="SKU"
-                value={sku}
-                readOnly
-                error={fieldErrors.sku}
-              />
               <Select
                 id="edit-unit"
                 label="Satuan"
@@ -444,6 +433,7 @@ export function ProductEditor({ product, onClose }) {
                 <textarea
                   id="edit-description"
                   name="description"
+                  placeholder="Tulis deskripsi produk"
                   defaultValue={product?.description}
                   maxLength={1000}
                   rows={3}
@@ -457,6 +447,7 @@ export function ProductEditor({ product, onClose }) {
                   <Input
                     key={key}
                     id={'edit-variant-' + key}
+                    className="admin-variant-field"
                     label={'Varian ' + (index + 1)}
                     value={name}
                     maxLength={120}
@@ -563,6 +554,11 @@ export function ProductEditor({ product, onClose }) {
                   name="stock"
                   label={product ? 'Stok saat ini' : 'Stok awal'}
                   type="number"
+                  trailingControl={
+                    <span className="admin-input-suffix" aria-hidden="true">
+                      {unit}
+                    </span>
+                  }
                   min="0"
                   step="1"
                   defaultValue={product?.stock ?? 0}
@@ -575,6 +571,11 @@ export function ProductEditor({ product, onClose }) {
                   name="lowStockThreshold"
                   label="Batas stok minimum"
                   type="number"
+                  trailingControl={
+                    <span className="admin-input-suffix" aria-hidden="true">
+                      {unit}
+                    </span>
+                  }
                   min="0"
                   step="1"
                   defaultValue={product?.lowStockThreshold ?? 5}
@@ -583,7 +584,7 @@ export function ProductEditor({ product, onClose }) {
                 />
               </div>
               <p className="admin-form-note">
-                Stok dipakai bersama untuk semua varian dalam satu SKU.
+                Stok dipakai bersama untuk semua varian produk ini.
               </p>
               {product && (
                 <div>
@@ -614,31 +615,25 @@ export function ProductEditor({ product, onClose }) {
             </label>
             {negotiable && (
               <>
-                <div className="admin-row-actions">
-                  <span>Harga minimum</span>
-                  <AdminInfo label="harga minimum">
-                    Penawaran di bawah harga ini ditolak.
-                  </AdminInfo>
-                  <span>Harga terima otomatis</span>
-                  <AdminInfo label="harga terima otomatis">
-                    Tawaran pada harga ini atau lebih tinggi langsung diterima.
-                  </AdminInfo>
-                </div>
+                <p className="admin-form-note">
+                  Batas atas mengikuti harga jual di tab Harga &amp; Stok.
+                  Tawaran di bawah minimum dibalas dengan harga minimum.
+                </p>
                 {modes.map(([mode, label]) => (
                   <fieldset key={mode} className="admin-form-section">
                     <legend>{label}</legend>
-                    <div className="admin-form-grid">
+                    <BargainingRangeFields
+                      id={'edit-' + mode}
+                      cost={cost}
+                      minimum={toAmount(prices[mode + '-minimum'])}
+                      maximum={toAmount(prices[mode + 'Price'])}
+                    >
                       <RupiahInput
                         field={mode + '-minimum'}
-                        label="Harga minimum"
+                        label="Harga minimum tawar"
                         {...priceInput}
                       />
-                      <RupiahInput
-                        field={mode + '-auto'}
-                        label="Harga terima otomatis"
-                        {...priceInput}
-                      />
-                    </div>
+                    </BargainingRangeFields>
                     <dl
                       className="admin-form-summary"
                       aria-label={'Estimasi negosiasi ' + label.toLowerCase()}

@@ -94,7 +94,7 @@ export function simulateBargaining({
     }
   if (!validOfferPrice(offerPrice, base))
     return invalid(
-      'Tawaran harus berupa bilangan bulat positif di bawah harga jual.',
+      'Tawaran harus berupa bilangan bulat positif dan tidak boleh melebihi harga jual.',
     )
   const decision = evaluateOffer(
     offerPrice,
@@ -103,11 +103,9 @@ export function simulateBargaining({
     rules[mode],
   )
   const reason = {
-    rejected: 'Nominal berada di bawah harga minimum tawar.',
     counter_offered:
-      'Nominal mencapai batas minimum dan masih di bawah ambang penerimaan otomatis.',
-    auto_accepted:
-      'Nominal mencapai ambang penerimaan otomatis dan masih di bawah harga jual.',
+      'Nominal di bawah harga minimum tawar. Sistem membalas dengan harga minimum.',
+    auto_accepted: 'Nominal berada dalam rentang harga yang diterima otomatis.',
   }[decision.status]
   return {
     ...decision,

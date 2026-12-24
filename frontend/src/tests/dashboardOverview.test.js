@@ -258,7 +258,7 @@ it('matches active stock status, orders empty first, and updates restock without
   expect(b.rows.map(({ id }) => id)).toEqual(['B'])
 })
 
-it('ranks actions by priority and age even when orders were made before the period', () => {
+it('counts only orders placed within the selected period', () => {
   const line = item('X', 1, 150000, 90000)
   const orders = [
     order('older', [line], {
@@ -278,17 +278,10 @@ it('ranks actions by priority and age even when orders were made before the peri
     order('pickup', [line], { status: 'ready_for_pickup', method: 'pickup' }),
   ]
   const result = dashboard({ orders }, { period: '7' })
-  expect(result.recentOrders.map(({ id }) => id)).toEqual([
-    'older',
-    'newer',
-    'payment',
-    'process',
-    'ship',
-  ])
   expect(result.placed.total).toBe(
     selectOrders(orders, { period: '7' }, now).length,
   )
-  expect(result.placed.total).toBe(5)
+  expect(result.placed).toEqual({ total: 5, completed: 0, cancelled: 0, open: 5 })
   expect(result.finance.total.revenue).toBe(0)
   expect(result.negotiations.total).toBe(0)
   expect(result.finance.trend.rows).toEqual([])
@@ -339,6 +332,30 @@ it('ranks paid product units separately for pcs and pack and can recover a prove
       end: '2000-02-02',
     }).sellers.pcs,
   ).toEqual([])
+})
+
+it('recovers a missing sales unit from the matching order item without guessing from the catalog', () => {
+  const orderItem = item('A', 12, 10000, 5000, { unit: 'pack' })
+  const matchingOrder = order('matching', [orderItem])
+  const unmatchedOrder = order('unmatched', [orderItem])
+  const transactionItem = { ...orderItem, unit: undefined }
+  const data = {
+    orders: [matchingOrder, unmatchedOrder],
+    products: [product('A', 20, 5)],
+    transactions: [
+      { ...paid(matchingOrder), items: [transactionItem] },
+      {
+        ...paid(unmatchedOrder),
+        items: [{ ...transactionItem, sku: 'SKU-lama' }],
+      },
+    ],
+  }
+
+  const sellers = dashboard(data).sellers
+  expect(sellers.pack).toMatchObject([{ quantity: 12 }])
+  expect(sellers.unknown).toMatchObject([{ quantity: 12 }])
+  expect(sellers.pcs).toEqual([])
+  expect(data.transactions[0].items[0].unit).toBeUndefined()
 })
 
 it('records recent activities from saved timestamps and remains read-only even with duplicate payment references', () => {

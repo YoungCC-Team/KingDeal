@@ -22,12 +22,13 @@ export function AdminTabs({ id, label, tabs, active, onChange }) {
       aria-label={label}
       onKeyDown={move}
     >
-      {tabs.map(([key, title]) => (
+      {tabs.map(([key, title, count]) => (
         <Button
           key={key}
           id={id + '-tab-' + key}
           role="tab"
           variant={active === key ? 'gold' : 'secondary'}
+          aria-label={count == null ? undefined : `${title}, ${count} pesanan`}
           aria-selected={active === key}
           aria-controls={id + '-panel-' + key}
           tabIndex={active === key ? 0 : -1}
@@ -36,6 +37,11 @@ export function AdminTabs({ id, label, tabs, active, onChange }) {
           }}
         >
           {title}
+          {count != null && (
+            <span className="portal-notice-count" aria-hidden="true">
+              {count}
+            </span>
+          )}
         </Button>
       ))}
     </div>

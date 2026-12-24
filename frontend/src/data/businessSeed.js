@@ -160,6 +160,7 @@ function seedOrders(products, customers, converted, daysAgo) {
           name: product.name,
           sku: product.sku,
           categoryId: product.categoryId,
+          unit: product.unit,
           mode,
           retailUnitPrice: product.retailPrice,
           quantity:

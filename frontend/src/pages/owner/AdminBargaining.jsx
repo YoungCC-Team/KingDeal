@@ -1,12 +1,10 @@
 import { AdminActionMenu, AdminToolbar } from './AdminControls'
+import { Eye, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Badge, Button, Input, Select } from '../../components/ui/controls'
-import {
-  bargainingModes,
-  CATEGORY_STATUS_LABELS,
-} from '../../constants/commerce'
+import { bargainingModes } from '../../constants/commerce'
 import { defaultNegotiationRules } from '../../services/adminInventory'
 import {
   isAvailableProduct,
@@ -19,18 +17,13 @@ import { ProductIdentity } from './AdminCatalogForms'
 import { AdminTabs } from './AdminTabs'
 import { BargainingPolicy } from './BargainingPolicy'
 import { BargainingRuleEditor } from './BargainingRuleEditor'
-import { BargainingSimulation } from './BargainingSimulation'
 
 const tabs = [
   ['general', 'Umum'],
   ['products', 'Per Produk'],
-  ['simulation', 'Simulasi'],
 ]
 const initialFilters = {
   query: '',
-  category: '',
-  negotiation: '',
-  status: '',
   mode: 'retail',
 }
 
@@ -47,7 +40,6 @@ export function AdminBargainingRules() {
   const [params, setParams] = useSearchParams()
   const [filters, setFilters] = useState(initialFilters)
   const [editor, setEditor] = useState(null)
-  const [simulation, setSimulation] = useState({ key: 0 })
   const tab = tabs.find(([key]) => key === params.get('tab'))?.[0] ?? 'general'
   const policy = { ...terms, enabled, minimumQuantity }
   const categoryById = new Map(
@@ -75,10 +67,6 @@ export function AdminBargainingRules() {
   const visible = rows.filter(
     (row) =>
       (filters.mode !== 'wholesale' || supportsWholesale(row)) &&
-      (!filters.category || row.categoryId === filters.category) &&
-      (!filters.status || row.status === filters.status) &&
-      (!filters.negotiation ||
-        row.rules.enabled === (filters.negotiation === 'enabled')) &&
       `${row.name} ${row.sku}`
         .toLocaleLowerCase('id-ID')
         .includes(filters.query.trim().toLocaleLowerCase('id-ID')),
@@ -101,16 +89,6 @@ export function AdminBargainingRules() {
   }
   function update(event) {
     setFilters({ ...filters, [event.target.name]: event.target.value })
-  }
-  function startSimulation(productId, rules) {
-    setSimulation(({ key }) => ({
-      key: key + 1,
-      selected: productId,
-      initialMode: filters.mode,
-      draft: rules ? { productId, rules } : undefined,
-    }))
-    setEditor(null)
-    switchTab('simulation')
   }
   function toggle(row) {
     const next = !row.rules.enabled
@@ -140,13 +118,7 @@ export function AdminBargainingRules() {
     },
     {
       key: 'minimum',
-      label: 'Harga minimum',
-      align: 'end',
-      render: (row) => formatRupiah(row.rules[filters.mode].minimumPrice),
-    },
-    {
-      key: 'automatic',
-      label: 'Harga terima otomatis',
+      label: 'Harga minimum tawar',
       align: 'end',
       render: (row) => formatRupiah(row.rules[filters.mode].autoAcceptPrice),
     },
@@ -162,22 +134,20 @@ export function AdminBargainingRules() {
     {
       key: 'actions',
       label: 'Aksi',
+      type: 'actions',
       render: (row) => (
         <AdminActionMenu label={'Aksi ' + row.name}>
           <Button
             variant="quiet"
             onClick={() => setEditor({ id: row.id, readOnly: true })}
           >
-            Lihat Detail Aturan
+            <Eye size={16} aria-hidden="true" /> Lihat Detail Aturan
           </Button>
           <Button variant="quiet" onClick={() => setEditor({ id: row.id })}>
-            Edit Aturan
+            <Pencil size={16} aria-hidden="true" /> Edit Aturan
           </Button>
           <Button variant="quiet" onClick={() => toggle(row)}>
             {row.rules.enabled ? 'Nonaktifkan Tawar' : 'Aktifkan Tawar'}
-          </Button>
-          <Button variant="quiet" onClick={() => startSimulation(row.id)}>
-            Simulasikan
           </Button>
         </AdminActionMenu>
       ),
@@ -224,6 +194,7 @@ export function AdminBargainingRules() {
         {tab === 'products' && (
           <AdminTable
             title="Aturan harga per produk"
+            separateToolbar
             rows={visible}
             columns={columns}
             empty="Tidak ditemukan produk yang sesuai."
@@ -231,97 +202,34 @@ export function AdminBargainingRules() {
             resultLabel="produk"
           >
             <AdminToolbar
-              count={
-                Object.keys(initialFilters).filter(
-                  (key) =>
-                    key !== 'query' && filters[key] !== initialFilters[key],
-                ).length
-              }
-              onReset={() => setFilters(initialFilters)}
               search={
                 <Input
                   id="bargaining-search"
                   name="query"
                   label="Cari nama atau SKU"
+                  placeholder="Cari produk..."
                   type="search"
                   value={filters.query}
                   onChange={update}
                 />
               }
-            >
-              <Select
-                id="bargaining-category"
-                name="category"
-                label="Kategori"
-                value={filters.category}
-                onChange={update}
-              >
-                <option value="">Semua kategori</option>
-                {categories.map(({ id, name }) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                id="bargaining-negotiation"
-                name="negotiation"
-                label="Status negosiasi"
-                value={filters.negotiation}
-                onChange={update}
-              >
-                <option value="">Semua status</option>
-                <option value="enabled">Bisa Ditawar</option>
-                <option value="fixed">Harga Tetap</option>
-              </Select>
-              <Select
-                id="bargaining-status"
-                name="status"
-                label="Status produk"
-                value={filters.status}
-                onChange={update}
-              >
-                <option value="">Semua status</option>
-                {Object.entries(CATEGORY_STATUS_LABELS).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                id="bargaining-mode"
-                name="mode"
-                label="Jenis harga"
-                value={filters.mode}
-                onChange={update}
-              >
-                {bargainingModes.map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
-            </AdminToolbar>
+              actions={
+                <Select
+                  id="bargaining-mode"
+                  name="mode"
+                  label="Jenis harga"
+                  value={filters.mode}
+                  onChange={update}
+                >
+                  {bargainingModes.map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              }
+            />
           </AdminTable>
-        )}
-      </div>
-      <div
-        id="bargaining-panel-simulation"
-        role="tabpanel"
-        aria-labelledby="bargaining-tab-simulation"
-        hidden={tab !== 'simulation'}
-      >
-        {tab === 'simulation' && (
-          <BargainingSimulation
-            key={simulation.key}
-            selected={simulation.selected}
-            initialMode={simulation.initialMode}
-            draft={simulation.draft}
-            products={rows}
-            categories={categories}
-            policy={policy}
-            onEdit={(id) => setEditor({ id })}
-          />
         )}
       </div>
       {selected && (
@@ -329,9 +237,11 @@ export function AdminBargainingRules() {
           key={selected.id}
           product={selected}
           rules={selected.rules}
+          categories={categories}
+          policy={policy}
+          initialMode={filters.mode}
           readOnly={editor?.readOnly}
           onClose={closeEditor}
-          onSimulate={(draft) => startSimulation(selected.id, draft)}
         />
       )}
     </AdminDataPage>

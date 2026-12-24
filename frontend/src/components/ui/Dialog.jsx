@@ -2,7 +2,14 @@
 import { X } from 'lucide-react'
 import { Button } from './controls'
 
-export function Dialog({ title, onClose, children, className = '' }) {
+export function Dialog({
+  title,
+  titleClassName,
+  onClose,
+  onKeyDown,
+  children,
+  className = '',
+}) {
   const titleId = useId()
   const dialog = useRef(null)
 
@@ -21,13 +28,16 @@ export function Dialog({ title, onClose, children, className = '' }) {
       ref={dialog}
       aria-labelledby={titleId}
       className={'dialog ' + className}
+      onKeyDown={onKeyDown}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
       }}
     >
       <div className="dialog-heading">
-        <h2 id={titleId}>{title}</h2>
+        <h2 id={titleId} className={titleClassName}>
+          {title}
+        </h2>
         <Button variant="quiet" onClick={onClose} aria-label="Tutup dialog">
           <X size={19} />
         </Button>

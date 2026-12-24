@@ -12,9 +12,7 @@ const initialPurchase = {
   mode: 'retail',
 }
 const checkout = {
-  method: 'pickup',
   paymentMethod: 'cash',
-  shippingAddress: '',
 }
 
 beforeEach(() => useCommerceStore.getState().resetDemo())
@@ -74,12 +72,22 @@ it('keeps carts, orders, and negotiated prices isolated by authenticated custome
   const previousStock = useCommerceStore
     .getState()
     .products.find(({ id }) => id === initialPurchase.productId).stock
+  expect(
+    placeOrder({
+      method: 'shipping',
+      paymentMethod: 'transfer',
+      shippingAddress: 'Jalan Demo Nomor 10',
+    }).error,
+  ).toBe('Pesanan hanya tersedia untuk diambil di toko.')
+  expect(useCommerceStore.getState().cartItems).toContainEqual(cartItem)
   const result = placeOrder(checkout)
   const after = useCommerceStore.getState()
   expect(after.orders.find(({ id }) => id === result.orderId)).toMatchObject({
     customerId: customer.id,
     status: 'pending',
     paymentStatus: 'pending',
+    method: 'pickup',
+    shippingCost: 0,
     items: [{ unitPrice: 117000 }],
   })
   expect(

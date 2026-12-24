@@ -1,34 +1,8 @@
-import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Button, Input } from '../../components/ui/controls'
+import { Button } from '../../components/ui/controls'
 import { useCommerceStore } from '../../stores/useCommerceStore'
-
-function PasswordInput(props) {
-  const [visible, setVisible] = useState(false)
-  const Icon = visible ? EyeOff : Eye
-  return (
-    <Input
-      {...props}
-      type={visible ? 'text' : 'password'}
-      trailingControl={
-        <button
-          className="code-visibility"
-          type="button"
-          aria-controls={props.id}
-          aria-label={
-            (visible ? 'Sembunyikan ' : 'Tampilkan ') +
-            props.label.toLowerCase()
-          }
-          aria-pressed={visible}
-          onClick={() => setVisible(!visible)}
-        >
-          <Icon size={17} aria-hidden="true" />
-        </button>
-      }
-    />
-  )
-}
+import { PasswordInput } from './PasswordInput'
 
 export function AdminPasswordForm() {
   const changePassword = useCommerceStore((state) => state.changeAdminPassword)

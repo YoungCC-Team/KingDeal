@@ -42,17 +42,13 @@ export function productPriceErrors(product, rules) {
     else if (minimumPrice < costPrice)
       errors[mode + '-minimum'] =
         'Harga minimum tawar tidak boleh lebih rendah dari harga modal.'
-    else if (validPrice(autoAcceptPrice) && minimumPrice > autoAcceptPrice)
-      errors[mode + '-minimum'] =
-        'Harga minimum tawar tidak boleh melebihi ambang penerimaan otomatis.'
-
-    if (
+    else if (
       !validPrice(autoAcceptPrice) ||
       autoAcceptPrice < minimumPrice ||
       (validPrice(price) && autoAcceptPrice > price)
     ) {
-      errors[mode + '-auto'] =
-        'Ambang penerimaan otomatis harus berada di antara harga minimum dan harga jual.'
+      errors[mode + '-minimum'] =
+        'Harga minimum tawar harus berada di antara harga modal dan harga jual.'
     }
   }
   return errors

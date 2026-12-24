@@ -46,7 +46,12 @@ export function PortalLogin({ allowRegistration = true }) {
 
   return (
     <section className="auth-form" aria-labelledby="login-title">
-      <h1 id="login-title">Selamat datang kembali</h1>
+      <h1
+        id="login-title"
+        className={allowRegistration ? undefined : 'admin-page-title'}
+      >
+        Selamat datang kembali
+      </h1>
       <p>
         {allowRegistration
           ? 'Masuk dengan akun KingDeal untuk melanjutkan.'

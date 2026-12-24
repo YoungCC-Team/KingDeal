@@ -50,7 +50,6 @@ const tooltipStyle = {
   backgroundColor: 'var(--color-surface)',
   borderColor: 'var(--color-line)',
   borderRadius: '0.6rem',
-  fontSize: '0.78rem',
 }
 const amountTick = (value) =>
   (value < 0 ? '-Rp' : 'Rp') + compact.format(Math.abs(value))
@@ -60,6 +59,7 @@ function FinanceTrend({ trend }) {
     trend.monthly ? fullMonth.format(new Date(value)) : formatDate(value)
   const tick = (value) =>
     (trend.monthly ? shortMonth : shortDay).format(new Date(value))
+
   return (
     <ResponsiveContainer width="100%" height={270} minWidth={0}>
       <LineChart
@@ -73,9 +73,8 @@ function FinanceTrend({ trend }) {
           tickFormatter={tick}
           interval="preserveStartEnd"
           minTickGap={26}
-          tick={{ fontSize: 10 }}
         />
-        <YAxis tickFormatter={amountTick} width={70} tick={{ fontSize: 10 }} />
+        <YAxis tickFormatter={amountTick} width={70} />
         <Tooltip
           labelFormatter={label}
           formatter={formatRupiah}
@@ -98,7 +97,7 @@ function FinanceTrend({ trend }) {
   )
 }
 
-function RevenueShare({ rows, showTotal }) {
+function RevenueShare({ rows }) {
   const revenue = rows.reduce((sum, row) => sum + row.revenue, 0)
   const distribution = rows.map((row, index) => ({
     ...row,
@@ -106,20 +105,16 @@ function RevenueShare({ rows, showTotal }) {
   }))
   const visible = distribution.filter((row) => row.revenue > 0)
   return (
-    <div className={showTotal ? 'finance-composition-content' : undefined}>
-      <div className={showTotal ? 'finance-composition-donut' : undefined}>
-        <ResponsiveContainer
-          width="100%"
-          height={showTotal ? 178 : 160}
-          minWidth={0}
-        >
+    <div>
+      <div>
+        <ResponsiveContainer width="100%" height={160} minWidth={0}>
           <PieChart accessibilityLayer>
             <Pie
               data={visible}
               dataKey="revenue"
               nameKey="name"
-              innerRadius={showTotal ? '68%' : '48%'}
-              outerRadius={showTotal ? '96%' : '84%'}
+              innerRadius="48%"
+              outerRadius="84%"
               stroke="var(--color-surface)"
               isAnimationActive={false}
             >
@@ -130,31 +125,23 @@ function RevenueShare({ rows, showTotal }) {
             <Tooltip formatter={formatRupiah} contentStyle={tooltipStyle} />
           </PieChart>
         </ResponsiveContainer>
-        {showTotal && (
-          <div className="finance-composition-total">
-            <span>Omzet</span>
-            <strong title={formatRupiah(revenue)}>{amountTick(revenue)}</strong>
-          </div>
-        )}
       </div>
       <dl className="admin-totals finance-chart-legend">
-        {(showTotal ? visible : distribution).map(
-          ({ name, revenue: amount, color }) => (
-            <div key={name}>
-              <dt>
-                <span
-                  className="admin-negotiation-swatch"
-                  style={{ backgroundColor: color }}
-                  aria-hidden="true"
-                />
-                {name}
-              </dt>
-              <dd>
-                {formatRupiah(amount)} · {formatPercent(amount / revenue, 2)}
-              </dd>
-            </div>
-          ),
-        )}
+        {distribution.map(({ name, revenue: amount, color }) => (
+          <div key={name}>
+            <dt>
+              <span
+                className="admin-negotiation-swatch"
+                style={{ backgroundColor: color }}
+                aria-hidden="true"
+              />
+              {name}
+            </dt>
+            <dd>
+              {formatRupiah(amount)} · {formatPercent(amount / revenue, 2)}
+            </dd>
+          </div>
+        ))}
       </dl>
     </div>
   )
@@ -177,8 +164,8 @@ function ProfitComparison({ rows }) {
         accessibilityLayer
       >
         <CartesianGrid stroke="var(--color-line)" vertical={false} />
-        <XAxis dataKey="shortName" tick={{ fontSize: 10 }} />
-        <YAxis tickFormatter={amountTick} width={70} tick={{ fontSize: 10 }} />
+        <XAxis dataKey="shortName" />
+        <YAxis tickFormatter={amountTick} width={70} />
         <Tooltip formatter={formatRupiah} contentStyle={tooltipStyle} />
         <Legend />
         {keys.map(([key, name, color]) => (
@@ -196,9 +183,8 @@ function ProfitComparison({ rows }) {
   )
 }
 
-export default function FinanceCharts({ kind, rows, trend, showTotal }) {
+export default function FinanceCharts({ kind, rows, trend }) {
   if (kind === 'trend') return <FinanceTrend trend={trend} />
-  if (kind === 'share')
-    return <RevenueShare rows={rows} showTotal={showTotal} />
+  if (kind === 'share') return <RevenueShare rows={rows} />
   return <ProfitComparison rows={rows} />
 }

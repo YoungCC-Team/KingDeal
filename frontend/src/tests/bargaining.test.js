@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+﻿import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { evaluateOffer } from '../services/bargaining'
 import { displayedOfferStatus } from '../services/customerCommerce'
 import { useCommerceStore } from '../stores/useCommerceStore'
@@ -17,7 +17,7 @@ beforeEach(async () => {
 })
 afterEach(() => vi.useRealTimers())
 
-it('evaluates accepted, countered and rejected offers against valid rules', () => {
+it('accepts the whole configured range and counters below it at the minimum', () => {
   const rules = { minimumPrice: 9500, autoAcceptPrice: 11000 }
   expect(evaluateOffer(11500, 12000, 5000, rules)).toEqual({
     status: 'auto_accepted',
@@ -25,21 +25,27 @@ it('evaluates accepted, countered and rejected offers against valid rules', () =
   })
   expect(evaluateOffer(10000, 12000, 5000, rules)).toEqual({
     status: 'counter_offered',
-    counterPrice: 10500,
+    counterPrice: 11000,
   })
   expect(evaluateOffer(8000, 12000, 5000, rules)).toEqual({
-    status: 'rejected',
+    status: 'counter_offered',
+    counterPrice: 11000,
   })
   expect(evaluateOffer(10000, 12000, 9600, rules)).toBeNull()
   expect(
     evaluateOffer(11999, 12000, 5000, { ...rules, autoAcceptPrice: 12000 }),
   ).toEqual({
     status: 'counter_offered',
-    counterPrice: 11999,
+    counterPrice: 12000,
   })
+  expect(evaluateOffer(12000, 12000, 5000, rules)).toEqual({
+    status: 'auto_accepted',
+    agreedPrice: 12000,
+  })
+  expect(evaluateOffer(12001, 12000, 5000, rules)).toBeNull()
 })
 
-it('counts rejected submissions across refresh and starts a new session after cooldown', async () => {
+it('counts low offers across refresh and starts a new session after cooldown', async () => {
   for (const offerPrice of [8000, 10000, 11500]) {
     expect(data().submitOffer({ ...draft, offerPrice }).error).toBeUndefined()
   }
@@ -64,13 +70,13 @@ it('uses the automatic counter, starts deal expiry at customer acceptance, and r
   expect(data().answerOffer(id, 'review').error).toBeTruthy()
   expect(latest()).toMatchObject({
     status: 'counter_offered',
-    counterPrice: 10500,
+    counterPrice: 11000,
   })
   expect(data().answerOffer(id, 'cart').error).toBeTruthy()
   vi.setSystemTime(Date.now() + 2 * 60000)
   expect(data().answerOffer(id, 'accept').error).toBeUndefined()
   expect(latest()).toMatchObject({
-    agreedPrice: 10500,
+    agreedPrice: 11000,
     expiresAt: new Date(Date.now() + 15 * 60000).toISOString(),
   })
   expect(data().answerOffer(id, 'cart').error).toBeUndefined()

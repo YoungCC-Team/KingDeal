@@ -2,10 +2,7 @@ import { Info } from 'lucide-react'
 import { useId } from 'react'
 
 const definitions = {
-  HPP: 'Total modal barang yang telah terjual.',
-  'Laba Kotor': 'Selisih omzet produk dengan harga pokok penjualan.',
-  'Margin Laba Kotor': 'Persentase laba kotor terhadap omzet produk.',
-  'Estimasi Kerugian': 'Nilai modal barang cacat yang tidak layak dijual.',
+  'Laba Kotor': 'Penjualan produk dikurangi modal barang yang terjual.',
 }
 
 export function FinanceTerm({ label, definition = definitions[label] }) {

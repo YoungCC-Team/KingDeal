@@ -22,26 +22,18 @@ const passwordSchema = z
   .min(8, 'Kata sandi minimal 8 karakter.')
   .max(128, 'Kata sandi maksimal 128 karakter.')
 
-const replacementPasswordFields = {
-  newPassword: passwordSchema,
-  confirmation: z.string(),
-}
-const passwordsMatch = ({ newPassword, confirmation }) =>
-  newPassword === confirmation
-const confirmationError = { message: 'Konfirmasi kata sandi harus sama.' }
-
 const passwordChangeSchema = z
   .object({
     currentPassword: z
       .string()
       .min(1, 'Masukkan kata sandi saat ini.')
       .max(128),
-    ...replacementPasswordFields,
+    newPassword: passwordSchema,
+    confirmation: z.string(),
   })
-  .refine(passwordsMatch, confirmationError)
-const passwordResetSchema = z
-  .object(replacementPasswordFields)
-  .refine(passwordsMatch, confirmationError)
+  .refine(({ newPassword, confirmation }) => newPassword === confirmation, {
+    message: 'Konfirmasi kata sandi harus sama.',
+  })
 const whatsappSchema = z
   .string()
   .trim()
@@ -183,18 +175,6 @@ export function prepareUsername(users, account, value) {
   return {
     username: username.data,
     name: account.name === account.username ? username.data : account.name,
-  }
-}
-
-export async function prepareCustomerPasswordReset(
-  account,
-  { newPassword = '', confirmation = '' },
-) {
-  if (!newPassword && !confirmation) return {}
-  const password = passwordResetSchema.safeParse({ newPassword, confirmation })
-  if (!password.success) return { error: password.error.issues[0].message }
-  return {
-    passwordHash: await passwordHash(account.id, password.data.newPassword),
   }
 }
 

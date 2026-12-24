@@ -1,4 +1,4 @@
-export const acceptedStatuses = [
+﻿export const acceptedStatuses = [
   'auto_accepted',
   'manually_accepted',
   'accepted',
@@ -20,7 +20,7 @@ export function validOfferRules(basePrice, cost, rules) {
 }
 
 export const validOfferPrice = (offer, basePrice) =>
-  Number.isSafeInteger(offer) && offer > 0 && offer < basePrice
+  Number.isSafeInteger(offer) && offer > 0 && offer <= basePrice
 
 export function evaluateOffer(offer, basePrice, cost, rules) {
   if (
@@ -28,16 +28,12 @@ export function evaluateOffer(offer, basePrice, cost, rules) {
     !validOfferPrice(offer, basePrice)
   )
     return null
-  const { minimumPrice, autoAcceptPrice } = rules
+  const { autoAcceptPrice } = rules
   if (offer >= autoAcceptPrice)
     return { status: 'auto_accepted', agreedPrice: offer }
-  if (offer < minimumPrice) return { status: 'rejected' }
   return {
     status: 'counter_offered',
-    counterPrice: Math.min(
-      basePrice - 1,
-      offer + Math.ceil((autoAcceptPrice - offer) / 2),
-    ),
+    counterPrice: autoAcceptPrice,
   }
 }
 

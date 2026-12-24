@@ -1,9 +1,11 @@
+import { AdminActionMenu, AdminToolbar } from './AdminControls'
 import {
-  AdminActionMenu,
-  AdminPeriodSelect,
-  AdminToolbar,
-} from './AdminControls'
-import { Download, Eye, FileSpreadsheet, Printer } from 'lucide-react'
+  ChevronDown,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  Printer,
+} from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -29,12 +31,38 @@ import { AdminDataPage, AdminTable } from './AdminDataPage'
 import { ReportDocument, ReportNotes, ReportPairs } from './ReportDocument'
 
 const defaultPeriod = { period: '30', start: '', end: '' }
+const overviewMetrics = {
+  sales: ['Total omzet', 'Transaksi terbayar', 'Produk terjual'],
+  profit: ['Laba kotor', 'Total omzet', 'Total HPP'],
+  inventory: ['Total SKU', 'Total stok masuk', 'Total stok keluar'],
+  negotiation: [
+    'Total sesi',
+    'Berhasil mencapai deal',
+    'Omzet hasil negosiasi',
+  ],
+}
+const overviewColumns = {
+  sales: ['paidAt', 'name', 'quantity', 'unit', 'subtotal'],
+  profit: ['name', 'revenue', 'costOfGoods', 'grossProfit'],
+  inventory: ['name', 'unit', 'ending', 'statusLabel'],
+  movements: ['createdAt', 'name', 'label', 'quantityChange', 'unit'],
+  negotiation: ['startedAt', 'name', 'lastPrice', 'agreedPrice'],
+}
+const overviewLabels = {
+  'Total omzet': 'Penjualan produk',
+  'Total HPP': 'Modal barang terjual',
+  'Berhasil mencapai deal': 'Kesepakatan tercapai',
+}
+const overviewColumnLabels = {
+  paidAt: 'Tanggal bayar',
+  subtotal: 'Penjualan',
+  costOfGoods: 'Modal produk',
+}
 const selectData = (state) => ({
   products: state.products,
   categories: state.categories,
   orders: state.orders,
   transactions: state.transactions,
-  defectiveProducts: state.defectiveProducts,
   inventoryMovements: state.inventoryMovements,
   negotiations: state.negotiations,
   negotiationEvents: state.negotiationEvents,
@@ -122,6 +150,13 @@ function ReportActions({ onAction, disabled, pending, onPreview, onClose }) {
   )
 }
 
+const reportFilterNames = {
+  sales: ['category', 'query'],
+  profit: ['group', 'query'],
+  inventory: ['view', 'stock', 'movement'],
+  negotiation: ['status', 'query'],
+}
+
 function ReportFilters({
   type,
   onType,
@@ -134,70 +169,79 @@ function ReportFilters({
   onReset,
   dirty,
   invalid,
+  actions,
 }) {
+  const fields = reportFields(
+    type,
+    data.categories,
+    data.products,
+    draftFilters,
+  ).filter(({ name }) => reportFilterNames[type].includes(name))
+
   return (
-    <Card className="admin-panel">
-      <div className="admin-panel-heading">
-        <h2>Konfigurasi laporan</h2>
-      </div>
+    <Card className="admin-panel report-filter-panel">
       <form onSubmit={onApply} className="report-filter-form">
-        <div className="admin-data-filters">
-          <Select
-            id="admin-report-type"
-            label="Jenis laporan"
-            value={type}
-            onChange={(event) => onType(event.target.value)}
-          >
-            {reportTypes.map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </Select>
-          <AdminPeriodSelect
-            id="admin-report-period"
-            name="period"
-            label="Periode laporan (WIB)"
-            value={draftDate.period}
-            onChange={onDate}
-          >
-            {reportPeriods.map(([key, name]) => (
-              <option value={key} key={key}>
-                {name}
-              </option>
-            ))}
-          </AdminPeriodSelect>
-          {draftDate.period === 'custom' && (
-            <>
-              <Input
-                id="admin-report-start"
-                name="start"
-                type="date"
-                label="Tanggal mulai"
-                value={draftDate.start}
-                required
-                onChange={onDate}
-              />
-              <Input
-                id="admin-report-end"
-                name="end"
-                type="date"
-                label="Tanggal akhir"
-                value={draftDate.end}
-                required
-                onChange={onDate}
-              />
-            </>
-          )}
-        </div>
         <AdminToolbar
-          actions={
+          actions={actions}
+          fields={
             <>
-              <Button type="submit">Tampilkan</Button>
-              <Button variant="quiet" onClick={onReset}>
-                Reset Filter
-              </Button>
+              <Select
+                id="admin-report-type"
+                label="Jenis laporan"
+                value={type}
+                onChange={(event) => onType(event.target.value)}
+              >
+                {reportTypes.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                id="admin-report-period"
+                name="period"
+                label="Periode"
+                aria-label="Periode laporan (WIB)"
+                value={draftDate.period}
+                onChange={onDate}
+              >
+                {reportPeriods.map(([key, name]) => (
+                  <option value={key} key={key}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+              {draftDate.period === 'custom' && (
+                <>
+                  <Input
+                    id="admin-report-start"
+                    name="start"
+                    type="date"
+                    label="Tanggal awal"
+                    value={draftDate.start}
+                    required
+                    onChange={onDate}
+                  />
+                  <Input
+                    id="admin-report-end"
+                    name="end"
+                    type="date"
+                    label="Tanggal akhir"
+                    value={draftDate.end}
+                    required
+                    onChange={onDate}
+                  />
+                </>
+              )}
             </>
+          }
+          onReset={onReset}
+          submit={
+            dirty ? (
+              <Button type="submit" disabled={invalid}>
+                Tampilkan
+              </Button>
+            ) : undefined
           }
           count={
             Object.entries(draftFilters).filter(
@@ -205,7 +249,7 @@ function ReportFilters({
             ).length
           }
         >
-          {reportFields(type, data.categories, data.products, draftFilters).map(
+          {fields.map(
             ({ name, label, options }) =>
               options ? (
                 <Select
@@ -229,9 +273,12 @@ function ReportFilters({
                 <Input
                   key={name}
                   type="search"
+                  showSearchLabel
                   id={'report-' + name}
                   name={name}
                   label={label}
+                  placeholder="Cari kata kunci"
+                  searchActionLabel={'Terapkan filter: ' + label}
                   value={draftFilters[name] ?? ''}
                   onChange={onChange}
                 />
@@ -240,16 +287,80 @@ function ReportFilters({
         </AdminToolbar>
         {invalid && (
           <p role="alert" className="field-error">
-            Isi tanggal mulai dan akhir dalam urutan yang benar.
-          </p>
-        )}
-        {dirty && !invalid && (
-          <p className="admin-form-note">
-            Terapkan filter untuk memperbarui laporan.
+            Isi tanggal awal dan akhir dengan urutan yang benar.
           </p>
         )}
       </form>
     </Card>
+  )
+}
+
+function ReportTable({
+  table,
+  columnKeys,
+  title = table.title,
+  paginationKey,
+}) {
+  const showUnit = !columnKeys || table.rows.some(({ unit }) => unit)
+  const columns = table.columns
+    .filter(({ key }) => !columnKeys || columnKeys.includes(key))
+    .filter(({ key }) => key !== 'unit' || showUnit)
+    .map((column) => ({
+      ...column,
+      label: columnKeys
+        ? (overviewColumnLabels[column.key] ?? column.label)
+        : column.label,
+      align:
+        column.key === 'no'
+          ? 'center'
+          : numericColumn(column)
+            ? 'end'
+            : undefined,
+      type: ['date', 'datetime'].includes(column.format) ? 'date' : undefined,
+      render: (row) => showReportValue(row[column.key], column.format),
+    }))
+  return (
+    <AdminTable
+      title={title}
+      rows={table.rows}
+      columns={columns}
+      resultLabel="baris"
+      paginationKey={paginationKey}
+    />
+  )
+}
+
+function ReportDetails({ report, tables, paginationKey }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details
+      className="report-details"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="admin-panel disclosure-summary">
+        <ChevronDown size={16} aria-hidden="true" />
+        Rincian lengkap
+      </summary>
+      {open && (
+        <div className="report-sections">
+          {tables.map((table, index) => (
+            <ReportTable
+              key={table.title}
+              table={table}
+              title={index === 0 ? table.title + ' lengkap' : table.title}
+              paginationKey={paginationKey}
+            />
+          ))}
+          <div className="report-details-footer">
+            <section>
+              <h2>Total keseluruhan</h2>
+              <ReportPairs values={report.totals} strong />
+            </section>
+            <ReportNotes report={report} />
+          </div>
+        </div>
+      )}
+    </details>
   )
 }
 
@@ -276,6 +387,13 @@ export function AdminReports() {
   const invalid = reportDateRange(draftDate).invalid
   const tables = report.tables.filter(({ rows }) => rows.length)
   const activeReport = preview ?? report
+  const summary = overviewMetrics[type]
+    .map((label) => report.summary.find((metric) => metric.label === label))
+    .filter(Boolean)
+  const view =
+    type === 'inventory' && filters.view === 'movements' ? 'movements' : type
+  const columnKeys = overviewColumns[view]
+  const paginationKey = JSON.stringify([type, date, filters])
 
   function openPreview(triggerId) {
     previewTrigger.current = triggerId
@@ -306,6 +424,12 @@ export function AdminReports() {
     setDraftDate(defaultPeriod)
     setFilters(defaults)
     setDraftFilters(defaults)
+  }
+
+  function changeDate({ target: { name, value } }) {
+    const next = { ...draftDate, [name]: value }
+    setDraftDate(next)
+    if (name === 'period' && value !== 'custom') setDate(next)
   }
 
   async function perform(action) {
@@ -377,17 +501,19 @@ export function AdminReports() {
         draftFilters={draftFilters}
         dirty={dirty}
         invalid={invalid}
-        onReset={reset}
-        onDate={({ target }) =>
-          setDraftDate((current) => ({
-            ...current,
-            [target.name]: target.value,
-          }))
+        actions={
+          <ReportActions
+            pending={pending}
+            disabled={Boolean(pending || dirty || !tables.length)}
+            onPreview={openPreview}
+            onAction={perform}
+          />
         }
+        onReset={reset}
+        onDate={changeDate}
         onChange={({ target: { name, value } }) =>
           setDraftFilters((current) => {
             const next = { ...current, [name]: value }
-            if (name === 'category') delete next.product
             if (name === 'view' && value !== 'movements') delete next.movement
             return next
           })
@@ -406,48 +532,43 @@ export function AdminReports() {
             <h2>{report.title}</h2>
             <p>Periode {report.period} (WIB)</p>
           </div>
-          <ReportActions
-            pending={pending}
-            disabled={Boolean(pending || dirty || !tables.length)}
-            onPreview={openPreview}
-            onAction={perform}
-          />
         </div>
-        <div className="report-stat-grid">
-          {report.summary.map(({ label, value, format }) => (
-            <Card key={label} className="report-stat">
-              <h3>{label}</h3>
-              <strong>{showReportValue(value, format)}</strong>
-            </Card>
-          ))}
-        </div>
-        {!tables.length && (
+        {tables.length ? (
+          <>
+            <div className="report-stat-grid">
+              {summary.map(({ label, value, format }) => (
+                <Card
+                  key={label}
+                  className="report-stat"
+                  tone={
+                    value < 0 ? 'red' : format === 'money' ? 'gold' : 'blue'
+                  }
+                >
+                  <h3>{overviewLabels[label] ?? label}</h3>
+                  <strong data-format={format}>
+                    {showReportValue(value, format)}
+                  </strong>
+                </Card>
+              ))}
+            </div>
+            <ReportTable
+              table={tables[0]}
+              columnKeys={columnKeys}
+              paginationKey={paginationKey}
+            />
+            <ReportDetails
+              key={type}
+              report={report}
+              tables={tables}
+              paginationKey={paginationKey}
+            />
+          </>
+        ) : (
           <Card className="admin-panel">
             <h3>Tidak ada data laporan pada periode ini.</h3>
             <Button variant="secondary" onClick={reset}>
               Reset Filter
             </Button>
-          </Card>
-        )}
-        {tables.map(({ title, columns, rows }) => (
-          <AdminTable
-            key={type + title}
-            title={title}
-            rows={rows}
-            resultLabel="baris"
-            paginationKey={JSON.stringify([date, filters])}
-            columns={columns.map((column) => ({
-              ...column,
-              align: numericColumn(column) ? 'end' : undefined,
-              render: (row) => showReportValue(row[column.key], column.format),
-            }))}
-          />
-        ))}
-        {tables.length > 0 && (
-          <Card className="admin-panel">
-            <h3>Total keseluruhan</h3>
-            <ReportPairs values={report.totals} strong />
-            <ReportNotes report={report} />
           </Card>
         )}
       </section>

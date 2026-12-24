@@ -20,6 +20,12 @@ export const stockStatusTone = {
   empty: 'red',
 }
 
+export function profitTone(value) {
+  if (value > 0) return 'green'
+  if (value < 0) return 'red'
+  return 'neutral'
+}
+
 export const negotiationStatusTone = {
   submitted: 'blue',
   auto_accepted: 'green',

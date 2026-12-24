@@ -1,32 +1,31 @@
-import {
+﻿import {
   ArrowUpRight,
   Boxes,
   ChartNoAxesCombined,
   CircleDollarSign,
   ClipboardList,
-  PieChart,
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useShallow } from 'zustand/react/shallow'
 import { StatCard } from '../../components/common/StatCard'
-import { Button, Card, Input } from '../../components/ui/controls'
+import { Button, Card } from '../../components/ui/controls'
+import { profitTone } from '../../components/ui/statusTones'
+import { ROLES } from '../../constants/commerce'
 import { AdminPeriodSelect } from './AdminControls'
 import { buildDashboard } from '../../features/analytics/dashboardOverview'
 import {
   compareReportPeriods,
-  readReportPeriod,
-  reportDateRange,
   reportPeriodLink,
   reportPeriods,
 } from '../../features/analytics/salesReport'
+import { usePortalUser } from '../../features/auth/usePortalUser'
 import { inventoryLocation } from '../../services/stockLedger'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatPercent, formatRupiah } from '../../utils/format'
 import {
-  DashboardOrderQueue,
   DashboardRecentOffers,
   DashboardRecentTransactions,
   DashboardTopProducts,
@@ -44,6 +43,9 @@ const DealChart = lazy(() =>
   })),
 )
 const count = (value) => value.toLocaleString('id-ID')
+const dashboardPeriods = reportPeriods.filter(([key]) =>
+  ['today', 'yesterday', '7', '30'].includes(key),
+)
 const selectDashboardData = (state) => ({
   transactions: state.transactions,
   orders: state.orders,
@@ -55,82 +57,6 @@ const selectDashboardData = (state) => ({
   defectiveProducts: state.defectiveProducts,
   inventoryMovements: state.inventoryMovements,
 })
-
-function DashboardPeriod({ filters, onApply }) {
-  const [draft, setDraft] = useState(null)
-  const invalid =
-    draft && reportDateRange({ period: 'custom', ...draft }).invalid
-  function change(period) {
-    if (period === 'custom')
-      setDraft({ start: filters.start, end: filters.end })
-    else {
-      setDraft(null)
-      onApply({ period, start: '', end: '' })
-    }
-  }
-  function apply(event) {
-    event.preventDefault()
-    if (invalid) return
-    onApply({ period: 'custom', ...draft })
-    setDraft(null)
-  }
-  return (
-    <div className="dashboard-period">
-      <AdminPeriodSelect
-        id="dashboard-period"
-        label="Periode dasbor (WIB)"
-        value={draft ? 'custom' : filters.period}
-        onChange={({ target }) => change(target.value)}
-      >
-        {reportPeriods.map(([key, label]) => (
-          <option key={key} value={key}>
-            {label}
-          </option>
-        ))}
-      </AdminPeriodSelect>
-      {!draft && filters.period === 'custom' && (
-        <Button variant="quiet" onClick={() => change('custom')}>
-          Ubah rentang
-        </Button>
-      )}
-      {draft && (
-        <form className="dashboard-date-filter" onSubmit={apply}>
-          <Input
-            id="dashboard-start"
-            label="Tanggal mulai"
-            type="date"
-            required
-            value={draft.start}
-            onChange={({ target }) =>
-              setDraft({ ...draft, start: target.value })
-            }
-          />
-          <Input
-            id="dashboard-end"
-            label="Tanggal akhir"
-            type="date"
-            required
-            value={draft.end}
-            onChange={({ target }) => setDraft({ ...draft, end: target.value })}
-          />
-          {invalid && (
-            <p role="alert" className="field-error">
-              Isi tanggal mulai dan akhir dengan urutan yang benar.
-            </p>
-          )}
-          <div className="admin-row-actions">
-            <Button type="submit" disabled={Boolean(invalid)}>
-              Terapkan
-            </Button>
-            <Button variant="secondary" onClick={() => setDraft(null)}>
-              Batal
-            </Button>
-          </div>
-        </form>
-      )}
-    </div>
-  )
-}
 
 function periodComparison(value, previous, format) {
   const result = compareReportPeriods(value, previous, format)
@@ -154,6 +80,7 @@ function MainStats({ metrics, filters }) {
       <StatCard
         icon={CircleDollarSign}
         label="Total Penjualan"
+        tone="gold"
         value={formatRupiah(finance.total.revenue)}
         comparison={financialComparison('revenue')}
         to={reportPeriodLink('/admin/finance', filters)}
@@ -161,6 +88,7 @@ function MainStats({ metrics, filters }) {
       <StatCard
         icon={ChartNoAxesCombined}
         label="Laba Kotor"
+        tone={profitTone(finance.total.grossProfit)}
         value={formatRupiah(finance.total.grossProfit)}
         details={
           finance.total.missingCosts
@@ -175,6 +103,7 @@ function MainStats({ metrics, filters }) {
       <StatCard
         icon={ClipboardList}
         label="Total Pesanan"
+        tone="blue"
         value={count(placed.total)}
         comparison={periodComparison(
           placed.total,
@@ -186,6 +115,7 @@ function MainStats({ metrics, filters }) {
       <StatCard
         icon={Boxes}
         label="Stok Menipis"
+        tone={restock.low > 0 ? 'amber' : 'green'}
         value={count(restock.low)}
         to={inventoryLocation() + '?stock=low&status=active'}
       />
@@ -223,31 +153,66 @@ function DashboardRevenue({ trend, report }) {
   )
 }
 
-function DashboardBargaining({ negotiations }) {
+function DashboardOrderProgress({ placed, filters }) {
+  const percentage = placed.total ? placed.completed / placed.total : 0
+
+  return (
+    <section className="card dashboard-card dashboard-progress">
+      <div className="dashboard-section-heading">
+        <h2>Progres Pesanan</h2>
+        <strong>{formatPercent(percentage)}</strong>
+      </div>
+      <progress
+        aria-label="Proporsi pesanan selesai"
+        value={placed.completed}
+        max={placed.total || 1}
+      />
+      <p className="dashboard-meta">
+        {count(placed.completed)} dari {count(placed.total)} pesanan selesai
+      </p>
+      <OrderValues
+        values={[
+          ['Belum selesai', count(placed.open)],
+          ['Dibatalkan', count(placed.cancelled)],
+        ]}
+      />
+      <Button
+        to={reportPeriodLink('/admin/orders', filters)}
+        variant="secondary"
+      >
+        Lihat Pesanan <ArrowUpRight size={15} aria-hidden="true" />
+      </Button>
+    </section>
+  )
+}
+
+function DashboardBargaining({ negotiations, filters }) {
   return (
     <Card className="dashboard-card dashboard-bargaining">
-      <div className="dashboard-chart-heading">
+      <div className="dashboard-section-heading">
         <h2>Performa Smart Bargaining</h2>
-        <span className="stat-icon">
-          <PieChart size={16} aria-hidden="true" />
-        </span>
+        <Link
+          className="dashboard-icon-link"
+          to={reportPeriodLink('/admin/negotiations', filters)}
+          aria-label="Lihat performa negosiasi"
+        >
+          <ArrowUpRight size={16} aria-hidden="true" />
+        </Link>
       </div>
-      <div className="dashboard-bargaining-summary">
-        <div className="dashboard-deal-gauge">
-          {negotiations.total > 0 && (
+      {negotiations.total > 0 ? (
+        <div className="dashboard-bargaining-summary">
+          <div className="dashboard-deal-gauge">
             <Suspense fallback={<ChartLoading />}>
               <DealChart
                 agreed={negotiations.agreed}
                 total={negotiations.total}
               />
             </Suspense>
-          )}
-          <div className="dashboard-deal-number">
-            <strong>{formatPercent(negotiations.success, 2)}</strong>
-            <span>Berhasil deal</span>
+            <div className="dashboard-deal-number">
+              <strong>{formatPercent(negotiations.success, 2)}</strong>
+              <span>Berhasil deal</span>
+            </div>
           </div>
-        </div>
-        {negotiations.total > 0 ? (
           <OrderValues
             values={[
               ['Total sesi', count(negotiations.total)],
@@ -256,51 +221,76 @@ function DashboardBargaining({ negotiations }) {
               ['Pembelian terbayar', count(negotiations.paid)],
             ]}
           />
-        ) : (
-          <p className="dashboard-meta">
-            Belum ada aktivitas negosiasi pada periode ini.
-          </p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <p className="dashboard-meta">
+          Belum ada aktivitas negosiasi pada periode ini.
+        </p>
+      )}
     </Card>
   )
 }
 
 export function Dashboard() {
+  const admin = usePortalUser(ROLES.ADMIN)
   const data = useCommerceStore(useShallow(selectDashboardData))
   const [params, setParams] = useSearchParams()
-  const filters = useMemo(() => readReportPeriod(params, '30'), [params])
+  const requestedPeriod = params.get('period')
+  const period = dashboardPeriods.some(([key]) => key === requestedPeriod)
+    ? requestedPeriod
+    : '30'
+  const filters = useMemo(() => ({ period }), [period])
   const metrics = useMemo(() => buildDashboard(data, filters), [data, filters])
   const report = reportPeriodLink('/admin/reports', filters)
   return (
     <div className="owner-dashboard">
       <header className="dashboard-heading">
-        <h1>Dashboard</h1>
-        <DashboardPeriod
-          filters={filters}
-          onApply={({ period, start, end }) =>
-            setParams(
-              period === 'custom' ? { period, start, end } : { period },
-              { replace: true, preventScrollReset: true },
-            )
-          }
-        />
+        <div className="dashboard-heading-text">
+          <h1 className="admin-page-title">Selamat datang, {admin.username}!</h1>
+          <p>Berikut ringkasan penjualan, pesanan, dan negosiasi tokomu.</p>
+        </div>
+        <div className="dashboard-period">
+          <AdminPeriodSelect
+            id="dashboard-period"
+            label="Periode dasbor (WIB)"
+            value={period}
+            onChange={({ target }) =>
+              setParams(
+                { period: target.value },
+                { replace: true, preventScrollReset: true },
+              )
+            }
+          >
+            {dashboardPeriods.map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </AdminPeriodSelect>
+        </div>
       </header>
-      <MainStats metrics={metrics} filters={filters} />
-      <div className="dashboard-pair dashboard-pair--wide dashboard-sales-row">
-        <DashboardRevenue trend={metrics.finance.trend} report={report} />
-        <DashboardBargaining negotiations={metrics.negotiations} />
-      </div>
-      <div className="dashboard-pair dashboard-pair--wide">
+      <div className="dashboard-board">
+        <div className="dashboard-overview">
+          <div className="dashboard-primary">
+            <MainStats metrics={metrics} filters={filters} />
+            <DashboardRevenue trend={metrics.finance.trend} report={report} />
+          </div>
+          <div className="dashboard-sidebar">
+            <DashboardOrderProgress placed={metrics.placed} filters={filters} />
+            <DashboardBargaining
+              negotiations={metrics.negotiations}
+              filters={filters}
+            />
+          </div>
+        </div>
         <DashboardRecentTransactions
           rows={metrics.recentTransactions}
           filters={filters}
         />
-        <DashboardRecentOffers rows={metrics.recentOffers} filters={filters} />
-      </div>
-      <div className="dashboard-pair dashboard-pair--wide">
-        <DashboardOrderQueue rows={metrics.recentOrders} />
-        <DashboardTopProducts sellers={metrics.sellers} />
+        <div className="dashboard-secondary">
+          <DashboardRecentOffers rows={metrics.recentOffers} filters={filters} />
+          <DashboardTopProducts sellers={metrics.sellers} />
+        </div>
       </div>
     </div>
   )

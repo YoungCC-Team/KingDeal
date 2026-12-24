@@ -1,4 +1,4 @@
-import { Image, Tags } from 'lucide-react'
+import { Image } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button, Input, Select } from '../../components/ui/controls'
@@ -7,14 +7,22 @@ import { CATEGORY_STATUS_LABELS } from '../../constants/commerce'
 import { categoryIcons } from '../../features/catalog/categoryIcons'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 
-export function ProductThumbnail({ src, preview = false, categoryIcon }) {
+export function ProductThumbnail({
+  src,
+  preview = false,
+  categoryIcon,
+  showPlaceholder = true,
+}) {
   const [failedSrc, setFailedSrc] = useState('')
+  const hasPhoto = src && src !== failedSrc
+  if (!hasPhoto && !showPlaceholder) return null
+
   const Fallback = Object.hasOwn(categoryIcons, categoryIcon)
     ? categoryIcons[categoryIcon]
     : Image
   return (
     <span className="admin-thumbnail">
-      {src && src !== failedSrc ? (
+      {hasPhoto ? (
         <img
           src={src}
           alt={preview ? 'Pratinjau foto produk' : ''}
@@ -32,15 +40,25 @@ export function ProductThumbnail({ src, preview = false, categoryIcon }) {
   )
 }
 
-export function ProductIdentity({ product, showSku = false, children }) {
+export function ProductIdentity({
+  product,
+  showSku = false,
+  showPlaceholder = true,
+  nameBadge,
+  children,
+}) {
   return (
     <div className="admin-identity">
       <ProductThumbnail
         src={product.image}
         categoryIcon={product.categoryIcon}
+        showPlaceholder={showPlaceholder}
       />
       <div>
-        <strong>{product.name}</strong>
+        <div className="admin-identity-name">
+          <strong>{product.name}</strong>
+          {nameBadge}
+        </div>
         {showSku && (
           <small className="admin-stock-caption">{product.sku}</small>
         )}
@@ -50,21 +68,12 @@ export function ProductIdentity({ product, showSku = false, children }) {
   )
 }
 
-const iconOptions = [
-  ['bag', 'Tas'],
-  ['scissors', 'Rambut'],
-  ['gem', 'Perhiasan'],
-  ['key', 'Gantungan'],
-  ['flower', 'Bunga'],
-  ['palette', 'Lainnya'],
-  ['activity', 'Aktivitas'],
-]
-
 export function FormActions({
   error,
   onClose,
   submitLabel = 'Simpan perubahan',
   submitDisabled = false,
+  children,
 }) {
   return (
     <>
@@ -74,6 +83,7 @@ export function FormActions({
         </p>
       )}
       <div className="dialog-actions">
+        {children}
         <Button variant="secondary" onClick={onClose}>
           Batal
         </Button>
@@ -87,10 +97,8 @@ export function FormActions({
 
 export function CategoryEditor({ category, onClose }) {
   const save = useCommerceStore((state) => state.saveCategory)
-  const [icon, setIcon] = useState(category?.icon ?? 'bag')
   const [error, setError] = useState('')
   const [confirmation, setConfirmation] = useState(null)
-  const CategoryIcon = categoryIcons[icon] ?? Tags
 
   function submit(input, confirmedProductCount) {
     const result = save(category?.id, input, confirmedProductCount)
@@ -107,6 +115,7 @@ export function CategoryEditor({ category, onClose }) {
     <>
       <Dialog
         title={category ? 'Edit kategori' : 'Tambah kategori'}
+        titleClassName="admin-page-title"
         onClose={onClose}
         className="admin-dialog-small"
       >
@@ -125,44 +134,18 @@ export function CategoryEditor({ category, onClose }) {
             maxLength="80"
             required
           />
-          <div className="admin-form-grid">
-            <div className="admin-image-control">
-              <span className="admin-category-icon">
-                <CategoryIcon size={20} aria-hidden="true" />
-              </span>
-              <div>
-                <Select
-                  id="edit-category-icon"
-                  name="icon"
-                  label="Ikon kategori"
-                  value={icon}
-                  onChange={(event) => setIcon(event.target.value)}
-                >
-                  {iconOptions.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                  {category &&
-                    !iconOptions.some(([id]) => id === category.icon) && (
-                      <option value={category.icon}>Ikon saat ini</option>
-                    )}
-                </Select>
-              </div>
-            </div>
-            <Select
-              id="edit-category-status"
-              name="status"
-              label="Status kategori"
-              defaultValue={category?.status ?? 'active'}
-            >
-              {Object.entries(CATEGORY_STATUS_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
-          </div>
+          <Select
+            id="edit-category-status"
+            name="status"
+            label="Status kategori"
+            defaultValue={category?.status ?? 'active'}
+          >
+            {Object.entries(CATEGORY_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
           <Input
             id="edit-category-description"
             name="description"

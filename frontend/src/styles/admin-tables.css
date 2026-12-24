@@ -1,0 +1,520 @@
+@media screen {
+  .owner-portal .admin-table {
+    container-name: admin-table;
+    --table-action-size: 32px;
+    --table-heading-size: 13px;
+    --table-value-size: 13px;
+    font-family: var(--admin-font);
+  }
+
+  .owner-portal
+    .portal-main
+    :is(
+      .admin-table-panel,
+      :where(.admin-table-group) > .admin-table-toolbar,
+      .dashboard-recent-transactions,
+      .report-filter-panel
+    ) {
+    min-inline-size: 0;
+    padding: 0;
+    border: 1px solid var(--color-line);
+    border-radius: 12px;
+    background: var(--color-surface);
+    box-shadow: none;
+  }
+
+  .owner-portal .admin-table-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--admin-gap);
+  }
+
+  .owner-portal .admin-table-group > .admin-table-toolbar {
+    display: grid;
+    gap: 8px;
+    padding: 12px 16px;
+  }
+
+  .owner-portal .admin-table-panel > .admin-panel-heading,
+  .owner-portal .dashboard-recent-transactions > .dashboard-section-heading {
+    align-items: center;
+    min-height: 52px;
+    margin: 0;
+    padding: 12px 16px;
+  }
+
+  .owner-portal .admin-table-panel > .admin-panel-heading h2 {
+    margin: 0;
+  }
+
+  .owner-portal .admin-table-panel > .admin-empty {
+    border-radius: 0 0 11px 11px;
+  }
+
+  .owner-portal .admin-table-panel > .admin-table-toolbar,
+  .owner-portal .report-filter-panel > form {
+    padding: 0 16px 16px;
+  }
+
+  .owner-portal .report-filter-panel > form {
+    padding-block-start: 16px;
+  }
+
+  .owner-portal .portal-main .report-filter-panel.admin-panel {
+    max-inline-size: none;
+  }
+
+  .owner-portal .admin-table > .table-scroll {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-outline) transparent;
+  }
+
+  .owner-portal .admin-table-panel > .admin-table > .table-scroll,
+  .owner-portal .dashboard-recent-transactions > .admin-table > .table-scroll {
+    border-radius: 0 0 11px 11px;
+  }
+
+  .owner-portal .admin-table:has(> .table-pagination) > .table-scroll {
+    border-radius: 0;
+  }
+
+  .owner-portal .admin-table .table-scroll :is(th, td) {
+    padding: 12px 16px;
+    border-block-end: 1px solid var(--color-line);
+    border-radius: 0;
+    text-align: start;
+    vertical-align: middle;
+    overflow-wrap: normal;
+  }
+
+  .owner-portal .admin-table .table-scroll th {
+    height: 44px;
+    background: color-mix(in srgb, var(--color-tint) 66%, var(--color-surface));
+    font-weight: 500;
+    text-transform: none;
+  }
+
+  .owner-portal .admin-table .table-scroll td {
+    height: 52px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+
+  .owner-portal .admin-table .table-scroll tbody tr:last-child td {
+    border-block-end: 0;
+  }
+
+  .owner-portal .report-details .admin-table .table-scroll :is(th, td) {
+    padding-inline: 12px;
+  }
+
+  .owner-portal
+    .report-details
+    .admin-table
+    .table-scroll
+    :is(
+      [data-column='sku'],
+      [data-column='unit'],
+      td[data-column='kindLabel'],
+      td[data-column='mode']
+    ) {
+    white-space: nowrap;
+  }
+
+  .owner-portal .admin-table .table-scroll tbody tr:focus-within {
+    background: color-mix(in srgb, var(--color-tint) 36%, transparent);
+  }
+
+  @media (hover: hover) {
+    .owner-portal .admin-table .table-scroll tbody tr:hover {
+      background: color-mix(in srgb, var(--color-tint) 36%, transparent);
+    }
+  }
+
+  .owner-portal .admin-table .table-scroll [data-align='end'] {
+    text-align: end;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .owner-portal .admin-table td[data-align='end'] .admin-cell-stack {
+    justify-items: end;
+  }
+
+  .owner-portal .admin-table .admin-cell-stack.negotiation-result {
+    justify-items: center;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      [data-align='center'],
+      [data-type='actions'],
+      [data-column$='Status'],
+      [data-column='status']
+    ) {
+    text-align: center;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    td[data-type='actions']
+    .table-cell-value {
+    justify-content: center;
+  }
+
+  .owner-portal .admin-table .table-scroll [data-type='actions'] {
+    width: 96px;
+    white-space: nowrap;
+  }
+
+  .owner-portal .admin-table .table-scroll [data-column='no'] {
+    width: 50px;
+    white-space: nowrap;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    [data-align='end']
+    > .table-cell-value,
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(time, .admin-amount, .badge, .order-status-pill) {
+    white-space: nowrap;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is([data-column='category'], [data-column='categoryName']) {
+    width: 14%;
+    min-width: 120px;
+  }
+
+  .owner-portal .admin-table .table-scroll [data-column='categoryName'] {
+    width: auto;
+    min-width: 160px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is([data-column='customer'], [data-column='customerName']) {
+    width: 18%;
+    min-width: 160px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      [data-column='createdAt'],
+      [data-column='date'],
+      [data-column='paidAt']
+    ) {
+    width: 15%;
+    min-width: 130px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is([data-column$='Status'], [data-column='status']) {
+    width: 11%;
+    min-width: 104px;
+  }
+
+  .owner-portal .admin-table .table-scroll [data-column='paymentStatus'] {
+    min-width: 146px;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  .owner-portal .admin-table .table-scroll td[data-type='date'] {
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      [data-column='stock'],
+      [data-column='quantity'],
+      [data-column='lowStockThreshold']
+    ) {
+    width: 9%;
+    min-width: 80px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      [data-column$='Price'],
+      [data-column='revenue'],
+      [data-column='total'],
+      [data-column='totalPaid'],
+      [data-column='subtotal']
+    ) {
+    width: 13%;
+    min-width: 112px;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      [data-column='name']:not([data-type='date']),
+      [data-column='product'],
+      [data-column='productName'],
+      td:has(.admin-identity)
+    ) {
+    min-width: 200px;
+  }
+
+  .owner-portal .admin-table .table-scroll td:has(.admin-cell-inline) svg {
+    flex: none;
+  }
+
+  .owner-portal
+    .dashboard-recent-transactions
+    .table-scroll
+    [data-column='id'] {
+    width: 38%;
+  }
+
+  .owner-portal
+    .dashboard-recent-transactions
+    .table-scroll
+    [data-column='customer'] {
+    width: 30%;
+  }
+
+  .owner-portal
+    .dashboard-recent-transactions
+    .table-scroll
+    [data-column='totalPaid'] {
+    width: 18%;
+  }
+
+  .owner-portal
+    .dashboard-recent-transactions
+    td[data-column='id']
+    .dashboard-row-link {
+    display: block;
+    max-inline-size: clamp(112px, 24cqi, 272px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .owner-portal
+    .admin-table
+    .table-scroll
+    :is(
+      td[data-column='customer'],
+      td[data-column='customerName'],
+      .admin-identity-name > strong,
+      td[data-column='name']:not([data-type='date']),
+      td[data-column='product'],
+      td[data-column='productName']
+    ) {
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .owner-portal .admin-table .table-scroll td:has(.admin-thumbnail) {
+    height: 64px;
+  }
+
+  .owner-portal .portal-main .admin-table .table-cell-value .admin-thumbnail {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+  }
+
+  .owner-portal .portal-main .admin-table .admin-identity {
+    gap: 12px;
+  }
+
+  .owner-portal .admin-table .admin-identity-name {
+    flex-wrap: wrap;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    .table-cell-value
+    .admin-totals
+    > div {
+    grid-template-columns: max-content max-content;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .owner-portal .portal-main .admin-table :is(.badge, .order-status-pill) {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font: 500 12px/1.4 var(--admin-font);
+    box-shadow: none;
+  }
+
+  .owner-portal
+    .admin-table
+    td[data-type='actions']
+    :is(.admin-row-actions, .order-table-actions) {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    min-inline-size: 70px;
+    gap: 6px;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    td[data-type='actions']
+    :is(.admin-table-action, .admin-action-menu > summary) {
+    width: var(--table-action-size);
+    height: var(--table-action-size);
+    min-height: var(--table-action-size);
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--color-burgundy);
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    td[data-type='actions']
+    :is(.admin-table-action, .admin-action-menu > summary):is(
+      :hover,
+      :focus-visible
+    ),
+  .owner-portal
+    .portal-main
+    .admin-table
+    td[data-type='actions']
+    .admin-action-menu[open]
+    > summary {
+    border-color: var(--color-line);
+    background: var(--color-tint);
+  }
+
+  .owner-portal .admin-table .admin-action-menu > summary > svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .owner-portal .portal-main .admin-table .admin-action-options {
+    padding: 4px;
+    box-shadow: 0 6px 20px #36021024;
+  }
+
+  .owner-portal .portal-main .admin-table .admin-action-options[popover] {
+    display: none;
+  }
+
+  .owner-portal .portal-main .admin-table .admin-action-options:popover-open {
+    display: grid;
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    position-anchor: auto;
+    position-area: none;
+    position-try-fallbacks: none;
+    color: var(--color-ink);
+  }
+
+  .owner-portal .portal-main .admin-table .admin-action-options .button {
+    min-height: 40px;
+    padding: 7px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--action-option-color, var(--color-ink));
+    font-size: var(--admin-type-body);
+    font-weight: 400;
+  }
+
+  .owner-portal .portal-main .admin-table .admin-action-options .button > svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    .admin-action-options
+    .button:is(:hover, :active, :focus-visible):not(
+      :disabled,
+      [aria-disabled='true']
+    ) {
+    background: var(--color-paper);
+    color: var(--action-option-color, var(--color-ink));
+    backdrop-filter: none;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    .admin-action-options
+    .button:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    .admin-action-options
+    .admin-table-delete {
+    --action-option-color: #9b2821;
+  }
+
+  .owner-portal .portal-main .admin-table .table-pagination {
+    padding: 16px;
+    border-block-start: 1px solid var(--color-line);
+  }
+
+  .owner-portal .admin-table :is(.table-page-buttons, .table-page-option) {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .owner-portal .admin-table .table-page-option > span {
+    padding-inline: 2px;
+    color: var(--color-muted);
+  }
+
+  .owner-portal .portal-main .admin-table .table-page-buttons .button {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 400;
+  }
+
+  .owner-portal
+    .portal-main
+    .admin-table
+    .table-page-buttons
+    [aria-current='page'] {
+    border-color: var(--color-burgundy);
+    background: var(--color-burgundy);
+    color: var(--color-ivory);
+  }
+
+}

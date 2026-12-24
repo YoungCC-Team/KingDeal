@@ -14,6 +14,7 @@ import {
 import { STORAGE_KEY } from '../services/demoStorage'
 import { portalSession } from '../stores/portalSessions'
 import { useCommerceStore } from '../stores/useCommerceStore'
+import { formatRupiah } from '../utils/format'
 
 // Routing tests exercise the chart boundary without measuring layout in jsdom.
 vi.mock('../features/analytics/RevenueChart', () => ({
@@ -66,12 +67,51 @@ async function submitLogin(user, input) {
 beforeEach(() => useCommerceStore.getState().resetDemo())
 
 describe('admin data pages', () => {
-  it('passes the dashboard period to finance, orders, negotiations and reports and opens the chosen order', async () => {
+  it('only shows the signed-in admin profile and password settings', async () => {
+    const user = userEvent.setup()
     await useCommerceStore.getState().signInPortal(admin)
-    const router = openPage('/admin/dashboard')
+    const router = openPage('/admin/account')
+
+    const profile = await screen.findByRole('tabpanel', { name: 'Profil Saya' })
+    const tabs = screen.getByRole('tablist', { name: 'Pengaturan akun' })
+    expect(within(tabs).getAllByRole('tab')).toHaveLength(2)
+    expect(within(profile).getByLabelText('Nama pengguna')).toHaveValue(
+      admin.identifier,
+    )
+    expect(within(profile).getByLabelText('Foto profil')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+
+    const username = within(profile).getByLabelText('Nama pengguna')
+    await user.clear(username)
+    await user.type(username, 'pemilik-king')
+    await user.click(
+      within(profile).getByRole('button', { name: 'Simpan perubahan' }),
+    )
+
+    await user.click(within(tabs).getByRole('tab', { name: 'Keamanan' }))
+    const security = screen.getByRole('tabpanel', { name: 'Keamanan' })
+    expect(
+      within(security).getByLabelText('Kata sandi saat ini'),
+    ).toBeInTheDocument()
+
+    await act(() => router.navigate('/admin/dashboard'))
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Selamat datang, pemilik-king!',
+      }),
+    ).toBeVisible()
+  })
+
+  it('passes the dashboard period to finance, orders, negotiations and reports', async () => {
+    await useCommerceStore.getState().signInPortal(admin)
+    const router = openPage('/admin/dashboard?period=month')
     const period = await screen.findByLabelText('Periode dasbor (WIB)')
     expect(
-      await screen.findByRole('heading', { name: 'Dashboard', level: 1 }),
+      await screen.findByRole('heading', {
+        level: 1,
+        name: `Selamat datang, ${admin.identifier}!`,
+      }),
     ).toBeInTheDocument()
     expect(
       screen.queryByText('Operasional Toko', { selector: 'summary' }),
@@ -85,28 +125,25 @@ describe('admin data pages', () => {
     expect(
       screen.queryByRole('heading', { name: 'Akses Cepat' }),
     ).not.toBeInTheDocument()
-    const queue = screen
-      .getByRole('heading', { name: 'Pesanan Perlu Diproses' })
-      .closest('section')
-    const orderHref = within(queue)
-      .getAllByRole('link', { name: 'Tinjau Pesanan' })[0]
-      .getAttribute('href')
-    fireEvent.change(period, { target: { value: 'custom' } })
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Isi tanggal mulai dan akhir',
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Batal' }))
+    expect(
+      screen.queryByRole('heading', { name: 'Pesanan Perlu Diproses' }),
+    ).not.toBeInTheDocument()
+    expect(Array.from(period.options, (option) => option.text)).toEqual([
+      'Hari ini',
+      'Kemarin',
+      '7 hari terakhir',
+      '30 hari terakhir',
+    ])
     expect(period).toHaveValue('30')
     fireEvent.change(period, { target: { value: '7' } })
-    expect(
-      within(queue).getAllByRole('link', { name: 'Tinjau Pesanan' })[0],
-    ).toHaveAttribute('href', orderHref)
     const target = (name) =>
       screen.getByRole('link', { name }).getAttribute('href')
     const destinations = [
       [target(/^Total Penjualan/), 'Periode keuangan (WIB)'],
       [target(/^Total Pesanan/), 'Periode'],
+      [target('Lihat Pesanan'), 'Periode'],
       [target('Lihat Negosiasi'), 'Periode'],
+      [target('Lihat performa negosiasi'), 'Periode'],
       [target('Lihat Laporan'), /Periode laporan/],
     ]
     expect(target(/^Laba Kotor/)).toBe(
@@ -122,13 +159,9 @@ describe('admin data pages', () => {
         await screen.findByLabelText(label, undefined, { timeout: 5000 }),
       ).toHaveValue('7')
     }
-    await act(() => router.navigate(orderHref))
-    expect(
-      await screen.findByRole('dialog', { name: 'Detail pesanan admin' }),
-    ).toBeInTheDocument()
   }, 25000)
 
-  it('keeps the finance period across tabs, opens a transaction and links to the filtered defect history', async () => {
+  it('keeps the finance period across tabs and opens transactions and reports', async () => {
     await useCommerceStore.getState().signInPortal(admin)
     const router = openPage('/admin/finance?period=30')
     const menu = await screen.findByRole('navigation', {
@@ -137,13 +170,27 @@ describe('admin data pages', () => {
     expect(
       within(menu).queryByRole('link', { name: 'Barang cacat' }),
     ).not.toBeInTheDocument()
-    const defectLink = await screen.findByRole('link', {
-      name: 'Lihat Detail Barang Cacat',
-    })
-    const defectUrl = defectLink.getAttribute('href')
-    expect(defectUrl).toMatch(
-      /period=custom.*start=\d{4}-\d{2}-\d{2}.*end=\d{4}-\d{2}-\d{2}/,
+    const breakdown = await screen.findByText(
+      'Rincian keuangan',
+      { selector: 'summary' },
+      { timeout: 5000 },
     )
+    expect(breakdown.closest('details')).not.toHaveAttribute('open')
+    const recent = screen.getByRole('table', { name: 'Transaksi terbaru' })
+    expect(within(recent).getAllByRole('row')).toHaveLength(6)
+    const trend = screen.getByRole('heading', {
+      name: 'Tren Penjualan dan Laba',
+    })
+    expect(trend).toBeVisible()
+    expect(
+      trend.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.click(breakdown)
+    expect(screen.queryByText(/Dampak Barang Cacat/i)).not.toBeInTheDocument()
+    const reportUrl = screen
+      .getByRole('link', { name: 'Lihat Laporan' })
+      .getAttribute('href')
+    expect(reportUrl).toBe('/admin/reports?period=30')
     fireEvent.click(
       screen.getByRole('button', { name: 'Lihat Semua Transaksi' }),
     )
@@ -160,21 +207,68 @@ describe('admin data pages', () => {
     ).toBeInTheDocument()
     expect(detail.getByRole('link', { name: 'Cetak Nota' })).toBeInTheDocument()
     fireEvent.click(detail.getByRole('button', { name: 'Tutup dialog' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Profitabilitas' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Keuntungan' }))
+    const comparison = screen.getByRole('table', {
+      name: 'Penjualan Normal dan Hasil Negosiasi',
+    })
+    expect(within(comparison).getAllByRole('row')).toHaveLength(4)
+    const profitChart = screen.getByRole('heading', {
+      name: 'Perbandingan Keuntungan',
+    })
     expect(
-      screen.getByRole('table', {
-        name: 'Penjualan Normal dan Hasil Negosiasi',
-      }),
-    ).toBeInTheDocument()
+      profitChart.compareDocumentPosition(comparison) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    fireEvent.click(screen.getByText('Rincian keuntungan', { selector: 'summary' }))
     expect(
       screen.getAllByRole('link', { name: 'Evaluasi Aturan Tawar' })[0],
     ).toHaveAttribute('href', expect.stringContaining('tab=products&product='))
-    await act(() => router.navigate(defectUrl))
+    await act(() => router.navigate(reportUrl))
     expect(
-      await screen.findByLabelText('Periode laporan', undefined, {
+      await screen.findByLabelText('Periode laporan (WIB)', undefined, {
         timeout: 5000,
       }),
-    ).toHaveValue('custom')
+    ).toHaveValue('30')
+    expect(
+      screen.queryByRole('option', { name: 'Barang Cacat' }),
+    ).not.toBeInTheDocument()
+  }, 12000)
+
+  it('redirects the old defect page to the stock ledger without exposing defect filters', async () => {
+    await useCommerceStore.getState().signInPortal(admin)
+    const router = openPage('/admin/defective-products?report=old')
+    expect(
+      await screen.findByRole(
+        'table',
+        { name: 'Riwayat pergerakan stok' },
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/products/stock')
+    expect(router.state.location.search).toBe('?view=history')
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
+    expect(
+      within(screen.getByLabelText('Jenis pergerakan')).getByRole('option', {
+        name: 'Penyesuaian historis',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: /barang cacat/i })).toBeNull()
+    const period = screen.getByLabelText('Periode')
+    expect(screen.queryByLabelText('Tanggal awal')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Arah pergerakan')).not.toBeInTheDocument()
+    fireEvent.change(period, { target: { value: 'custom' } })
+    fireEvent.change(screen.getByLabelText('Tanggal awal'), {
+      target: { value: '2001-01-01' },
+    })
+    fireEvent.change(screen.getByLabelText('Tanggal akhir'), {
+      target: { value: '2001-01-01' },
+    })
+    expect(
+      screen.getByText('Tidak ada pergerakan stok untuk filter ini.'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset Filter' }))
+    expect(router.state.location.search).toBe('?view=history')
+    expect(screen.getByLabelText('Periode')).toHaveValue('')
   }, 12000)
 
   it('opens the mobile admin navigation from the keyboard and returns focus when it closes', async () => {
@@ -234,25 +328,42 @@ describe('admin data pages', () => {
     await useCommerceStore.getState().signInPortal(admin)
     const router = openPage('/admin/products')
     const user = userEvent.setup()
-    await user.click(
-      await screen.findByRole('button', { name: 'Tambah produk' }),
-    )
+    await user.click(await screen.findByLabelText('Tambah'))
+    await user.click(screen.getByRole('button', { name: 'Produk baru' }))
     const editor = within(
-      await screen.findByRole('dialog', { name: 'Tambah produk' }),
+      await screen.findByRole(
+        'dialog',
+        { name: 'Tambah produk' },
+        { timeout: 5000 },
+      ),
     )
     await user.type(editor.getByLabelText('Nama produk'), 'Jepit Uji Antarmuka')
-    expect(editor.getByLabelText('SKU')).toHaveValue('KA-0041')
+    expect(editor.queryByLabelText('SKU')).not.toBeInTheDocument()
     await user.selectOptions(editor.getByLabelText('Kategori'), 'rambut')
     await user.click(editor.getByRole('tab', { name: 'Harga & Stok' }))
-    await user.type(editor.getByLabelText('Harga modal'), '5000')
-    await user.type(editor.getByLabelText('Harga eceran'), '12000')
-    await user.type(editor.getByLabelText('Harga grosir'), '9000')
-    expect(editor.getByLabelText('Harga eceran')).toHaveValue('12.000')
+    await user.type(editor.getByLabelText('Harga modal'), '100000')
+    await user.type(editor.getByLabelText('Harga eceran'), '120000')
+    await user.type(editor.getByLabelText('Harga grosir'), '108000')
+    expect(editor.getByLabelText('Harga eceran')).toHaveValue('120.000')
     await user.click(editor.getByRole('tab', { name: 'Produk' }))
     expect(editor.getByLabelText('Nama produk')).toHaveValue(
       'Jepit Uji Antarmuka',
     )
     await user.click(editor.getByRole('tab', { name: 'Negosiasi' }))
+    await user.click(editor.getByLabelText('Bisa ditawar'))
+    const retail = within(editor.getByRole('group', { name: 'Eceran' }))
+    const wholesale = within(editor.getByRole('group', { name: 'Grosir' }))
+    expect(retail.getByLabelText('Batas atas (harga jual)')).toHaveValue(
+      formatRupiah(120000),
+    )
+    expect(wholesale.getByLabelText('Batas atas (harga jual)')).toHaveValue(
+      formatRupiah(108000),
+    )
+    await user.type(retail.getByLabelText(/Harga minimum tawar/), '110000')
+    await user.type(wholesale.getByLabelText(/Harga minimum tawar/), '105000')
+    expect(retail.getByText(/Diterima otomatis dari/)).toHaveTextContent(
+      /Rp\s*110\.000 hingga Rp\s*120\.000/,
+    )
     await user.click(editor.getByRole('button', { name: 'Simpan produk' }))
     expect(
       await screen.findByRole('cell', { name: /Jepit Uji Antarmuka/ }),
@@ -262,15 +373,18 @@ describe('admin data pages', () => {
       await router.navigate('/customer/catalog?q=KA-0041')
     })
     expect(
-      await screen.findByRole('link', { name: 'Jepit Uji Antarmuka' }),
+      await screen.findByRole(
+        'link',
+        { name: 'Jepit Uji Antarmuka' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
-  }, 12000)
+  }, 20000)
 
   it.each([
     ['products', 'Daftar produk'],
     ['products/stock', 'Stok per produk'],
-    ['defective-products', 'Riwayat barang cacat'],
-    ['negotiations', 'Riwayat Negosiasi'],
+    ['negotiations', 'Daftar sesi'],
     ['orders', 'Daftar pesanan'],
     ['negotiations/settings?tab=products', 'Aturan harga per produk'],
     ['finance', 'Transaksi terbaru'],
@@ -294,18 +408,31 @@ describe('admin data pages', () => {
     8000,
   )
 
-  it('opens related negotiations in history and keeps analysis and price settings one click away', async () => {
+  it('opens negotiation history and keeps general bargaining settings in the sidebar', async () => {
     await useCommerceStore.getState().signInPortal(admin)
-    const router = openPage('/admin/negotiations')
+    const router = openPage('/admin/negotiations?tab=analysis')
     const table = await screen.findByRole('table', {
-      name: 'Riwayat Negosiasi',
+      name: 'Daftar sesi',
     })
+    expect(
+      screen.getByRole('heading', { name: 'Riwayat Negosiasi', level: 1 }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Cari pelanggan' })).toBeInTheDocument()
+    expect(screen.queryByText('Harga dihitung per satuan.')).toBeNull()
     expect(
       within(table).getByRole('columnheader', { name: 'Hasil' }),
     ).toBeInTheDocument()
     expect(
       screen.queryByRole('group', { name: 'Ringkasan sesi negosiasi' }),
     ).toBeNull()
+    const menu = screen.getByRole('navigation', { name: 'Menu pemilik' })
+    expect(
+      within(menu).getByRole('link', { name: 'Negosiasi', exact: true }),
+    ).toHaveAttribute('href', '/admin/negotiations')
+    expect(
+      screen.queryByRole('link', { name: 'Atur harga tawar' }),
+    ).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'Analisis' })).toBeNull()
     expect(
       within(table).queryByRole('columnheader', { name: 'Aksi' }),
     ).toBeNull()
@@ -316,33 +443,91 @@ describe('admin data pages', () => {
     ).toBeNull()
     expect(
       within(
-        screen.getByRole('table', { name: 'Riwayat Negosiasi' }),
+        screen.getByRole('table', { name: 'Daftar sesi' }),
       ).getAllByRole('row'),
     ).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: 'Lihat semua sesi' }))
     expect(router.state.location.search).toBe('')
     expect(
       within(
-        screen.getByRole('table', { name: 'Riwayat Negosiasi' }),
+        screen.getByRole('table', { name: 'Daftar sesi' }),
       ).getAllByRole('row').length,
     ).toBeGreaterThan(2)
-    fireEvent.click(screen.getByRole('tab', { name: 'Analisis' }))
-    expect(
-      await screen.findByRole('group', { name: 'Ringkasan sesi negosiasi' }),
-    ).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('link', { name: 'Atur harga tawar' }))
+    fireEvent.click(within(menu).getByRole('link', { name: 'Aturan tawar' }))
     expect(router.state.location.pathname).toBe('/admin/negotiations/settings')
-    expect(router.state.location.search).toBe('?tab=products')
     expect(
       await screen.findByRole(
-        'table',
-        { name: 'Aturan harga per produk' },
+        'tab',
+        { name: 'Umum', selected: true },
         { timeout: 4000 },
       ),
     ).toBeInTheDocument()
   }, 15000)
 
-  it('switches between product and stock tabs and preserves older stock links', async () => {
+  it('tests a draft offer minimum from the rule editor before saving it', async () => {
+    await useCommerceStore.getState().signInPortal(admin)
+    openPage('/admin/negotiations/settings?tab=products')
+    const user = userEvent.setup()
+    await user.type(
+      await screen.findByLabelText('Cari nama atau SKU'),
+      'Gelang Titanium',
+    )
+    const row = await screen.findByRole('row', { name: /Gelang Titanium/ })
+    const tabs = within(
+      screen.getByRole('tablist', { name: 'Tampilan Aturan Tawar' }),
+    )
+    expect(tabs.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Umum',
+      'Per Produk',
+    ])
+    await user.click(within(row).getByLabelText('Aksi Gelang Titanium'))
+    await user.click(within(row).getByRole('button', { name: 'Edit Aturan' }))
+    const editor = within(
+      await screen.findByRole('dialog', { name: 'Edit Aturan Tawar' }),
+    )
+    const minimum = editor.getByLabelText('Harga minimum tawar Eceran')
+    expect(minimum).toHaveValue('115.000')
+    expect(
+      within(editor.getByRole('group', { name: 'Harga eceran' })).getByLabelText(
+        'Batas atas (harga jual)',
+      ),
+    ).toHaveValue(formatRupiah(120000))
+    expect(editor.queryByLabelText(/Harga Terima Otomatis/)).toBeNull()
+    await user.clear(minimum)
+    await user.type(minimum, '110000')
+    const testRule = editor.getByRole('button', { name: 'Uji Aturan' })
+    const { negotiationSettings, negotiations, orders } =
+      useCommerceStore.getState()
+    await user.click(testRule)
+    const dialog = screen.getByRole('dialog', { name: 'Uji Aturan Tawar' })
+    const trial = within(dialog)
+    await user.type(trial.getByLabelText('Harga tawaran per satuan'), '105000')
+    await user.click(trial.getByRole('button', { name: 'Uji Tawaran' }))
+    expect(
+      trial.getByText('Harga balasan sistem').nextElementSibling,
+    ).toHaveTextContent(/110\.000/)
+    expect(useCommerceStore.getState().negotiationSettings).toBe(
+      negotiationSettings,
+    )
+    expect(useCommerceStore.getState().negotiations).toBe(negotiations)
+    expect(useCommerceStore.getState().orders).toBe(orders)
+    await user.click(trial.getByRole('button', { name: 'Tutup dialog' }))
+    expect(
+      screen.queryByRole('dialog', { name: 'Uji Aturan Tawar' }),
+    ).not.toBeInTheDocument()
+    expect(editor.getByRole('button', { name: 'Uji Aturan' })).toHaveFocus()
+    expect(editor.getByLabelText('Harga minimum tawar Eceran')).toHaveValue(
+      '110.000',
+    )
+    await user.click(editor.getByRole('button', { name: 'Simpan Aturan' }))
+    expect(
+      useCommerceStore.getState().negotiationSettings.find(
+        ({ productId }) => productId === 'gelang-titanium',
+      )?.retail,
+    ).toEqual({ minimumPrice: 110000, autoAcceptPrice: 110000 })
+  }, 15000)
+
+  it('opens both add flows from either product tab and preserves older stock links', async () => {
     await useCommerceStore.getState().signInPortal(admin)
     const router = openPage('/admin/products')
     const user = userEvent.setup()
@@ -360,21 +545,77 @@ describe('admin data pages', () => {
       'page',
     )
     expect(
-      await screen.findByRole('table', { name: 'Stok per produk' }),
+      await screen.findByRole(
+        'table',
+        { name: 'Stok per produk' },
+        { timeout: 5000 },
+      ),
     ).toBeInTheDocument()
     const heading = screen
       .getByRole('heading', { name: 'Produk', level: 1 })
       .closest('header')
+    const add = within(heading).getByLabelText('Tambah')
+    add.focus()
+    await user.keyboard('{Enter}{Tab}{Enter}')
+    const productDialog = await screen.findByRole('dialog', {
+      name: 'Tambah produk',
+    })
+    expect(router.state.location.pathname).toBe('/admin/products')
     await user.click(
-      within(heading).getByRole('button', { name: 'Stok Masuk' }),
+      within(productDialog).getByRole('button', { name: 'Tutup dialog' }),
     )
-    const dialog = await screen.findByRole('dialog', { name: 'Stok Masuk' })
+    expect(add).toHaveFocus()
+
+    await user.click(add)
     await user.click(
-      within(dialog).getByRole('button', { name: 'Tutup dialog' }),
+      within(heading).getByRole('button', { name: 'Tambah stok' }),
     )
+    const stockDialog = within(
+      await screen.findByRole('dialog', { name: 'Stok Masuk' }),
+    )
+    expect(router.state.location.pathname).toBe('/admin/products/stock')
+    const { products } = useCommerceStore.getState()
+    const { id, name, stock: initialStock } = products[0]
+    const searchField = stockDialog.getByRole('searchbox', {
+      name: 'Cari nama produk',
+    })
+    expect(searchField).toHaveAttribute(
+      'placeholder',
+      'Contoh: Jepit Rambut Mini',
+    )
+    await user.type(searchField, 'nama-tidak-dikenal')
+    expect(stockDialog.getByRole('status')).toHaveTextContent(
+      'Produk tidak ditemukan.',
+    )
+    await user.clear(searchField)
+    await user.type(searchField, name.toLowerCase())
+    const results = within(
+      stockDialog.getByRole('list', { name: 'Hasil pencarian produk' }),
+    )
+    expect(results.getByRole('button', { name })).toBeVisible()
+    await user.keyboard('{Enter}')
+    expect(stockDialog.getByLabelText('Produk')).toHaveValue(id)
+    expect(stockDialog.getByLabelText('Produk')).toHaveFocus()
+    await user.type(stockDialog.getByLabelText('Jumlah stok masuk'), '5')
+    await user.selectOptions(
+      stockDialog.getByLabelText('Sumber barang'),
+      'Pembelian supplier',
+    )
+    await user.click(
+      stockDialog.getByRole('button', { name: 'Simpan Stok Masuk' }),
+    )
+    const updated = useCommerceStore.getState()
+    expect(updated.products).toHaveLength(products.length)
+    expect(updated.products.find((product) => product.id === id).stock).toBe(
+      initialStock + 5,
+    )
+    expect(updated.inventoryMovements.at(-1)).toMatchObject({
+      productId: id,
+      type: 'in',
+      quantityChange: 5,
+    })
     expect(router.state.location.search).toBe('')
 
-    const { id } = useCommerceStore.getState().products[0]
     const search = '?view=history&product=' + id
     await act(() => router.navigate('/admin/inventory' + search))
     expect(router.state.location.pathname).toBe('/admin/products/stock')
@@ -382,7 +623,9 @@ describe('admin data pages', () => {
     expect(
       await screen.findByRole('table', { name: 'Riwayat pergerakan stok' }),
     ).toBeInTheDocument()
-    expect(screen.getByLabelText('Produk dalam riwayat')).toHaveValue(id)
+    expect(screen.getByText(`Riwayat ${name}`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Lihat semua produk' }))
+    expect(router.state.location.search).toBe('?view=history')
   }, 15000)
 
   it('lists saved categories and active product counts once', async () => {
@@ -403,7 +646,13 @@ describe('admin data pages', () => {
     const panel = (
       await screen.findByRole('heading', { name: 'Tabel kategori' })
     ).closest('section')
-    fireEvent.change(within(panel).getByLabelText('Cari nama kategori'), {
+    const main = within(screen.getByRole('main'))
+    expect(
+      main.queryByRole('button', { name: 'Filter', exact: true }),
+    ).not.toBeInTheDocument()
+    const search = main.getByRole('searchbox', { name: 'Cari nama kategori' })
+    expect(panel).not.toContainElement(search)
+    fireEvent.change(search, {
       target: { value: '  aksesoris   hijab  ' },
     })
     const table = within(panel).getByRole('table')
@@ -469,21 +718,17 @@ describe('admin data pages', () => {
       screen.getByRole('dialog', { name: 'Ubah status kategori' }),
     )
     await user.click(confirm.getByRole('button', { name: 'Ubah status' }))
-    await user.click(
-      within(panel).getByRole('button', { name: 'Filter', exact: true }),
-    )
-    await user.selectOptions(
-      within(panel).getByLabelText('Filter status kategori'),
-      'inactive',
-    )
+    const table = within(panel).getByRole('table')
     expect(
-      within(within(panel).getByRole('table')).getAllByRole('row'),
-    ).toHaveLength(2)
+      within(table).getByRole('row', { name: /Aksesoris Rambut/ }),
+    ).toHaveTextContent('Nonaktif')
+    expect(within(table).getAllByRole('row')).toHaveLength(
+      useCommerceStore.getState().categories.length + 1,
+    )
 
     await act(() => router.navigate('/admin/products?category=rambut'))
-    await user.click(
-      await screen.findByRole('button', { name: 'Tambah produk' }),
-    )
+    await user.click(await screen.findByLabelText('Tambah'))
+    await user.click(screen.getByRole('button', { name: 'Produk baru' }))
     const productEditor = within(
       screen.getByRole('dialog', { name: 'Tambah produk' }),
     )
@@ -570,13 +815,20 @@ describe('admin data pages', () => {
     ).not.toBeInTheDocument()
   }, 12000)
 
-  it('applies report periods, keeps the period across tabs, and previews the entire filtered report', async () => {
+  it('shows a compact report, applies filters, and previews the entire filtered report', async () => {
     await useCommerceStore.getState().signInPortal(admin)
     openPage('/admin/reports')
     const main = within(screen.getByRole('main'))
-    await main.findByLabelText(/Periode laporan/)
+    await main.findByLabelText(/Periode laporan/, undefined, { timeout: 5000 })
     const sales = main.getByRole('table', { name: 'Penjualan produk' })
     expect(sales.tBodies[0].rows).toHaveLength(10)
+    expect(main.getAllByRole('table')).toHaveLength(1)
+    expect(within(sales).queryByRole('columnheader', { name: 'SKU' })).toBeNull()
+    fireEvent.click(main.getByText('Rincian lengkap', { selector: 'summary' }))
+    const fullSales = await main.findByRole('table', {
+      name: 'Penjualan produk lengkap',
+    })
+    expect(within(fullSales).getByRole('columnheader', { name: 'SKU' })).toBeVisible()
     fireEvent.click(main.getByRole('button', { name: 'Pratinjau' }))
     expect(
       main.getByRole('table', { name: 'Penjualan produk' }).tBodies[0].rows
@@ -585,16 +837,28 @@ describe('admin data pages', () => {
     expect(
       main.getByText('KING AKSESORIS', { exact: true }),
     ).toBeInTheDocument()
+    expect(main.queryByText(/data (simulasi|demo)/i)).not.toBeInTheDocument()
     fireEvent.click(main.getByRole('button', { name: 'Tutup pratinjau' }))
+    fireEvent.click(main.getByRole('button', { name: 'Filter' }))
+    expect(main.queryByLabelText('Metode pembayaran')).not.toBeInTheDocument()
+    fireEvent.change(main.getByRole('searchbox', { name: 'Cari nama produk' }), {
+      target: { value: 'pencarian-demo-tanpa-hasil' },
+    })
+    fireEvent.click(
+      main.getByRole('button', { name: 'Terapkan filter: Cari nama produk' }),
+    )
+    expect(
+      main.getByText('Tidak ada data laporan pada periode ini.'),
+    ).toBeInTheDocument()
+    fireEvent.click(main.getAllByRole('button', { name: 'Reset Filter' })[0])
     const editable = main.getByLabelText(/Periode laporan/)
     fireEvent.change(editable, { target: { value: 'custom' } })
     expect(main.getByRole('alert')).toHaveTextContent(
-      'Isi tanggal mulai dan akhir',
+      'Isi tanggal awal dan akhir',
     )
     fireEvent.click(main.getByLabelText('Ekspor laporan'))
     expect(main.getByRole('button', { name: 'Unduh PDF' })).toBeDisabled()
     fireEvent.change(editable, { target: { value: 'all' } })
-    fireEvent.click(main.getByRole('button', { name: 'Tampilkan' }))
     fireEvent.change(main.getByLabelText('Jenis laporan'), {
       target: { value: 'inventory' },
     })
@@ -602,27 +866,31 @@ describe('admin data pages', () => {
     expect(
       main.getByRole('table', { name: 'Rekap persediaan' }),
     ).toBeInTheDocument()
-  }, 10000)
+  }, 15000)
 
-  it('finds a product by SKU and filters orders posted in the store', async () => {
+  it('finds a product by name and filters orders posted in the store', async () => {
     await useCommerceStore.getState().signInPortal(admin)
     const router = openPage('/admin/products')
-    const search = await screen.findByLabelText('Cari nama atau SKU')
+    const search = await screen.findByLabelText('Cari nama produk')
+    expect(screen.getByLabelText('Kategori')).toHaveValue('')
+    expect(screen.queryByRole('button', { name: 'Filter' })).not.toBeInTheDocument()
     const productTable = screen.getByRole('table', { name: 'Daftar produk' })
-    const pagination = within(
-      screen.getByRole('navigation', { name: 'Halaman Daftar produk' }),
-    )
+    const paginationNav = screen.getByRole('navigation', {
+      name: 'Halaman Daftar produk',
+    })
+    const pagination = within(paginationNav)
+    expect(paginationNav.previousElementSibling).toContainElement(productTable)
     expect(productTable.tBodies[0].rows).toHaveLength(10)
     expect(
       pagination.getByRole('button', { name: 'Sebelumnya' }),
     ).toBeDisabled()
     fireEvent.click(pagination.getByRole('button', { name: 'Berikutnya' }))
     expect(pagination.getByText('Halaman 2 dari 4')).toBeInTheDocument()
-    expect(within(productTable).getByText('KA-0011')).toBeInTheDocument()
+    expect(within(productTable).getByText('Ikat Rambut Bunga')).toBeInTheDocument()
 
-    fireEvent.change(search, { target: { value: 'KA-' } })
-    expect(screen.getByText('Halaman 1 dari 4')).toBeInTheDocument()
-    fireEvent.change(search, { target: { value: 'KA-0001' } })
+    fireEvent.change(search, { target: { value: 'a' } })
+    expect(screen.getByText(/Halaman 1 dari/)).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'Jepit Rambut Mini' } })
     expect(
       screen.queryByRole('navigation', { name: 'Halaman Daftar produk' }),
     ).not.toBeInTheDocument()
@@ -630,8 +898,19 @@ describe('admin data pages', () => {
     expect(screen.getByText('Jepit Rambut Mini')).toBeInTheDocument()
 
     await act(() => router.navigate('/admin/orders'))
+    const statusTabs = within(
+      await screen.findByRole('tablist', { name: 'Status pesanan' }),
+    )
+    expect(statusTabs.getAllByRole('tab')).toHaveLength(5)
+    expect(
+      statusTabs.queryByRole('tab', { name: /^Dikirim/ }),
+    ).not.toBeInTheDocument()
+    const orderCount = useCommerceStore.getState().orders.length
+    expect(
+      statusTabs.getByRole('tab', { name: `Semua, ${orderCount} pesanan` }),
+    ).toHaveTextContent(`Semua${orderCount}`)
     fireEvent.click(
-      await screen.findByRole('tab', { name: /Perlu konfirmasi/ }),
+      statusTabs.getByRole('tab', { name: /Perlu konfirmasi/ }),
     )
     const table = screen.getByRole('table', { name: 'Daftar pesanan' })
     expect(within(table).getAllByText('Menunggu Konfirmasi')).toHaveLength(
@@ -640,6 +919,53 @@ describe('admin data pages', () => {
         .orders.filter(({ status }) => status === 'pending').length,
     )
     expect(within(table).queryByText('Selesai')).not.toBeInTheDocument()
+    const firstPending = within(within(table).getAllByRole('row')[1])
+    fireEvent.click(
+      firstPending.getByRole('button', { name: /^Lihat detail pesanan/ }),
+    )
+    const detail = screen.getByRole('dialog', { name: 'Detail pesanan admin' })
+    fireEvent.click(within(detail).getByRole('button', { name: 'Tutup dialog' }))
+
+    const actions = firstPending.getByLabelText(/^Aksi lainnya untuk/)
+    await userEvent.setup().click(actions)
+    fireEvent.click(
+      firstPending.getByRole('button', { name: 'Proses Pesanan' }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Proses Pesanan' }),
+    ).toBeInTheDocument()
+
+    await act(() => router.navigate('/admin/orders?status=confirmed'))
+    expect(
+      statusTabs.getByRole('tab', { name: /^Diproses/, selected: true }),
+    ).toBeInTheDocument()
+    const statusRows = within(
+      screen.getByRole('table', { name: 'Daftar pesanan' }),
+    )
+    expect(statusRows.getAllByText('Diproses').length).toBeGreaterThan(0)
+    expect(statusRows.queryByText('Dikirim')).not.toBeInTheDocument()
+    const previouslyShipped = useCommerceStore
+      .getState()
+      .orders.find(({ status }) => status === 'shipped')
+    await act(() =>
+      router.navigate(
+        '/admin/orders?status=dispatch&order=' +
+          previouslyShipped.id +
+          '&action=shipped',
+      ),
+    )
+    expect(
+      statusTabs.getByRole('tab', { name: /^Diproses/, selected: true }),
+    ).toBeInTheDocument()
+    const shippingDetail = within(
+      screen.getByRole('dialog', { name: 'Detail pesanan admin' }),
+    )
+    expect(
+      shippingDetail.getByRole('button', { name: 'Selesaikan Pesanan' }),
+    ).toBeVisible()
+    expect(
+      shippingDetail.queryByRole('button', { name: 'Kirim Pesanan' }),
+    ).not.toBeInTheDocument()
   })
 })
 
@@ -946,23 +1272,28 @@ describe('public storefront and protected portals', () => {
     const user = userEvent.setup()
     await user.click(screen.getByRole('link', { name: 'Ajukan penawaran' }))
 
-    async function offer(price) {
+    async function offer(amount) {
       const form = within(
         await screen.findByRole('form', { name: 'Tawar harga' }),
       )
-      await user.type(form.getByLabelText(/Harga tawaran per/), price)
+      const price = form.getByLabelText(/Harga tawaran per/)
+      await user.type(price, String(amount))
+      expect(price).toHaveValue(amount)
       await user.click(form.getByRole('button', { name: 'Kirim tawaran' }))
       await screen.findByRole('heading', { name: 'Hasil tawaran' })
+      expect(useCommerceStore.getState().negotiations.at(-1).offerPrice).toBe(
+        amount,
+      )
       expect(router.state.location.search).toContain('offer=')
       expect(
         within(screen.getByRole('main')).getAllByRole('heading', { level: 2 }),
       ).toHaveLength(1)
     }
 
-    await offer('9000')
-    expect(screen.getByText('Tawaran ditolak')).toBeInTheDocument()
+    await offer(9000)
+    expect(screen.getByText('Tawaran balik')).toBeInTheDocument()
     await user.click(screen.getByRole('link', { name: 'Tawar lagi' }))
-    await offer('10000')
+    await offer(10000)
     expect(screen.getByText('Tawaran balik')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Terima harga' }))
     expect(screen.getByText('Harga disepakati')).toBeInTheDocument()
@@ -978,18 +1309,48 @@ describe('public storefront and protected portals', () => {
         name: /Tambah jumlah Jepit Rambut Mutiara/,
       }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByText('Total keranjang').nextElementSibling,
-    ).toHaveTextContent('10.500')
     const { negotiations, cartItems } = useCommerceStore.getState()
     const accepted = negotiations.at(-1)
-    expect(accepted).toMatchObject({ status: 'accepted', agreedPrice: 10500 })
+    expect(accepted).toMatchObject({ status: 'accepted', agreedPrice: 11000 })
+    expect(
+      screen.getByText('Total keranjang').nextElementSibling.textContent,
+    ).toBe(formatRupiah(accepted.agreedPrice))
     expect(cartItems).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ negotiationId: accepted.id, quantity: 1 }),
       ]),
     )
   }, 15000)
+
+  it.each([11000, 11500, 12000])('accepts Rp%i and warns above the sale price', async (amount) => {
+    await useCommerceStore.getState().signInPortal(customer)
+    const router = openPage('/customer/products/jepit-mutiara/offer')
+    const user = userEvent.setup()
+    const price = await screen.findByLabelText(/Harga tawaran per/)
+    const submit = screen.getByRole('button', { name: 'Kirim tawaran' })
+
+    await user.type(price, '12001')
+    await user.click(submit)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Harga tawaran tidak boleh melebihi harga jual produk.',
+    )
+
+    await user.clear(price)
+    await user.type(price, String(amount))
+    await user.click(submit)
+    expect(
+      await screen.findByText('Harga disepakati'),
+    ).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/customer/negotiations')
+    expect(
+      screen.getByRole('button', { name: 'Tambah ke keranjang' }),
+    ).toBeEnabled()
+    expect(useCommerceStore.getState().negotiations.at(-1)).toMatchObject({
+      status: 'auto_accepted',
+      agreedPrice: amount,
+      attempts: 1,
+    })
+  }, 12000)
 
   it('filters the catalog, sorts actual prices, and retains the wholesale selection in the product link', async () => {
     await useCommerceStore.getState().signInPortal(customer)
@@ -1077,14 +1438,20 @@ describe('public storefront and protected portals', () => {
       within(
         await screen.findByRole('dialog', { name: 'Detail pesanan admin' }),
       )
-    for (const action of ['Konfirmasi Pesanan', 'Konfirmasi Pembayaran']) {
-      await user.click((await detail()).getByRole('button', { name: action }))
-      const modal = within(await screen.findByRole('dialog', { name: action }))
-      await user.click(modal.getByRole('button', { name: action }))
-    }
+    await user.click(
+      (await detail()).getByRole('button', { name: 'Proses Pesanan' }),
+    )
+    const process = within(
+      await screen.findByRole('dialog', { name: 'Proses Pesanan' }),
+    )
+    await user.click(process.getByRole('checkbox', { name: /^Pembayaran/ }))
+    await user.click(process.getByRole('button', { name: 'Proses Pesanan' }))
     expect(
       (await detail()).getAllByText('Sudah Dibayar').length,
     ).toBeGreaterThan(0)
+    expect(
+      (await detail()).getByRole('button', { name: 'Tandai Siap Diambil' }),
+    ).toBeInTheDocument()
     await user.click(
       (await detail()).getByLabelText('Aksi lainnya untuk ' + orderId),
     )

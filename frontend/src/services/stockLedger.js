@@ -5,16 +5,20 @@ export const STOCK_STATUS_LABELS = {
   low: 'Stok Menipis',
   empty: 'Stok Habis',
 }
-export const STOCK_MOVEMENT_LABELS = {
+export const STOCK_ACTIVITY_LABELS = {
   opening: 'Stok Awal',
   in: 'Stok Masuk',
   out: 'Stok Keluar',
   sale: 'Penjualan',
   return: 'Pembatalan Pesanan',
+  adjustment: 'Stok Opname',
+  historical: 'Penyesuaian historis',
+}
+export const STOCK_MOVEMENT_LABELS = {
+  ...STOCK_ACTIVITY_LABELS,
   defective: 'Barang Cacat',
   defect_correction: 'Koreksi Barang Cacat',
   defect_cancellation: 'Pembatalan Barang Cacat',
-  adjustment: 'Stok Opname',
 }
 export const STOCK_REASONS = {
   in: [
@@ -91,6 +95,13 @@ export function movementSource(movement) {
   if (movement.defectiveProductId || movement.type === 'defective')
     return 'defect'
   return movementType(movement) === 'opening' ? 'product' : 'manual'
+}
+
+export function stockActivityType(movement) {
+  const type = movementType(movement)
+  return ['defective', 'defect_correction', 'defect_cancellation'].includes(type)
+    ? 'historical'
+    : type
 }
 
 export function movementActivityDay(movement) {

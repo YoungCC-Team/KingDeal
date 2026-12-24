@@ -48,6 +48,7 @@ export function InventoryStockEditor({ type, productId = '', onClose }) {
   const [confirmation, setConfirmation] = useState(null)
   const [operationId] = useState(() => crypto.randomUUID())
   const completed = useRef(false)
+  const productSelect = useRef(null)
   const today = formatJakartaDay(new Date())
   const title = STOCK_MOVEMENT_LABELS[type]
   const isCount = type === 'adjustment'
@@ -57,12 +58,16 @@ export function InventoryStockEditor({ type, productId = '', onClose }) {
   const [baseline, setBaseline] = useState(() =>
     stockReading(product, movements),
   )
-  const query = search.trim().toLocaleLowerCase('id-ID')
-  const matchingProducts = products.filter(
-    ({ id, name, sku }) =>
-      id === selectedId ||
-      (name + ' ' + sku).toLocaleLowerCase('id-ID').includes(query),
-  )
+  const query = search.trim().replace(/\s+/g, ' ').toLocaleLowerCase('id-ID')
+  const matchingProducts = query
+    ? products.filter(({ name }) =>
+        name.toLocaleLowerCase('id-ID').includes(query),
+      )
+    : products
+  const selectableProducts =
+    product && !matchingProducts.includes(product)
+      ? [product, ...matchingProducts]
+      : matchingProducts
   const amount = quantity === '' ? NaN : Number(quantity)
   const validAmount =
     Number.isSafeInteger(amount) && amount >= (isCount ? 0 : 1)
@@ -75,6 +80,19 @@ export function InventoryStockEditor({ type, productId = '', onClose }) {
     (baseline.stock !== reading.stock ||
       baseline.movementId !== reading.movementId)
   const matchesStock = isCount && difference === 0
+
+  function selectProduct(id) {
+    const selected = products.find((entry) => entry.id === id)
+    setSelectedId(id)
+    setBaseline(stockReading(selected, movements))
+    setSearch('')
+    setError('')
+  }
+
+  function chooseResult(id) {
+    selectProduct(id)
+    productSelect.current?.focus()
+  }
 
   function save(input) {
     if (completed.current) return
@@ -134,52 +152,77 @@ export function InventoryStockEditor({ type, productId = '', onClose }) {
     <>
       <Dialog
         title={title}
+        titleClassName="admin-page-title"
         onClose={onClose}
         className="admin-editor admin-stock-editor"
       >
         <form className="admin-editor-form" onSubmit={submit}>
           <div className="admin-form-grid">
-            <Input
-              id="inventory-stock-search"
-              label="Cari nama atau SKU"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <div className="admin-stock-lookup">
+              <Input
+                id="inventory-stock-search"
+                label="Cari nama produk"
+                type="search"
+                showSearchLabel
+                placeholder="Contoh: Jepit Rambut Mini"
+                value={search}
+                autoComplete="off"
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing)
+                    return
+                  event.preventDefault()
+                  if (query && matchingProducts.length === 1)
+                    chooseResult(matchingProducts[0].id)
+                }}
+              />
+              <p
+                role="status"
+                className={
+                  query && !matchingProducts.length
+                    ? 'admin-stock-search-empty'
+                    : 'sr-only'
+                }
+              >
+                {query &&
+                  (matchingProducts.length
+                    ? `${matchingProducts.length} produk ditemukan.`
+                    : 'Produk tidak ditemukan.')}
+              </p>
+              {query && matchingProducts.length > 0 && (
+                <ul
+                  className="admin-stock-results"
+                  aria-label="Hasil pencarian produk"
+                >
+                  {matchingProducts.map(({ id, name }) => (
+                    <li key={id}>
+                      <button type="button" onClick={() => chooseResult(id)}>
+                        {name}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <Select
               id="inventory-stock-product"
               label="Produk"
+              ref={productSelect}
               value={selectedId}
               required
-              onChange={(event) => {
-                const id = event.target.value
-                setSelectedId(id)
-                setBaseline(
-                  stockReading(
-                    products.find((entry) => entry.id === id),
-                    movements,
-                  ),
-                )
-                setError('')
-              }}
+              onChange={(event) => selectProduct(event.target.value)}
             >
               <option value="" disabled>
                 Pilih produk
               </option>
-              {matchingProducts.map(({ id, name, sku }) => (
+              {selectableProducts.map(({ id, name }) => (
                 <option key={id} value={id}>
-                  {name} · {sku}
+                  {name}
                 </option>
               ))}
             </Select>
             {product && (
               <dl className="admin-form-summary admin-field-full">
-                {isCount && (
-                  <div>
-                    <dt>SKU</dt>
-                    <dd>{product.sku}</dd>
-                  </div>
-                )}
                 <div>
                   <dt>{isCount ? 'Stok sistem' : 'Stok saat ini'}</dt>
                   <dd>
@@ -193,6 +236,14 @@ export function InventoryStockEditor({ type, productId = '', onClose }) {
               id="inventory-stock-amount"
               label={quantityLabels[type]}
               type="number"
+              placeholder="0"
+              trailingControl={
+                product?.unit && (
+                  <span className="admin-input-suffix" aria-hidden="true">
+                    {product.unit}
+                  </span>
+                )
+              }
               min={isCount ? 0 : 1}
               step="1"
               value={quantity}

@@ -20,14 +20,11 @@ const labels = {
   exhausted: 'Kesempatan Habis',
   auto_accepted: 'Diterima Otomatis',
   counter_offered: 'Tawaran Balik',
-  rejected: 'Ditolak',
   accepted: 'Tawaran Balik Diterima',
-  cancelled: 'Simulasi Dibatalkan',
+  cancelled: 'Uji Dihentikan',
 }
 
 function systemResponse(result) {
-  if (result.status === 'rejected')
-    return 'Maaf, penawaran kamu masih terlalu rendah. Coba ajukan harga yang lebih sesuai, ya!'
   if (result.status === 'counter_offered')
     return `Bagaimana kalau ${formatRupiah(result.counterPrice)}? Kamu bisa mendapatkan produk ini dengan harga spesial.`
   if (result.agreedPrice)
@@ -36,31 +33,23 @@ function systemResponse(result) {
 }
 
 export function BargainingSimulation({
-  products,
+  product,
+  rules,
   categories,
   policy,
-  selected,
   initialMode,
-  draft,
-  onEdit,
 }) {
-  const [productId, setProductId] = useState(selected ?? '')
   const [mode, setMode] = useState(() =>
-    initialMode === 'wholesale' &&
-    products.find(({ id, unit }) => id === selected && unit === 'pcs')
+    initialMode === 'wholesale' && supportsWholesale(product)
       ? initialMode
       : 'retail',
   )
   const [quantity, setQuantity] = useState('1')
   const [otherPcs, setOtherPcs] = useState('0')
   const [offer, setOffer] = useState('')
-  const [useDraft, setUseDraft] = useState(Boolean(draft))
   const [history, setHistory] = useState([])
   const offerControl = useRef(null)
-  const product = products.find(({ id }) => id === productId)
-  const hasDraft = draft?.productId === productId
-  const rules = useDraft && hasDraft ? draft.rules : product?.rules
-  const priceRule = rules?.[mode]
+  const priceRule = rules[mode]
   const remaining = Math.max(
     0,
     policy.maxAttempts -
@@ -84,7 +73,7 @@ export function BargainingSimulation({
   }
   function submit(event) {
     event.preventDefault()
-    if (finished || !product) return
+    if (finished) return
     const request = {
       product,
       rules,
@@ -111,75 +100,38 @@ export function BargainingSimulation({
   return (
     <div className="admin-two-columns">
       <Card className="admin-panel">
-        <h2>Pengaturan simulasi</h2>
+        <h2>Skenario Tawaran</h2>
         <form className="admin-editor-form" onSubmit={submit} noValidate>
-          <Select
-            id="simulate-product"
-            label="Pilih produk"
-            value={productId}
-            onChange={(event) => {
-              setProductId(event.target.value)
-              setMode('retail')
-              setQuantity('1')
-              setOtherPcs('0')
-              reset()
-            }}
-          >
-            <option value="">Pilih produk</option>
-            {products.map(({ id, name, sku }) => (
-              <option key={id} value={id}>
-                {name} · {sku}
-              </option>
-            ))}
-          </Select>
-          {product && (
-            <>
-              <ProductIdentity product={product} showSku />
-              <details className="admin-disclosure">
-                <summary>Aturan yang diuji</summary>
-                <dl className="admin-metrics" aria-label="Aturan yang diuji">
-                  <div>
-                    <dt>Harga modal</dt>
-                    <dd>{formatRupiah(product.costPrice)}</dd>
-                  </div>
-                  <div>
-                    <dt>Harga jual</dt>
-                    <dd>{formatRupiah(product[mode + 'Price'])}</dd>
-                  </div>
-                  <div>
-                    <dt>Harga minimum</dt>
-                    <dd>{formatRupiah(priceRule.minimumPrice)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ambang penerimaan otomatis</dt>
-                    <dd>{formatRupiah(priceRule.autoAcceptPrice)}</dd>
-                  </div>
-                  <div>
-                    <dt>Maksimal kesempatan</dt>
-                    <dd>{policy.maxAttempts} kali</dd>
-                  </div>
-                  <div>
-                    <dt>Masa berlaku harga deal</dt>
-                    <dd>{policy.expirationMinutes} menit</dd>
-                  </div>
-                </dl>
-              </details>
-            </>
-          )}
-          {hasDraft && (
-            <label className="admin-checkbox">
-              <input
-                type="checkbox"
-                checked={useDraft}
-                disabled={locked}
-                onChange={(event) => {
-                  setUseDraft(event.target.checked)
-                  reset()
-                }}
-              />{' '}
-              Gunakan rancangan aturan
-            </label>
-          )}
+          <ProductIdentity product={product} showSku />
+          <p className="admin-form-note">
+            Uji ini memakai rancangan aturan produk. Simpan perubahan dari form
+            edit untuk menerapkannya.
+          </p>
+          <details className="admin-disclosure">
+            <summary>Aturan yang diuji</summary>
+            <dl className="admin-metrics" aria-label="Aturan yang diuji">
+              <div>
+                <dt>Harga modal</dt>
+                <dd>{formatRupiah(product.costPrice)}</dd>
+              </div>
+              <div>
+                <dt>Harga jual</dt>
+                <dd>{formatRupiah(product[mode + 'Price'])}</dd>
+              </div>
+              <div>
+                <dt>Harga minimum tawar</dt>
+                <dd>{formatRupiah(priceRule.autoAcceptPrice)}</dd>
+              </div>
+              <div>
+                <dt>Maksimal kesempatan</dt>
+                <dd>{policy.maxAttempts} kali</dd>
+              </div>
+              <div>
+                <dt>Masa berlaku harga deal</dt>
+                <dd>{policy.expirationMinutes} menit</dd>
+              </div>
+            </dl>
+          </details>
           <div className="admin-form-grid">
             <Select
               id="simulate-mode"
@@ -192,10 +144,7 @@ export function BargainingSimulation({
               }}
             >
               <option value="retail">Eceran</option>
-              <option
-                value="wholesale"
-                disabled={!product || !supportsWholesale(product)}
-              >
+              <option value="wholesale" disabled={!supportsWholesale(product)}>
                 Grosir
               </option>
             </Select>
@@ -232,28 +181,19 @@ export function BargainingSimulation({
               />
             </div>
           </div>
-          <div className="admin-row-actions">
-            <Button
-              type="submit"
-              variant="gold"
-              disabled={!product || finished}
-            >
-              Simulasikan
-            </Button>
+          <div className="admin-form-actions">
             <Button variant="secondary" onClick={reset}>
-              Reset Simulasi
+              Ulangi Uji
             </Button>
-            {product && (
-              <Button variant="secondary" onClick={() => onEdit(product.id)}>
-                Edit Aturan Produk
-              </Button>
-            )}
+            <Button type="submit" variant="gold" disabled={finished}>
+              Uji Tawaran
+            </Button>
           </div>
         </form>
       </Card>
       <Card className="admin-panel">
         <div className="admin-panel-heading">
-          <h2>Hasil Simulasi</h2>
+          <h2>Hasil Uji</h2>
           {last && (
             <Badge tone={projection ? 'green' : 'neutral'}>
               {labels[last.status]}
@@ -264,7 +204,7 @@ export function BargainingSimulation({
           <>
             <ol
               className="admin-bargaining-messages"
-              aria-label="Riwayat percakapan simulasi"
+              aria-label="Riwayat percobaan tawaran"
             >
               {history.map((entry, index) => (
                 <li key={index}>
@@ -282,7 +222,7 @@ export function BargainingSimulation({
             </ol>
             <dl
               className="admin-totals"
-              aria-label="Evaluasi simulasi"
+              aria-label="Evaluasi uji aturan"
               aria-live="polite"
             >
               <div>
@@ -386,18 +326,20 @@ export function BargainingSimulation({
                       ...history,
                       {
                         status: 'cancelled',
-                        reason: 'Sesi simulasi dihentikan.',
+                        reason: 'Sesi uji dihentikan.',
                       },
                     ])
                   }
                 >
-                  Batalkan Simulasi
+                  Akhiri Uji
                 </Button>
               </div>
             )}
           </>
         ) : (
-          <p className="admin-form-note">Hasil simulasi akan muncul di sini.</p>
+          <p className="admin-form-note">
+            Masukkan tawaran untuk melihat hasil uji.
+          </p>
         )}
       </Card>
     </div>

@@ -12,29 +12,25 @@ import { AdminPeriodSelect } from './AdminControls'
 
 import { AdminDataPage } from './AdminDataPage'
 import { AdminTabs } from './AdminTabs'
-import { FinanceHistory } from './FinanceHistory'
+import { FinanceHistory, PaymentsAwaitingConfirmation } from './FinanceHistory'
 import { FinanceProfitability } from './FinanceProfitability'
 import { FinanceSummary } from './FinanceSummary'
 import { FinanceTransactionDetail } from './FinanceTransactionDetail'
 
 const initialHistoryFilters = {
   query: '',
-  method: '',
-  kind: '',
   status: '',
-  category: '',
 }
 
 const tabs = [
   ['summary', 'Ringkasan'],
   ['history', 'Transaksi'],
-  ['profitability', 'Profitabilitas'],
+  ['profitability', 'Keuntungan'],
 ]
 export function AdminFinance() {
   const transactions = useCommerceStore((state) => state.transactions)
   const orders = useCommerceStore((state) => state.orders)
   const products = useCommerceStore((state) => state.products)
-  const categories = useCommerceStore((state) => state.categories)
   const defectiveProducts = useCommerceStore((state) => state.defectiveProducts)
   const inventoryMovements = useCommerceStore(
     (state) => state.inventoryMovements,
@@ -80,11 +76,6 @@ export function AdminFinance() {
     setParams(next, { replace, preventScrollReset: true })
   }
 
-  function resetHistory() {
-    setFilters(initialHistoryFilters)
-    updateParams({ period: '', start: '', end: '' })
-  }
-
   function openTransaction(transaction, refund) {
     updateParams({ transaction, detail: refund ? 'refund' : '' }, false)
   }
@@ -92,9 +83,10 @@ export function AdminFinance() {
   return (
     <AdminDataPage
       title="Keuangan"
+      className="admin-finance-page"
       actions={
         <div className="finance-period">
-          <div className="admin-data-filters">
+          <div className="admin-filter-fields">
             <AdminPeriodSelect
               id="admin-finance-period"
               label="Periode keuangan (WIB)"
@@ -108,7 +100,7 @@ export function AdminFinance() {
               ))}
             </AdminPeriodSelect>
             {period === 'custom' && (
-              <>
+              <div className="admin-filter-fields admin-filter-range">
                 <Input
                   id="finance-start"
                   label="Tanggal awal"
@@ -125,7 +117,7 @@ export function AdminFinance() {
                   value={dateFilters.end}
                   onChange={({ target }) => updateParams({ end: target.value })}
                 />
-              </>
+              </div>
             )}
           </div>
           {metrics.range.invalid && (
@@ -163,17 +155,27 @@ export function AdminFinance() {
           />
         )}
         {active === 'history' && (
-          <FinanceHistory
-            rows={filterFinanceHistory(rows, metrics.range, filters, products)}
-            filters={filters}
-            periodKey={JSON.stringify(dateFilters)}
-            categories={categories}
-            onChange={({ target: { name, value } }) =>
-              setFilters((current) => ({ ...current, [name]: value }))
-            }
-            onReset={resetHistory}
-            onDetail={openTransaction}
-          />
+          <>
+            <PaymentsAwaitingConfirmation
+              orders={orders}
+              transactions={transactions}
+              range={metrics.range}
+            />
+            <FinanceHistory
+              rows={filterFinanceHistory(
+                rows,
+                metrics.range,
+                filters,
+                products,
+              )}
+              filters={filters}
+              periodKey={JSON.stringify(dateFilters)}
+              onChange={({ target: { name, value } }) =>
+                setFilters((current) => ({ ...current, [name]: value }))
+              }
+              onDetail={openTransaction}
+            />
+          </>
         )}
         {active === 'profitability' && (
           <FinanceProfitability metrics={metrics} products={products} />

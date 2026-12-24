@@ -1,3 +1,4 @@
+import { DataTable } from '../../components/common/DataTable'
 import { formatDateTime } from '../../utils/format'
 import {
   numericColumn,
@@ -37,42 +38,23 @@ export function ReportNotes({ report }) {
 
 function FullTable({ data }) {
   if (!data.rows.length) return null
+  const columns = data.columns.map((column) => ({
+    ...column,
+    align: numericColumn(column) ? 'end' : undefined,
+    type: ['date', 'datetime'].includes(column.format) ? 'date' : undefined,
+    render: (row) => showReportValue(row[column.key], column.format),
+  }))
+
   return (
-    <section className="report-document-section">
-      <div
-        className="report-document-table"
-        role="region"
-        aria-label={data.title}
-        tabIndex={0}
-      >
-        <table>
-          <caption>{data.title}</caption>
-          <thead>
-            <tr>
-              {data.columns.map((column) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  data-number={numericColumn(column)}
-                >
-                  {column.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {data.rows.map((row) => (
-              <tr key={row.id}>
-                {data.columns.map((column) => (
-                  <td key={column.key} data-number={numericColumn(column)}>
-                    {showReportValue(row[column.key], column.format)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+    <section className="report-document-table">
+      <DataTable
+        presentation="admin"
+        caption={data.title}
+        columns={columns}
+        rows={data.rows}
+        paginated={false}
+        showCaption
+      />
     </section>
   )
 }
@@ -97,11 +79,15 @@ export function ReportDocument({ report }) {
         />
         <div>
           <strong>KING AKSESORIS</strong>
-          <p>KingDeal · Data Simulasi</p>
+          <p>KingDeal</p>
         </div>
       </header>
       <div className="report-document-heading">
-        <h1 id="report-document-title" tabIndex={-1}>
+        <h1
+          className="admin-page-title"
+          id="report-document-title"
+          tabIndex={-1}
+        >
           {report.title}
         </h1>
         <p>Periode {report.period} (WIB)</p>
@@ -136,8 +122,7 @@ export function ReportDocument({ report }) {
         <span />
       </div>
       <footer>
-        Dihasilkan melalui KingDeal · Data Simulasi ·{' '}
-        {formatDateTime(report.generatedAt)}
+        Dihasilkan melalui KingDeal · {formatDateTime(report.generatedAt)}
       </footer>
     </article>
   )

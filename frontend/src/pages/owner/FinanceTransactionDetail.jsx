@@ -62,12 +62,16 @@ export function FinanceTransactionDetail({ row, showRefund, onClose }) {
     ({ mode, negotiationId }) => !mode && !negotiationId,
   )
   const columns = [
-    { key: 'name', label: 'Produk' },
-    { key: 'sku', label: 'SKU' },
     {
-      key: 'variant',
-      label: 'Varian',
-      render: ({ variantName }) => variantName ?? '—',
+      key: 'name',
+      label: 'Produk',
+      render: ({ name, sku, variantName }) => (
+        <div className="order-table-product">
+          <strong className="admin-table-name">{name}</strong>
+          {sku && <small>{sku}</small>}
+          {variantName && <small>{variantName}</small>}
+        </div>
+      ),
     },
     {
       key: 'mode',
@@ -93,36 +97,48 @@ export function FinanceTransactionDetail({ row, showRefund, onClose }) {
         )
       },
     },
-    ...[
-      ['unitCost', 'Modal / unit'],
-      ['normalUnitPrice', 'Harga awal'],
-      ['unitPrice', 'Harga aktual'],
-    ].map(([key, label]) => ({
-      key,
-      label,
-      align: 'end',
-      render: (item) => cash(item[key]),
-    })),
     {
       key: 'quantity',
       label: 'Jumlah',
       align: 'end',
       render: ({ quantity, unit }) => quantity + (unit ? ' ' + unit : ''),
     },
-    ...[
-      ['revenue', 'Subtotal penjualan'],
-      ['costOfGoods', 'Total HPP'],
-      ['grossProfit', 'Laba kotor'],
-    ].map(([key, label]) => ({
-      key,
-      label,
+    {
+      key: 'unitPrice',
+      label: 'Harga per unit',
       align: 'end',
-      render: (item) => cash(salesTotals([item])[key]),
-    })),
+      render: (item) => (
+        <OrderValues
+          values={[
+            ['Modal', cash(item.unitCost)],
+            ['Harga awal', cash(item.normalUnitPrice)],
+            ['Harga aktual', cash(item.unitPrice)],
+          ]}
+        />
+      ),
+    },
+    {
+      key: 'revenue',
+      label: 'Total per produk',
+      align: 'end',
+      render: (item) => {
+        const { revenue, costOfGoods, grossProfit } = salesTotals([item])
+        return (
+          <OrderValues
+            values={[
+              ['Penjualan', cash(revenue)],
+              ['HPP', cash(costOfGoods)],
+              ['Laba kotor', cash(grossProfit)],
+            ]}
+          />
+        )
+      },
+    },
   ]
   return (
     <Dialog
       title="Detail transaksi keuangan"
+      titleClassName="admin-page-title"
       className="admin-editor admin-order-detail"
       onClose={onClose}
     >
@@ -178,6 +194,7 @@ export function FinanceTransactionDetail({ row, showRefund, onClose }) {
         <section className="admin-detail-block">
           <h3>Rincian produk</h3>
           <DataTable
+            presentation="admin"
             caption="Item transaksi keuangan"
             columns={columns}
             rows={row.items}
@@ -196,7 +213,9 @@ export function FinanceTransactionDetail({ row, showRefund, onClose }) {
                 ['Subtotal harga awal', cash(amounts.original)],
                 ['Potongan hasil negosiasi', cash(amounts.negotiationDiscount)],
                 ['Subtotal produk', cash(amounts.subtotal)],
-                ['Ongkos kirim', cash(row.shipping)],
+                ...(row.shipping > 0
+                  ? [['Ongkos kirim', cash(row.shipping)]]
+                  : []),
                 ['Total pembayaran', cash(row.totalPaid), true],
               ]}
             />

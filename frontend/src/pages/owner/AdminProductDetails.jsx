@@ -34,7 +34,12 @@ export function AdminProductDetails({ product, onEdit, onClose }) {
   const canNegotiate = product.negotiationEnabled && rule?.enabled
 
   return (
-    <Dialog title="Detail produk" onClose={onClose} className="admin-editor">
+    <Dialog
+      title="Detail produk"
+      titleClassName="admin-page-title"
+      onClose={onClose}
+      className="admin-editor"
+    >
       <div className="admin-detail">
         <div className="admin-detail-banner">
           <div className="admin-identity">
@@ -45,9 +50,7 @@ export function AdminProductDetails({ product, onEdit, onClose }) {
             />
             <div>
               <strong>{product.name}</strong>
-              <p>
-                {product.sku} · {product.category}
-              </p>
+              <p>{product.category}</p>
             </div>
           </div>
           <Badge tone={product.status === 'active' ? 'green' : 'neutral'}>
@@ -197,17 +200,13 @@ function NegotiationPrices({ prices, label, cost }) {
   return (
     <>
       <div>
-        <dt>Harga minimum {label}</dt>
-        <dd>{formatRupiah(prices.minimumPrice)}</dd>
-      </div>
-      <div>
-        <dt>Ambang penerimaan {label}</dt>
+        <dt>Harga minimum tawar {label}</dt>
         <dd>{formatRupiah(prices.autoAcceptPrice)}</dd>
       </div>
       <ProductProfitFields
         label={label}
         cost={cost}
-        price={prices.minimumPrice}
+        price={prices.autoAcceptPrice}
         minimum
       />
     </>

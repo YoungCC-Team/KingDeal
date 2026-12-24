@@ -21,8 +21,15 @@ export const orderPaymentLabels = {
   paid: 'Sudah Dibayar',
 }
 export const orderStatusGroups = {
-  working: ['confirmed', 'processing'],
-  dispatch: ['shipped', 'ready_for_pickup'],
+  working: ['confirmed', 'processing', 'ready_for_pickup', 'shipped'],
+}
+
+export function orderStatusGroup(status) {
+  if (status === 'dispatch') return 'working'
+  const group = Object.entries(orderStatusGroups).find(([, statuses]) =>
+    statuses.includes(status),
+  )
+  return group?.[0] ?? status
 }
 
 export function matchesOrderStatus(order, status) {

@@ -15,12 +15,7 @@ const recognized = (id) =>
     ({ orderId }) => orderId === id,
   )
 const stock = (id) => data().products.find((product) => product.id === id).stock
-const checkout = (paymentMethod, method = 'pickup') =>
-  data().checkout({
-    paymentMethod,
-    method,
-    shippingAddress: method === 'shipping' ? 'Jalan Kenanga 10, Jakarta' : '',
-  })
+const checkout = (paymentMethod) => data().checkout({ paymentMethod })
 
 beforeEach(async () => {
   data().resetDemo()
@@ -71,10 +66,12 @@ it('keeps a QRIS preorder and wholesale price through reload, records one paymen
   expect(data().processOrder(orderId, 'pay').error).toBeTruthy()
   expect(stock(productId)).toBe(initialStock - 12)
   expect(recognized(orderId)).toHaveLength(1)
-  expect(data().processOrder(orderId, 'processing').error).toBeUndefined()
+  expect(data().processOrder(orderId, 'ready_for_pickup').error).toBeUndefined()
+  expect(payments(orderId)).toHaveLength(1)
+  expect(stock(productId)).toBe(initialStock - 12)
 })
 
-it('records the agreed price and shipping for bank transfer, and refunds a rejected preorder without moving stock', async () => {
+it('records the agreed pickup price for bank transfer and refunds a rejected preorder without moving stock', async () => {
   const productId = 'jepit-mutiara'
   const initialStock = stock(productId)
   expect(
@@ -88,7 +85,7 @@ it('records the agreed price and shipping for bank transfer, and refunds a rejec
   const offer = data().negotiations.at(-1)
   expect(data().answerOffer(offer.id, 'accept').error).toBeUndefined()
   expect(data().answerOffer(offer.id, 'cart').error).toBeUndefined()
-  const { orderId } = checkout('transfer', 'shipping')
+  const { orderId } = checkout('transfer')
   const saved = order(orderId)
   expect(saved.items[0]).toMatchObject({
     negotiationId: offer.id,
@@ -104,7 +101,7 @@ it('records the agreed price and shipping for bank transfer, and refunds a rejec
   expect(payments(orderId)).toMatchObject([
     {
       totalPaid: orderTotal(saved),
-      shippingCost: 15000,
+      shippingCost: 0,
       paymentMethod: 'transfer',
       items: saved.items,
     },

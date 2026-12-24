@@ -1,6 +1,3 @@
-import { orderActions } from '../../services/adminOrders'
-import { defectReportLocation } from '../../services/defectReports'
-import { orderTotal } from '../../services/orderPricing'
 import {
   inventoryLocation,
   movementType,
@@ -43,45 +40,6 @@ function summarizeOrders(orders) {
   }
 }
 
-function orderTask(order) {
-  const { next, canPay, canReject } = orderActions(order)
-  if (next === 'confirmed' || canReject) return [1, 'Tinjau Pesanan']
-  if (canPay && !next) return [2, 'Periksa Pembayaran']
-  if (next === 'processing') return [3, 'Proses Pesanan']
-  if (next === 'shipped') return [4, 'Lihat Pengiriman']
-  if (next === 'ready_for_pickup') return [4, 'Siapkan Pengambilan']
-  if (next === 'completed')
-    return order.status === 'shipped'
-      ? [6, 'Lihat Pengiriman']
-      : [5, 'Lihat Detail']
-  return null
-}
-
-function orderQueue(orders) {
-  return [...new Map(orders.map((order) => [order.id, order])).values()]
-    .flatMap((order) => {
-      const task = orderTask(order)
-      if (!task) return []
-      const [priority, action] = task
-      return [
-        {
-          id: order.id,
-          order,
-          priority,
-          action,
-          total: orderTotal(order),
-          to: orderLink(order.id),
-        },
-      ]
-    })
-    .sort(
-      (a, b) =>
-        a.priority - b.priority ||
-        Date.parse(a.order.createdAt) - Date.parse(b.order.createdAt),
-    )
-    .slice(0, 5)
-}
-
 function restockQueue(products) {
   const rows = [
     ...new Map(
@@ -119,6 +77,7 @@ function bestSellers(rows, data) {
   )
   const grouped = new Map()
   for (const row of rows) {
+    const orderItems = Map.groupBy(row.order?.items ?? [], ({ id }) => id)
     for (const [productId, items] of Map.groupBy(
       row.items,
       ({ productId }) => productId,
@@ -134,7 +93,16 @@ function bestSellers(rows, data) {
           : undefined
       const product = products.get(productId)
       for (const item of items) {
-        const unit = item.unit ?? historicalUnit ?? 'unknown'
+        const [orderItem, duplicate] = orderItems.get(item.id) ?? []
+        const orderUnit =
+          !duplicate &&
+          orderItem?.productId === productId &&
+          orderItem.sku === item.sku &&
+          orderItem.quantity === item.quantity &&
+          orderItem.unitPrice === item.unitPrice
+            ? orderItem.unit
+            : undefined
+        const unit = item.unit ?? orderUnit ?? historicalUnit ?? 'unknown'
         const id = stockKey(productId, unit)
         if (!grouped.has(id)) {
           const category = categories.get(
@@ -262,18 +230,6 @@ function recentBusinessActivity(data, payments, sessions, now) {
         new URLSearchParams({ movement: movement.id }),
     )
   }
-  for (const report of data.defectiveProducts)
-    add(
-      'defect',
-      report.id,
-      report.createdAt,
-      'Barang cacat ' +
-        (report.productName ??
-          catalog.get(report.productId)?.name ??
-          report.productId) +
-        ' dicatat.',
-      defectReportLocation(report.id),
-    )
   for (const product of data.products)
     add(
       'product',
@@ -341,7 +297,6 @@ export function buildDashboard(data, filters, now = new Date()) {
         ? negotiations.revenue / finance.total.revenue
         : 0,
     pendingDeals: cohort.filter(({ purchase }) => purchase === 'unpaid').length,
-    recentOrders: orderQueue(data.orders),
     recentTransactions: filterFinanceHistory(payments, finance.range, {}).slice(
       0,
       5,

@@ -1,11 +1,40 @@
 import { Printer } from 'lucide-react'
 import { useParams } from 'react-router-dom'
+import { DataTable } from '../../components/common/DataTable'
 import { Button } from '../../components/ui/controls'
 import { PAYMENT_METHOD_LABELS } from '../../constants/commerce'
 import { receiptData } from '../../features/analytics/orderReadModel'
 import { useCommerceStore } from '../../stores/useCommerceStore'
 import { formatDateTime, formatRupiah } from '../../utils/format'
 import { OrderValues } from './OrderValues'
+
+const columns = [
+  {
+    key: 'name',
+    label: 'Produk / Varian',
+    render: ({ name, variantName }) => (
+      <>
+        {name}
+        {variantName && <small>{variantName}</small>}
+      </>
+    ),
+  },
+  {
+    key: 'quantity',
+    label: 'Jumlah',
+    align: 'end',
+    render: ({ quantity, unit }) => [quantity, unit].filter(Boolean).join(' '),
+  },
+  ...[
+    ['unitPrice', 'Harga satuan'],
+    ['subtotal', 'Subtotal'],
+  ].map(([key, label]) => ({
+    key,
+    label,
+    align: 'end',
+    render: (item) => formatRupiah(item[key]),
+  })),
+]
 
 export function OrderReceipt() {
   const { orderId } = useParams()
@@ -22,7 +51,7 @@ export function OrderReceipt() {
   if (!receipt)
     return (
       <div className="admin-data-page">
-        <h1>Nota belum tersedia</h1>
+        <h1 className="admin-page-title">Nota belum tersedia</h1>
         <p>
           Nota tersedia untuk pesanan dengan pembayaran yang telah dikonfirmasi.
         </p>
@@ -51,7 +80,7 @@ export function OrderReceipt() {
             height="64"
           />
           <div>
-            <h1>Nota KING AKSESORIS</h1>
+            <h1 className="admin-page-title">Nota KING AKSESORIS</h1>
             <p>Pembayaran simulasi</p>
           </div>
         </header>
@@ -68,38 +97,21 @@ export function OrderReceipt() {
           ]}
         />
         <div className="order-receipt-table">
-          <table>
-            <caption className="sr-only">Produk pada nota</caption>
-            <thead>
-              <tr>
-                <th scope="col">Produk / Varian</th>
-                <th scope="col">Jumlah</th>
-                <th scope="col">Harga satuan</th>
-                <th scope="col">Subtotal</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipt.items.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    {item.name}
-                    {item.variantName && <small>{item.variantName}</small>}
-                  </td>
-                  <td>
-                    {item.quantity} {item.unit}
-                  </td>
-                  <td>{formatRupiah(item.unitPrice)}</td>
-                  <td>{formatRupiah(item.subtotal)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            presentation="admin"
+            caption="Produk pada nota"
+            columns={columns}
+            rows={receipt.items}
+            paginated={false}
+          />
         </div>
         <OrderValues
           values={[
             ['Subtotal produk', formatRupiah(receipt.subtotal)],
             ['Total potongan', formatRupiah(receipt.negotiationDiscount)],
-            ['Ongkos kirim', formatRupiah(receipt.shipping)],
+            ...(receipt.shipping > 0
+              ? [['Ongkos kirim', formatRupiah(receipt.shipping)]]
+              : []),
             ['Total pembayaran', formatRupiah(receipt.total), true],
             ['Metode pembayaran', PAYMENT_METHOD_LABELS[receipt.paymentMethod]],
             ['Status pembayaran', 'Sudah Dibayar'],

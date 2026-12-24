@@ -1,9 +1,13 @@
 import { AdminActionMenu } from './AdminControls'
 import { useState } from 'react'
-import { Button, Input, Select } from '../../components/ui/controls'
+import { Button, Select } from '../../components/ui/controls'
 import { Dialog } from '../../components/ui/Dialog'
 import { ORDER_ACTION_LABELS, ORDER_REASONS } from '../../constants/orders'
-import { availableOrderActions, orderActions } from '../../services/adminOrders'
+import {
+  availableOrderActions,
+  orderActions,
+  requiresOrderPayment,
+} from '../../services/adminOrders'
 import { orderStockGroups, orderTotal } from '../../services/orderPricing'
 import { formatRupiah } from '../../utils/format'
 import { OrderValues } from './OrderValues'
@@ -14,21 +18,14 @@ export function OrderActionMenu({
   skip,
   hasReceipt,
   hasCancellationLink,
-  onDetail,
 }) {
   const available = availableOrderActions(order).filter(
     (action) => action !== skip,
   )
   const canPrint = hasReceipt && orderActions(order).canPrint
-  if (!available.length && !canPrint && !hasCancellationLink && !onDetail)
-    return null
+  if (!available.length && !canPrint && !hasCancellationLink) return null
   return (
     <AdminActionMenu label={'Aksi lainnya untuk ' + order.id}>
-      {onDetail && (
-        <Button variant="quiet" onClick={onDetail}>
-          Lihat Detail
-        </Button>
-      )}
       {available.map((action) => (
         <Button key={action} variant="quiet" onClick={() => onAction(action)}>
           {ORDER_ACTION_LABELS[action]}
@@ -51,7 +48,7 @@ export function OrderActionMenu({
   )
 }
 
-function FormButtons({ label, onClose, error }) {
+function FormButtons({ label, onClose, error, destructive = false }) {
   return (
     <>
       {error && (
@@ -63,118 +60,35 @@ function FormButtons({ label, onClose, error }) {
         <Button variant="secondary" onClick={onClose}>
           Batal
         </Button>
-        <Button type="submit">{label}</Button>
+        <Button
+          type="submit"
+          className={destructive ? 'admin-form-danger' : ''}
+        >
+          {label}
+        </Button>
       </div>
     </>
   )
 }
 
-function TextNote({ name, title }) {
+function PaymentReceivedField({ order, required }) {
+  if (order.paymentStatus !== 'pending') return null
   return (
-    <div className="field">
-      <label htmlFor={name}>{title}</label>
-      <textarea id={name} name={name} maxLength={500} rows={3} />
-    </div>
-  )
-}
-
-function shippingTimeInJakarta(value) {
-  return new Date(Date.parse(value) + 7 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 19)
-}
-
-function OrderShippingForm({ order, onSubmit, error, onClose }) {
-  const [kind, setKind] = useState('courier')
-  const [time] = useState(() => shippingTimeInJakarta(new Date().toISOString()))
-  function submit(event) {
-    event.preventDefault()
-    const { shippedAt, ...fields } = Object.fromEntries(
-      new FormData(event.currentTarget),
-    )
-    const date = new Date(shippedAt + '+07:00')
-    onSubmit({
-      ...fields,
-      shippedAt: Number.isFinite(date.getTime()) ? date.toISOString() : '',
-    })
-  }
-
-  return (
-    <form className="admin-editor-form" onSubmit={submit}>
-      <div className="admin-detail-block">
-        <h3>Penerima</h3>
-        <strong>{order.customerName}</strong>
-        {order.customerPhone && <p>{order.customerPhone}</p>}
-        <p>{order.shippingAddress ?? 'Alamat belum tercatat.'}</p>
-        {order.customerNote && <p>{order.customerNote}</p>}
-        {order.deliveryNote && <p>{order.deliveryNote}</p>}
-      </div>
-      <Select
-        id="order-shipping-kind"
-        name="kind"
-        label="Jenis pengiriman"
-        value={kind}
-        onChange={({ target }) => setKind(target.value)}
-      >
-        <option value="courier">Ekspedisi</option>
-        <option value="self">Pengiriman mandiri</option>
-      </Select>
-      <div className="admin-two-columns">
-        <Input
-          id="order-shipping-carrier"
-          name="carrier"
-          label="Jasa pengiriman"
-          maxLength={100}
-          required={kind === 'courier'}
-        />
-        <Input
-          id="order-shipping-tracking"
-          name="trackingNumber"
-          label="Nomor resi"
-          maxLength={100}
-          required={kind === 'courier'}
-        />
-        <Input
-          id="order-shipping-at"
-          name="shippedAt"
-          label="Waktu kirim (WIB)"
-          type="datetime-local"
-          step="1"
-          min={shippingTimeInJakarta(
-            order.processingAt ?? order.confirmedAt ?? order.createdAt,
-          )}
-          defaultValue={time}
-          required
-        />
-        <Input
-          id="order-shipping-courier"
-          name="courierName"
-          label="Nama kurir (opsional)"
-          maxLength={100}
-        />
-      </div>
-      <TextNote name="note" title="Catatan pengiriman (opsional)" />
-      <FormButtons label="Simpan Pengiriman" error={error} onClose={onClose} />
-    </form>
+    <label className="admin-checkbox">
+      <input type="checkbox" name="paymentReceived" required={required} />
+      Pembayaran {formatRupiah(orderTotal(order))} sudah diterima
+    </label>
   )
 }
 
 function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
   const [reason, setReason] = useState('')
-  const [damage, setDamage] = useState({})
   const groups =
     action === 'cancel' && order.stockDeducted ? orderStockGroups(order) : []
-  const showDamage =
-    reason === 'Produk mengalami kerusakan' || Object.keys(damage).length > 0
   function submit(event) {
     event.preventDefault()
     const form = new FormData(event.currentTarget)
-    const damaged = groups.flatMap(({ productId }) =>
-      Number(damage[productId]) > 0
-        ? [{ productId, quantity: Number(damage[productId]) }]
-        : [],
-    )
-    onSubmit({ reason, note: form.get('note'), damaged })
+    onSubmit({ reason, note: form.get('note') })
   }
 
   return (
@@ -182,7 +96,7 @@ function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
       <p>
         {action === 'reject'
           ? 'Penolakan akan menutup pesanan. Stok dan pembayaran belum tercatat untuk pesanan ini.'
-          : 'Pembatalan hanya mengembalikan barang yang masih layak jual ke stok.'}
+          : 'Pembatalan mengembalikan barang yang sudah dikurangi dari stok pesanan.'}
       </p>
       <OrderValues
         values={[
@@ -210,9 +124,11 @@ function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
         required
       >
         <option value="">Pilih alasan</option>
-        {ORDER_REASONS[action].map((choice) => (
-          <option key={choice}>{choice}</option>
-        ))}
+        {ORDER_REASONS[action]
+          .filter((choice) => choice !== 'Produk mengalami kerusakan')
+          .map((choice) => (
+            <option key={choice}>{choice}</option>
+          ))}
       </Select>
       <div className="field">
         <label htmlFor="order-cancellation-note">
@@ -229,39 +145,10 @@ function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
       {groups.length > 0 && (
         <fieldset className="admin-detail-block">
           <legend>Pengembalian stok per SKU</legend>
-          {!showDamage && (
-            <Button
-              variant="secondary"
-              onClick={() => setDamage({ [groups[0].productId]: '' })}
-            >
-              Catat Barang Rusak
-            </Button>
-          )}
           {groups.map(({ productId, name, quantity, unit }) => (
-            <div key={productId} className="order-damage-field">
-              <p>
-                <strong>{name}</strong> ·{' '}
-                {quantity - Number(damage[productId] || 0)} {unit} kembali ke
-                stok
-              </p>
-              {showDamage && (
-                <Input
-                  id={'order-damaged-' + productId}
-                  label={'Jumlah rusak — ' + name}
-                  type="number"
-                  min="0"
-                  max={quantity}
-                  step="1"
-                  value={damage[productId] ?? ''}
-                  onChange={({ target }) =>
-                    setDamage((current) => ({
-                      ...current,
-                      [productId]: target.value,
-                    }))
-                  }
-                />
-              )}
-            </div>
+            <p key={productId}>
+              <strong>{name}</strong> · {quantity} {unit} kembali ke stok
+            </p>
           ))}
         </fieldset>
       )}
@@ -269,24 +156,25 @@ function OrderCancellationForm({ order, action, onSubmit, error, onClose }) {
         label={ORDER_ACTION_LABELS[action]}
         error={error}
         onClose={onClose}
+        destructive
       />
     </form>
   )
 }
 
 const confirmations = {
-  confirmed: () =>
-    'Konfirmasi pesanan ini? Stok produk akan dikurangi sesuai jumlah yang dipesan.',
+  confirmed: () => 'Stok produk akan dikurangi sesuai jumlah yang dipesan.',
   pay: (order) =>
     'Konfirmasi bahwa pembayaran sebesar ' +
     formatRupiah(orderTotal(order)) +
     ' telah diterima?',
-  completed: () =>
-    'Pastikan barang telah diterima pelanggan dan pembayaran telah diselesaikan.',
+  ready_for_pickup: () => 'Beri tahu pelanggan bahwa pesanannya siap diambil.',
+  completed: () => 'Pastikan barang sudah diterima pelanggan.',
 }
 
 export function OrderOperation({ action, order, process, onClose }) {
   const [error, setError] = useState('')
+  const requiresPayment = requiresOrderPayment(order, action)
   function onSubmit(details) {
     const result = process(order.id, action, details)
     if (result.error) setError(result.error)
@@ -297,19 +185,12 @@ export function OrderOperation({ action, order, process, onClose }) {
       title={ORDER_ACTION_LABELS[action]}
       onClose={() => onClose()}
       className={
-        action === 'shipped' || ORDER_REASONS[action]
+        ORDER_REASONS[action]
           ? 'admin-editor order-operation admin-order-operation'
           : 'order-operation'
       }
     >
-      {action === 'shipped' ? (
-        <OrderShippingForm
-          order={order}
-          onSubmit={onSubmit}
-          error={error}
-          onClose={() => onClose()}
-        />
-      ) : ORDER_REASONS[action] ? (
+      {ORDER_REASONS[action] ? (
         <OrderCancellationForm
           order={order}
           action={action}
@@ -322,13 +203,17 @@ export function OrderOperation({ action, order, process, onClose }) {
           className="admin-editor-form"
           onSubmit={(event) => {
             event.preventDefault()
-            onSubmit()
+            const form = new FormData(event.currentTarget)
+            onSubmit({ paymentReceived: form.has('paymentReceived') })
           }}
         >
           <p>
             {confirmations[action]?.(order) ??
               'Perbarui status pesanan ' + order.id + '?'}
           </p>
+          {(action === 'confirmed' || requiresPayment) && (
+            <PaymentReceivedField order={order} required={requiresPayment} />
+          )}
           <FormButtons
             label={ORDER_ACTION_LABELS[action]}
             error={error}

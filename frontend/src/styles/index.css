@@ -70,7 +70,7 @@ button:disabled {
   opacity: 0.55;
 }
 :is(
-    button,
+    button:not(:where(.auth-page .auth-fields > button[type='submit'])),
     a.button,
     .owner-portal .portal-nav a,
     .owner-portal a.stat-card
@@ -743,9 +743,6 @@ button:disabled {
 .offer-list {
   display: grid;
   gap: 0.75rem;
-}
-.customer-negotiations .offer-list {
-  max-width: 760px;
 }
 .offer-list > .button {
   justify-self: start;

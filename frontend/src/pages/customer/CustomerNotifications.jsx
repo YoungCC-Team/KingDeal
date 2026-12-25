@@ -24,6 +24,7 @@ import {
   notificationDateGroups,
 } from './customerNotificationPresentation'
 import '../../styles/customer-notifications.css'
+import '../../styles/customer-empty-state.css'
 
 const path = '/customer/notifications'
 const inboxIcons = {
@@ -203,7 +204,7 @@ export function CustomerNotifications() {
         </div>
       ) : (
         <section
-          className="empty-state"
+          className="card empty-state"
           aria-labelledby="notices-empty-title"
           data-scroll-reveal
           data-scroll-reveal-key="notification-empty"

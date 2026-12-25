@@ -39,6 +39,7 @@ import {
 import { CustomerPaymentDialog } from './CustomerPaymentDialog'
 import { CUSTOMER_PAYMENT_LABELS } from './customerPaymentPresentation'
 import '../../styles/customer-orders.css'
+import '../../styles/customer-empty-state.css'
 
 const ordersPath = '/customer/orders'
 const filterStatuses = ORDER_STATUSES.filter((status) => status !== 'shipped')

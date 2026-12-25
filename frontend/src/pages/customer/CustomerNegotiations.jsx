@@ -30,6 +30,7 @@ import {
   validHistoricalPrice,
 } from './customerNegotiationHistory'
 import '../../styles/customer-negotiations.css'
+import '../../styles/customer-empty-state.css'
 
 const path = '/customer/negotiations'
 const labels = {
@@ -455,9 +456,6 @@ export function CustomerNegotiations() {
 
       {!current && (
         <>
-          <NegotiationSummary
-            summary={summarizeNegotiations(entries, savings, now)}
-          />
           <nav
             className="negotiation-filters"
             aria-label="Filter status negosiasi"
@@ -476,6 +474,9 @@ export function CustomerNegotiations() {
               </Link>
             ))}
           </nav>
+          <NegotiationSummary
+            summary={summarizeNegotiations(entries, savings, now)}
+          />
         </>
       )}
       <div className="offer-list">

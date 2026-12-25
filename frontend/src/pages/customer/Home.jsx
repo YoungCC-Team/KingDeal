@@ -344,13 +344,13 @@ export function Home() {
                   <dt>
                     <MapPin size={15} aria-hidden="true" /> Alamat toko
                   </dt>
-                  <dd>Jl. Galeri No. 12, Jakarta</dd>
+                  <dd>Jl. Lintas Timur, Ukui, Pelalawan, Riau</dd>
                 </div>
                 <div>
                   <dt>
                     <Clock3 size={15} aria-hidden="true" /> Jam operasional
                   </dt>
-                  <dd>Senin–Sabtu, 09.00–17.00 WIB</dd>
+                  <dd>Senin–Minggu, 08.00–22.00 WIB</dd>
                 </div>
               </dl>
             </section>

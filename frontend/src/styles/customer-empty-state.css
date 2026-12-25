@@ -1,0 +1,35 @@
+:is(.customer-orders, .customer-negotiations, .customer-notifications)
+  .empty-state {
+  --empty-state-padding: clamp(3rem, 5vw, 4rem);
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  min-block-size: 18.5rem;
+  padding: var(--empty-state-padding);
+  text-align: center;
+}
+
+.customer-notifications .empty-state {
+  /* Keep the standard card height when a notification has no action. */
+  min-block-size: max(18.5rem, calc(12rem + 2 * var(--empty-state-padding)));
+}
+
+:is(.customer-orders, .customer-negotiations, .customer-notifications)
+  .empty-state
+  p {
+  max-width: 44ch;
+}
+
+:is(.customer-orders, .customer-negotiations, .customer-notifications)
+  .empty-state
+  > .button {
+  min-height: 44px;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 767px) {
+  :is(.customer-orders, .customer-negotiations, .customer-notifications)
+    .empty-state {
+    --empty-state-padding: clamp(1.5rem, 5vw, 2rem);
+  }
+}

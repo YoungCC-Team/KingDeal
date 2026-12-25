@@ -1,5 +1,5 @@
 .shop-main .customer-notifications {
-  --inbox-space: clamp(0.85rem, 2vw, 1.35rem);
+  --inbox-space: clamp(0.9rem, 2vw, 1.45rem);
   padding-block-start: clamp(0.625rem, 1.25vw, 1.25rem);
 }
 
@@ -13,15 +13,9 @@
 }
 
 .customer-notifications-intro p {
-  max-width: 62ch;
+  max-width: 58ch;
   margin-top: 0.35rem;
   font-size: 0.88rem;
-}
-
-.customer-notifications-toolbar,
-.customer-notifications-groups,
-.customer-notifications .empty-state {
-  max-width: 64rem;
 }
 
 .customer-notifications-toolbar {
@@ -30,14 +24,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  margin-block: var(--inbox-space);
+  margin-block: clamp(0.85rem, 2vw, 1.55rem) var(--inbox-space);
   border-bottom: 1px solid var(--color-line);
 }
 
 .customer-notifications-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 clamp(0.55rem, 1.8vw, 1.45rem);
+  gap: 0 clamp(0.8rem, 2vw, 1.7rem);
 }
 
 .customer-notifications-filters a {
@@ -251,14 +245,6 @@
   text-underline-offset: 0.2em;
 }
 
-.customer-notifications .empty-state {
-  justify-items: start;
-  padding-inline: 0;
-  border: 0;
-  background: transparent;
-  text-align: start;
-}
-
 @media (min-width: 900px) {
   .customer-notice {
     align-items: center;
@@ -271,17 +257,27 @@
   }
 }
 
-@media (max-width: 660px) {
+@media (max-width: 767px) {
   .customer-notifications-toolbar {
-    align-items: flex-start;
     border-bottom: 0;
   }
 
   .customer-notifications-filters {
     width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 0.3rem 0.3rem 0.35rem;
     border-bottom: 1px solid var(--color-line);
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
   }
 
+  .customer-notifications-filters a {
+    flex: none;
+  }
+}
+
+@media (max-width: 660px) {
   .customer-notice {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -289,13 +285,6 @@
   .customer-notice-meta {
     grid-column: 2;
     justify-items: start;
-  }
-}
-
-@media (max-width: 390px) {
-  .customer-notifications-filters a {
-    padding-inline: 0;
-    font-size: 0.8rem;
   }
 }
 

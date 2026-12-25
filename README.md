@@ -173,13 +173,19 @@ npm run dev
 Buka alamat berikut pada browser:
 
 ```text
-Setelah server berjalan, buka halaman berikut di browser.
+Setelah server berjalan, buka halaman berikut di browser:
 
 - [Beranda Customer](http://localhost:5173/)
 - [Login Admin](http://localhost:5173/admin/login)
 
 Jika Vite memakai port lain, gunakan alamat yang ditampilkan di terminal.
 ```
+
+> **Catatan pengujian:** Gunakan browser, profil browser,
+> dan domain yang sama saat menguji alur Customer dan Admin
+> agar kedua peran menggunakan data LocalStorage yang sama.
+> Keluar dari akun Customer sebelum masuk sebagai Admin,
+> atau sebaliknya.
 
 ### Pengujian dan Production Build
 
@@ -245,8 +251,8 @@ Hasil pengujian menggunakan Vitest menunjukkan **252 tes dari 25 berkas pengujia
 - **Website** [KingDeal di Vercel](https://king-aksesoris.vercel.app/)
 - **Portal Admin** [Login Admin KingDeal](https://king-aksesoris.vercel.app/admin/login)
 - **Repository kode sumber** [YoungCC-Team/KingDeal](https://github.com/YoungCC-Team/KingDeal)
-- **Video demo (maksimal 3 menit)** [Isi tautan video yang dapat diakses juri]
-- **Dokumen ringkasan karya (5 halaman)** `Ringkasan Karya KingDeal.pdf` — [Isi tautan PDF yang dapat diakses juri]
+- **Video demo (maksimal 3 menit)** [Demo Sistem](https://youtu.be/hKn5DrlRn18)
+- **Dokumen ringkasan karya (5 halaman)** `Ringkasan Karya KingDeal.pdf` — [[Ringkasan Karya KingDeal](https://drive.google.com/drive/folders/1jf1jX_sKzteu903KdN9eBnyWHN-gak56?usp=sharing)]
 
 ## 9. Akun Demonstrasi untuk Juri
 

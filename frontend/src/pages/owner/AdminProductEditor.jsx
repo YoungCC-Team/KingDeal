@@ -168,7 +168,7 @@ export function ProductEditor({ product, onClose }) {
           {
             categoryId: 'edit-category',
             lowStockThreshold: 'edit-low-stock',
-            image: 'edit-photo-path',
+            image: 'edit-photo',
             variants: 'edit-variants',
           }[field] ?? 'edit-' + field,
         )
@@ -313,26 +313,8 @@ export function ProductEditor({ product, onClose }) {
                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                   onChange={upload}
                   disabled={readingPhoto}
-                  error={photoError}
+                  error={photoError || fieldErrors.image}
                 />
-                <details
-                  className="admin-disclosure"
-                  open={fieldErrors.image ? true : undefined}
-                >
-                  <summary>Gunakan foto dari proyek</summary>
-                  <Input
-                    id="edit-photo-path"
-                    label="Path foto lokal"
-                    value={photo.startsWith('data:') ? '' : photo}
-                    placeholder="/images/products/KA-0041.jpg"
-                    disabled={readingPhoto}
-                    error={fieldErrors.image}
-                    onChange={(event) => {
-                      setPhoto(event.target.value)
-                      setPhotoError('')
-                    }}
-                  />
-                </details>
                 {(photo || photoError) && (
                   <div>
                     <Button
